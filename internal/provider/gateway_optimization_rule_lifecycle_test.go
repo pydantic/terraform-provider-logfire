@@ -81,13 +81,7 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, optimizationRulesURL), "/")
 		switch {
 		case payload.TriggerPattern != nil && *payload.TriggerPattern == "uncheckable":
-			// Logfire sends a Retry-After of 30 seconds. The client retries a PUT after
-			// that delay, so the fake sends 0 to keep the update test short.
-			retryAfter := "30"
-			if r.Method == http.MethodPut {
-				retryAfter = "0"
-			}
-			w.Header().Set("Retry-After", retryAfter)
+			w.Header().Set("Retry-After", "30")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"detail":"The pattern could not be checked right now. Try saving again shortly."}`))
 		case r.Method == http.MethodPost && payload.TriggerPattern != nil && *payload.TriggerPattern == "proxy-down":
@@ -366,6 +360,10 @@ func TestLifecycleGatewayOptimizationRulePatternCheckUnavailable(t *testing.T) {
 	defer api.Unlock()
 	if api.requests["POST "+optimizationRulesURL] != 3 {
 		t.Errorf("POST requests = %d, want 3 because a create is not retried", api.requests["POST "+optimizationRulesURL])
+	}
+	// The pattern-check 503 asks for a wait of 30 seconds, so the client does not retry the update.
+	if puts := api.requests["PUT "+optimizationRulesURL+optimizationRuleTestID+"/"]; puts != 1 {
+		t.Errorf("PUT requests = %d, want 1 because the pattern-check 503 is not retried", puts)
 	}
 }
 

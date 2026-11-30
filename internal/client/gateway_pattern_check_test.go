@@ -4,10 +4,13 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestIsGatewayPatternCheckUnavailable(t *testing.T) {
@@ -49,6 +52,59 @@ func TestIsGatewayPatternCheckUnavailable(t *testing.T) {
 			t.Parallel()
 			if got := IsGatewayPatternCheckUnavailable(tc.err); got != tc.want {
 				t.Fatalf("IsGatewayPatternCheckUnavailable(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+// The retrying transport returns the pattern-check 503 at once, although it
+// carries a Retry-After of 30 seconds. Every other 503 is retried as before.
+func TestRetryingTransportPatternCheck(t *testing.T) {
+	t.Parallel()
+	const patternCheckBody = `{"detail":"The pattern could not be checked right now. Try saving again shortly."}`
+	for _, tc := range []struct {
+		name       string
+		body       string
+		retryAfter string
+		wantCalls  int
+	}{
+		{name: "pattern check", body: patternCheckBody, retryAfter: "30", wantCalls: 1},
+		{
+			name:       "pattern check as problem detail",
+			body:       `{"type":"about:blank","status":503,"detail":"The pattern could not be checked right now. Try saving again shortly."}`,
+			retryAfter: "30", wantCalls: 1,
+		},
+		{name: "no body", body: "", retryAfter: "0", wantCalls: 3},
+		{name: "no detail", body: "upstream connect error", retryAfter: "0", wantCalls: 3},
+		{name: "other detail", body: `{"detail":"Service temporarily unavailable."}`, retryAfter: "0", wantCalls: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			calls := 0
+			c, err := NewAPIClient("https://example.com", "test", &http.Client{Transport: &retryingTransport{
+				maxAttempts: 3,
+				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					calls++
+					resp := stubResponse(req, http.StatusServiceUnavailable, tc.body)
+					resp.Header.Set("Retry-After", tc.retryAfter)
+					return resp, nil
+				}),
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A retry after 30 seconds would end at this deadline, not at a quick 503.
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, err = request[struct{}](ctx, c, http.MethodPut, "/api/v1/gateway/guardrails/regex/id/", map[string]string{})
+			if calls != tc.wantCalls {
+				t.Fatalf("PUT attempts = %d, want %d (err %v)", calls, tc.wantCalls, err)
+			}
+			if got, want := IsGatewayPatternCheckUnavailable(err), tc.wantCalls == 1; got != want {
+				t.Fatalf("IsGatewayPatternCheckUnavailable(%v) = %v, want %v", err, got, want)
+			}
+			if tc.body != "" && !strings.Contains(err.Error(), tc.body) {
+				t.Fatalf("error %q does not keep the response body %q", err, tc.body)
 			}
 		})
 	}
