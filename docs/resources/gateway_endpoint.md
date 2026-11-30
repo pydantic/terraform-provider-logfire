@@ -3,12 +3,12 @@
 page_title: "logfire_gateway_endpoint Resource - logfire"
 subcategory: ""
 description: |-
-  Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Import accepts the endpoint UUID or its organization-unique slug.
+  Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting routing also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.
 ---
 
 # logfire_gateway_endpoint (Resource)
 
-Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Import accepts the endpoint UUID or its organization-unique slug.
+Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.
 
 ## Example Usage
 
@@ -27,6 +27,39 @@ resource "logfire_gateway_endpoint" "default" {
     },
   ]
 }
+
+# Smart routing: a rule sends streaming requests to the premium group, and the
+# standard group serves every other request. A group does not convert between
+# request formats, so the premium group falls back from OpenAI to Azure OpenAI,
+# which takes the same OpenAI request format.
+resource "logfire_gateway_endpoint" "chat" {
+  slug = "chat"
+
+  providers = [
+    { provider_id = logfire_gateway_provider.openai.id },
+    { provider_id = logfire_gateway_provider.azure_openai.id },
+  ]
+
+  routing = {
+    strategy = "smart"
+    groups = {
+      premium = {
+        description = "Hard questions"
+        targets = [
+          { provider_id = logfire_gateway_provider.openai.id, model = "gpt-5" },
+          { provider_id = logfire_gateway_provider.azure_openai.id, model = "gpt-5" },
+        ]
+      }
+      standard = {
+        targets = [{ provider_id = logfire_gateway_provider.openai.id }]
+      }
+    }
+    rules = [
+      { id = "streaming", when = "request.stream", group = "premium" },
+    ]
+    default = "standard"
+  }
+}
 ```
 
 ## Routing
@@ -40,12 +73,83 @@ A change to any provider replaces the whole set in one request, so the endpoint
 never routes to a partial configuration. Logfire stores `weight` as a 32-bit
 float. The provider keeps the configured value when it matches what Logfire stored.
 
-If a routing policy uses a provider, the API refuses to remove or pause it.
-Update the routing policy first.
-
 If the organization has a provider with the same slug as the endpoint, the API
 refuses to delete the endpoint with a conflict error, because that provider would
 then be reachable directly. Remove that provider first, then destroy the endpoint.
+
+## Smart routing
+
+`routing` sets the routing policy of the endpoint. With `strategy = "smart"`,
+each request goes to the group of the first rule whose CEL expression `when`
+matches. A request that no rule matches goes to the `default` group. Without a
+`default`, the endpoint providers serve it by `priority` and `weight`. A group is
+an ordered fallback chain: the first target serves, and each next target serves
+when the target before it fails. A target names an entry of `providers` and,
+optionally, the model that it sends. A group does not convert between request
+formats. So put only providers with the same request format in one group, for
+example OpenAI and Azure OpenAI.
+
+Each target must name an entry of `providers` that is not `active = false`. The
+plan fails when a target does not. A provider that the same apply creates has no
+ID at plan time, so Logfire checks its targets at apply time. Logfire also
+compiles the CEL expressions at apply time. A failed apply changes nothing,
+because Logfire stores the description, the providers, and the policy in one
+request. So one apply can move the policy to a new provider and remove the old
+provider.
+
+The plan checks a changed policy against two limits of Logfire: at most 16
+groups and at most 16 distinct providers. Logfire also limits the JSON that the
+Gateway checks to 262,144 bytes. Long conditions, descriptions, and models make
+that JSON larger. Logfire checks this limit at apply time and stores nothing for
+a policy over it. Logfire keeps a policy that an update sends back unchanged
+without these checks. A policy that an older Logfire editor saved can read as
+more than 16 groups. Terraform imports and keeps such a policy with no diff
+while `routing` stays unchanged. A change to it must reduce it to 16 groups.
+
+The provider manages only Smart routing. A refresh or an import of an endpoint
+that uses AI routing fails with an error. Manage such an endpoint in the
+Logfire UI.
+
+If someone changes the policy, for example in the Logfire UI, while an apply
+stores it, the apply fails with a conflict and Logfire stores nothing. Run
+`terraform apply` again.
+
+The group options `balance`, `health`, `circuit_breaker`, and `session_affinity`
+are optional. A group without an option uses the option in `group_defaults`,
+then the platform value. Logfire rejects the options for an organization that
+does not have live routing health.
+
+Smart routing is in Early Access. Setting `routing` needs the Gateway routing
+API on the plan: Growth, Enterprise Cloud, or self-hosted. An apply that changes
+`routing` also fails with a 403 error when the organization does not have Smart
+routing. The Gateway applies a
+stored policy only while the organization has Smart routing. It applies a
+change a short time after the apply ends. Older Logfire instances do not support `routing`:
+an apply that sets it fails with an error that names the minimum release. Such
+an instance still manages an endpoint without `routing`.
+
+### Policies made in the Logfire UI
+
+Terraform manages the whole policy. A change to the policy in the Logfire UI
+shows as a diff in the next plan, and the apply reverts it. If the
+configuration has no `routing`, the plan removes a policy made in the UI. To
+keep routing in the UI and manage only the providers in Terraform, ignore the
+attribute:
+
+```terraform
+resource "logfire_gateway_endpoint" "default" {
+  slug      = "default"
+  providers = [{ provider_id = logfire_gateway_provider.openai.id }]
+
+  lifecycle {
+    ignore_changes = [routing]
+  }
+}
+```
+
+With `ignore_changes`, an update sends the stored policy back unchanged. So the
+plan fails if it removes a provider that the policy uses, or sets it to
+`active = false`. Change the policy in the UI first.
 
 ## Failed creates
 
@@ -71,6 +175,7 @@ conflict error. Manage those in the Logfire UI.
 ### Optional
 
 - `description` (String) Endpoint description.
+- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire vTODO or newer. (see [below for nested schema](#nestedatt--routing))
 
 ### Read-Only
 
@@ -89,6 +194,124 @@ Optional:
 - `active` (Boolean) Whether the Gateway routes to this provider. Defaults to true.
 - `priority` (Number) The Gateway tries providers with a higher priority first. Providers with the same priority are tried in a random order that follows their weights. Defaults to 0.
 - `weight` (Number) Positive relative weight among providers with the same priority. Defaults to 1.
+
+
+<a id="nestedatt--routing"></a>
+### Nested Schema for `routing`
+
+Required:
+
+- `groups` (Attributes Map) Target groups by group ID. A group ID starts with a lowercase letter and has at most 64 lowercase letters, digits, underscores, or hyphens. A changed policy has at most 16 groups. A policy that an older Logfire editor saved can read as more groups, and Terraform keeps it while `routing` stays unchanged. (see [below for nested schema](#nestedatt--routing--groups))
+- `strategy` (String) Routing strategy. The only value is `smart`, which routes by CEL rules.
+
+Optional:
+
+- `default` (String) Key of `groups` that serves a request that no rule matches. Omit it to let the endpoint providers serve such a request by `priority` and `weight`.
+- `expose_decision` (Boolean) Whether each routed response carries the `pydantic-ai-gateway-routing` header, which names the strategy, rule, group, and reason. Every key holder on the endpoint can read it. Defaults to `false`.
+- `group_defaults` (Attributes) Routing options that each group uses unless the group sets its own. (see [below for nested schema](#nestedatt--routing--group_defaults))
+- `rules` (Attributes List) Ordered list of at most 32 rules. The first rule whose `when` matches selects its group. Omit it for a policy without rules. (see [below for nested schema](#nestedatt--routing--rules))
+
+<a id="nestedatt--routing--groups"></a>
+### Nested Schema for `routing.groups`
+
+Required:
+
+- `targets` (Attributes List) Ordered fallback chain of 1 to 16 targets. The first target serves the request. Each next target serves it when the target before it fails. (see [below for nested schema](#nestedatt--routing--groups--targets))
+
+Optional:
+
+- `balance` (String) `ordered` tries the targets in list order. `latency` prefers the targets with the lowest measured latency and turns `health` on. The platform value is `ordered`. Omit it to use the value of `group_defaults`, then the platform value.
+- `circuit_breaker` (Attributes) Circuit breaker. The Gateway stops sending requests to a failing target for a cooldown. The platform value is off. Omit it to use the value of `group_defaults`, then the platform value. (see [below for nested schema](#nestedatt--routing--groups--circuit_breaker))
+- `description` (String) What the group is for, at most 500 UTF-16 code units. Smart routing shows it in the Logfire UI and does not use it to route.
+- `health` (Attributes) Live health of the targets. The Gateway skips an unhealthy target. The platform value is off. Omit it to use the value of `group_defaults`, then the platform value. (see [below for nested schema](#nestedatt--routing--groups--health))
+- `session_affinity` (String) `none`, `conversation`, or `end_user`. Keeps the requests of one conversation or one end user on one target. It applies only while `health` is on or `balance` is `latency`. Omit it to use the value of `group_defaults`, then the platform value.
+
+<a id="nestedatt--routing--groups--targets"></a>
+### Nested Schema for `routing.groups.targets`
+
+Required:
+
+- `provider_id` (String) UUID of an active entry of `providers`. The plan fails when the provider is not listed or has `active = false`.
+
+Optional:
+
+- `model` (String) Model that this target sends, at most 256 UTF-16 code units. Omit it to send the model of the request. Logfire does not check the name.
+
+
+<a id="nestedatt--routing--groups--circuit_breaker"></a>
+### Nested Schema for `routing.groups.circuit_breaker`
+
+Required:
+
+- `enabled` (Boolean) Whether the circuit breaker is on. With `false`, set no other attribute.
+
+Optional:
+
+- `consecutive_failures` (Number) Number of failures in a row, from 1 to 20, that opens the circuit. The platform value is 3.
+- `cooldown_seconds` (Number) Seconds, from 5 to 300, that the circuit stays open. The platform value is 30.
+
+
+<a id="nestedatt--routing--groups--health"></a>
+### Nested Schema for `routing.groups.health`
+
+Required:
+
+- `enabled` (Boolean) Whether live health is on. With `false`, set no other attribute.
+
+Optional:
+
+- `degraded_error_rate` (Number) Error rate, greater than 0 and at most 1, at which a target is degraded. It must be lower than `unhealthy_error_rate`. The platform value is 0.05.
+- `slow_latency_ratio` (Number) Latency ratio, from 1.2 to 10, at which a target counts as slow. The platform value is 2.
+- `unhealthy_error_rate` (Number) Error rate, greater than 0 and at most 1, at which a target is unhealthy. The platform value is 0.25.
+
+
+
+<a id="nestedatt--routing--group_defaults"></a>
+### Nested Schema for `routing.group_defaults`
+
+Optional:
+
+- `balance` (String) `ordered` tries the targets in list order. `latency` prefers the targets with the lowest measured latency and turns `health` on. The platform value is `ordered`. Omit it to use the platform value.
+- `circuit_breaker` (Attributes) Circuit breaker. The Gateway stops sending requests to a failing target for a cooldown. The platform value is off. Omit it to use the platform value. (see [below for nested schema](#nestedatt--routing--group_defaults--circuit_breaker))
+- `health` (Attributes) Live health of the targets. The Gateway skips an unhealthy target. The platform value is off. Omit it to use the platform value. (see [below for nested schema](#nestedatt--routing--group_defaults--health))
+- `session_affinity` (String) `none`, `conversation`, or `end_user`. Keeps the requests of one conversation or one end user on one target. It applies only while `health` is on or `balance` is `latency`. Omit it to use the platform value.
+
+<a id="nestedatt--routing--group_defaults--circuit_breaker"></a>
+### Nested Schema for `routing.group_defaults.circuit_breaker`
+
+Required:
+
+- `enabled` (Boolean) Whether the circuit breaker is on. With `false`, set no other attribute.
+
+Optional:
+
+- `consecutive_failures` (Number) Number of failures in a row, from 1 to 20, that opens the circuit. The platform value is 3.
+- `cooldown_seconds` (Number) Seconds, from 5 to 300, that the circuit stays open. The platform value is 30.
+
+
+<a id="nestedatt--routing--group_defaults--health"></a>
+### Nested Schema for `routing.group_defaults.health`
+
+Required:
+
+- `enabled` (Boolean) Whether live health is on. With `false`, set no other attribute.
+
+Optional:
+
+- `degraded_error_rate` (Number) Error rate, greater than 0 and at most 1, at which a target is degraded. It must be lower than `unhealthy_error_rate`. The platform value is 0.05.
+- `slow_latency_ratio` (Number) Latency ratio, from 1.2 to 10, at which a target counts as slow. The platform value is 2.
+- `unhealthy_error_rate` (Number) Error rate, greater than 0 and at most 1, at which a target is unhealthy. The platform value is 0.25.
+
+
+
+<a id="nestedatt--routing--rules"></a>
+### Nested Schema for `routing.rules`
+
+Required:
+
+- `group` (String) Key of `groups` that serves a matched request.
+- `id` (String) Rule ID, unique in the policy. It has the same format as a group ID.
+- `when` (String) CEL expression over the request, at most 4,096 bytes in UTF-8, for example `request.stream`. Logfire compiles it at apply time.
 
 ## Import
 
@@ -114,6 +337,6 @@ terraform import 'logfire_gateway_endpoint.default' "018f45c0-3cab-7b2f-a8f7-8a0
 ```
 
 An import leaves `priority`, `weight`, and `active` null when Logfire reports
-their defaults. If your configuration spells out a default, such as
+their defaults. It also leaves `routing.rules` null for a policy without rules. If your configuration spells out a default, such as
 `weight = 1`, the first plan after the import shows a change. Applying it sends
 the same providers again and changes nothing.

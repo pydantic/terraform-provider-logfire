@@ -26,7 +26,7 @@ var lowercaseUUIDPattern = regexp.MustCompile(
 
 func (r *GatewayEndpointResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Import accepts the endpoint UUID or its organization-unique slug.",
+		MarkdownDescription: "Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -80,6 +80,7 @@ func (r *GatewayEndpointResource) Schema(ctx context.Context, req resource.Schem
 					},
 				},
 			},
+			"routing": gatewayRoutingAttribute(),
 			"created_at": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Timestamp when the endpoint was created.",
@@ -89,8 +90,8 @@ func (r *GatewayEndpointResource) Schema(ctx context.Context, req resource.Schem
 	}
 }
 
-// ValidateConfig checks the description and the provider rules the API enforces
-// on the whole set.
+// ValidateConfig checks the description, the provider rules the API enforces
+// on the whole set, and the references inside the routing policy.
 func (r *GatewayEndpointResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var description types.String
 	resp.Diagnostics.Append(
@@ -99,6 +100,12 @@ func (r *GatewayEndpointResource) ValidateConfig(ctx context.Context, req resour
 		resp.Diagnostics.AddAttributeError(path.Root("description"),
 			"Invalid description",
 			"description must not start or end with whitespace, because Logfire trims it.")
+	}
+	var routing types.Object
+	resp.Diagnostics.Append(
+		req.Config.GetAttribute(ctx, path.Root("routing"), &routing)...)
+	if model := routingModel(ctx, routing); model != nil {
+		validateGatewayRouting(model, &resp.Diagnostics)
 	}
 	var set types.Set
 	resp.Diagnostics.Append(
