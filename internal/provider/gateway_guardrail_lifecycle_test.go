@@ -488,7 +488,6 @@ func TestLifecycleGatewayPresidioPlanAnswers(t *testing.T) {
 func TestLifecycleGatewayRegexGuardrailPatternCheckUnavailable(t *testing.T) {
 	t.Parallel()
 	server, api := newGuardrailAPI(t)
-	api.patternCheckRetryAfter = "0"
 	setDown := func(patternCheck, proxy bool) func() {
 		return func() {
 			api.Lock()
@@ -521,5 +520,9 @@ func TestLifecycleGatewayRegexGuardrailPatternCheckUnavailable(t *testing.T) {
 	defer api.Unlock()
 	if api.requests["POST "+regexGuardrailsURL] != 3 {
 		t.Fatalf("each create attempt must send one request: %v", api.requests)
+	}
+	// The pattern-check 503 asks for a wait of 30 seconds, so the client does not retry the update.
+	if puts := api.requests["PUT "+regexGuardrailsURL+"018f45c0-3cab-7b2f-a8f7-000000000001/"]; puts != 2 {
+		t.Fatalf("PUT requests = %d, want 2: one refused update and one successful update", puts)
 	}
 }

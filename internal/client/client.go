@@ -141,7 +141,7 @@ func (t *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error)
 			default:
 				retry = resp.StatusCode == http.StatusTooManyRequests ||
 					resp.StatusCode == http.StatusRequestTimeout ||
-					resp.StatusCode >= 500 && resp.StatusCode < 600
+					resp.StatusCode >= 500 && resp.StatusCode < 600 && !isGatewayPatternCheckResponse(resp)
 			}
 			if !retry {
 				return resp, err

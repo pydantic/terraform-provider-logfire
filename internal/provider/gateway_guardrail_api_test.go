@@ -54,10 +54,6 @@ type guardrailAPI struct {
 	enforcementDenied bool
 	// patternCheckDown answers regex writes as Logfire does when the Gateway cannot check a pattern.
 	patternCheckDown bool
-	// patternCheckRetryAfter replaces the Retry-After of 30 seconds that Logfire sends with
-	// a pattern-check 503. The client retries a PUT after that delay, so a test of an
-	// update sets it to 0.
-	patternCheckRetryAfter string
 	// proxyDown answers regex writes with a 503 that a proxy sends, not Logfire.
 	proxyDown bool
 }
@@ -125,11 +121,7 @@ func newGuardrailAPI(t *testing.T) (*httptest.Server, *guardrailAPI) {
 			return
 		}
 		if api.patternCheckDown && strings.HasPrefix(r.URL.Path, regexGuardrailsURL) && raw != nil {
-			retryAfter := "30"
-			if api.patternCheckRetryAfter != "" {
-				retryAfter = api.patternCheckRetryAfter
-			}
-			w.Header().Set("Retry-After", retryAfter)
+			w.Header().Set("Retry-After", "30")
 			api.reply(w, http.StatusServiceUnavailable, map[string]string{
 				"detail": "The pattern could not be checked right now. Try saving again shortly.",
 			})
