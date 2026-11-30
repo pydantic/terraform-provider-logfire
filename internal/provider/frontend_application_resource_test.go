@@ -178,7 +178,7 @@ func TestAccFrontendApplicationNamespaceReplacement(t *testing.T) {
 func requireExperimentalFrontendApplicationAcceptance(t *testing.T) {
 	t.Helper()
 	if os.Getenv("LOGFIRE_EXPERIMENTAL_FRONTEND_APPLICATIONS_ACC") == "" {
-		t.Skip("set LOGFIRE_EXPERIMENTAL_FRONTEND_APPLICATIONS_ACC=1 to test the staging-only frontend application API")
+		t.Skip("set LOGFIRE_EXPERIMENTAL_FRONTEND_APPLICATIONS_ACC=1 to test the frontend application API on an instance that serves it")
 	}
 }
 
