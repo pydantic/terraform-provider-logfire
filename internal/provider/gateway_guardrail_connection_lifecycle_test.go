@@ -12,6 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -168,6 +172,108 @@ func TestLifecycleGatewayGuardrailConnectionHidesToken(t *testing.T) {
 			ExpectError: regexp.MustCompile(`Authorization: Bearer <redacted>`),
 		}},
 	})
+}
+
+// A bearer_token from another resource is unknown when Terraform validates the
+// configuration. A mismatch with auth_type must still fail the plan once the
+// value is known, and the apply while it is unknown, before any write.
+func TestLifecycleGatewayGuardrailConnectionAuthMismatch(t *testing.T) {
+	t.Parallel()
+	server, api := newGuardrailAPI(t)
+	connection := func(dependency, token string) string {
+		body := "name = \"presidio\"\nbase_url = \"https://presidio.example.com\""
+		if token != "" {
+			body += "\nbearer_token = " + token
+		}
+		return guardrailConnectionConfig(server.URL, body) + "\n" + dependency
+	}
+	tokenData := "resource \"terraform_data\" \"token\" {\n  input = \"synthetic-presidio-token\"\n}\n"
+	rotatedData := "resource \"terraform_data\" \"rotated\" {\n  input = \"rotated-presidio-token\"\n}\n"
+	mismatch := regexp.MustCompile(`bearer_token\s+can\s+only\s+be\s+set\s+when\s+auth_type\s+is\s+bearer`)
+	resource.Test(t, resource.TestCase{
+		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// The token is unknown in the plan, so Create finds the mismatch.
+				Config:      connection(tokenData, "terraform_data.token.output"),
+				ExpectError: mismatch,
+			},
+			{
+				// The token is known in the plan now, so the plan fails.
+				Config:      connection(tokenData, "terraform_data.token.output"),
+				PlanOnly:    true,
+				ExpectError: mismatch,
+			},
+			{Config: connection(tokenData, "")},
+			{
+				// The new token is unknown in the plan, so Update finds the mismatch.
+				Config:      connection(tokenData+rotatedData, "terraform_data.rotated.output"),
+				ExpectError: mismatch,
+			},
+		},
+	})
+	api.Lock()
+	defer api.Unlock()
+	if api.requests["POST "+guardrailConnectionsURL] != 1 {
+		t.Errorf("POST requests = %d, want only the valid create", api.requests["POST "+guardrailConnectionsURL])
+	}
+	for route := range api.bodies {
+		if strings.HasPrefix(route, "PATCH ") {
+			t.Errorf("a mismatched update must send no PATCH, got %s", route)
+		}
+	}
+}
+
+// Terraform validates the configuration again before an apply, but another
+// caller of the provider might not. So Create and Update refuse a mismatch
+// themselves and send no write.
+func TestGatewayGuardrailConnectionApplyRefusesAuthMismatch(t *testing.T) {
+	t.Parallel()
+	server, api := newGuardrailAPI(t)
+	c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &GatewayGuardrailConnectionResource{configured{client: c}}
+	var schemaResponse fwresource.SchemaResponse
+	r.Schema(t.Context(), fwresource.SchemaRequest{}, &schemaResponse)
+	model := GatewayGuardrailConnectionModel{
+		ID: types.StringValue("018f45c0-3cab-7b2f-a8f7-000000000001"), Name: types.StringValue("presidio"),
+		BaseURL: types.StringValue("https://presidio.example.com"), AuthType: types.StringValue("none"),
+		BearerToken: types.StringValue(presidioTestToken), TimeoutMS: types.Int64Value(2000),
+		Enabled: types.BoolValue(true), GuardrailCount: types.Int64Value(0), CreatedAt: types.StringValue(guardrailTestCreatedAt),
+	}
+	plan := tfsdk.Plan{Schema: schemaResponse.Schema}
+	if diags := plan.Set(t.Context(), &model); diags.HasError() {
+		t.Fatal(diags)
+	}
+	state := tfsdk.State{Schema: schemaResponse.Schema}
+	model.BearerToken = types.StringNull()
+	if diags := state.Set(t.Context(), &model); diags.HasError() {
+		t.Fatal(diags)
+	}
+
+	createResponse := fwresource.CreateResponse{State: tfsdk.State{Schema: schemaResponse.Schema}}
+	r.Create(t.Context(), fwresource.CreateRequest{Plan: plan}, &createResponse)
+	updateResponse := fwresource.UpdateResponse{State: state}
+	r.Update(t.Context(), fwresource.UpdateRequest{Plan: plan, State: state}, &updateResponse)
+	planResponse := fwresource.ModifyPlanResponse{Plan: plan}
+	r.ModifyPlan(t.Context(), fwresource.ModifyPlanRequest{Plan: plan, State: state}, &planResponse)
+	for name, diags := range map[string]diag.Diagnostics{
+		"create": createResponse.Diagnostics, "update": updateResponse.Diagnostics, "plan": planResponse.Diagnostics,
+	} {
+		if !diags.HasError() || !strings.Contains(diags[0].Summary(), "Unexpected bearer token") {
+			t.Errorf("%s diagnostics = %v, want the auth mismatch", name, diags)
+		}
+	}
+	if !createResponse.State.Raw.IsNull() || !updateResponse.State.Raw.Equal(state.Raw) {
+		t.Error("a refused apply must not change state")
+	}
+	api.Lock()
+	defer api.Unlock()
+	if len(api.requests) != 0 {
+		t.Errorf("a refused apply must send no request, got %v", api.requests)
+	}
 }
 
 // A timeout change sends no token, but Logfire tests the connection with the

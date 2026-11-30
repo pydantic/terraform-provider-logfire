@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -92,16 +93,39 @@ func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req res
 func (r *GatewayGuardrailConnectionResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var config GatewayGuardrailConnectionModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	if resp.Diagnostics.HasError() || config.AuthType.IsUnknown() || config.BearerToken.IsUnknown() {
+	if !resp.Diagnostics.HasError() {
+		config.checkAuth(&resp.Diagnostics)
+	}
+}
+
+// ModifyPlan checks auth_type and bearer_token again. A value that was
+// unknown when Terraform validated the configuration can be known in the plan.
+func (r *GatewayGuardrailConnectionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
 		return
 	}
-	bearer := config.AuthType.ValueString() == "bearer"
-	if bearer && config.BearerToken.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("bearer_token"), "Missing bearer token",
+	var plan GatewayGuardrailConnectionModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if !resp.Diagnostics.HasError() {
+		plan.checkAuth(&resp.Diagnostics)
+	}
+}
+
+// checkAuth adds an error when bearer_token is not set exactly when auth_type
+// is bearer. It skips the check while either value is unknown. Create and
+// Update call it with known values, so an apply never stores a mismatch.
+func (m *GatewayGuardrailConnectionModel) checkAuth(diags *diag.Diagnostics) {
+	if m.AuthType.IsUnknown() || m.BearerToken.IsUnknown() {
+		return
+	}
+	// A null auth_type in the configuration takes the default, none.
+	bearer := m.AuthType.ValueString() == "bearer"
+	if bearer && m.BearerToken.IsNull() {
+		diags.AddAttributeError(path.Root("bearer_token"), "Missing bearer token",
 			"bearer_token is required when auth_type is bearer.")
 	}
-	if !bearer && !config.BearerToken.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("bearer_token"), "Unexpected bearer token",
-			"bearer_token can only be set when auth_type is bearer.")
+	if !bearer && !m.BearerToken.IsNull() {
+		diags.AddAttributeError(path.Root("bearer_token"), "Unexpected bearer token",
+			"bearer_token can only be set when auth_type is bearer. Set auth_type to bearer, or remove bearer_token.")
 	}
 }

@@ -38,6 +38,10 @@ func (r *GatewayGuardrailConnectionResource) Create(ctx context.Context, req res
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// A value that was unknown in the plan is known now.
+	if plan.checkAuth(&resp.Diagnostics); resp.Diagnostics.HasError() {
+		return
+	}
 	out, err := r.client.CreateGatewayGuardrailConnection(ctx, logclient.GatewayGuardrailConnectionCreate{
 		Name:      plan.Name.ValueString(),
 		Provider:  "presidio",
@@ -86,6 +90,9 @@ func (r *GatewayGuardrailConnectionResource) Update(ctx context.Context, req res
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
+	if plan.checkAuth(&resp.Diagnostics); resp.Diagnostics.HasError() {
 		return
 	}
 	var patch logclient.GatewayGuardrailConnectionUpdate
