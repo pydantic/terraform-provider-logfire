@@ -21,17 +21,24 @@ const (
 	// instance-admin exchange that mints short-lived org-scoped credentials.
 	tokenExchangePath = "/api/oauth/token"
 
-	// organizationContextScopes are the scopes of every token that a client
-	// from ForOrganization sends, the organization routes included. One set
-	// means one exchange per organization, and the token endpoint allows 20
-	// exchanges a minute and 100 an hour from one address. The token is a
+	// organizationContextScopes are the base scopes of every token that a
+	// client from ForOrganization sends, the organization routes included. One
+	// set means one exchange per organization, and the token endpoint allows
+	// 20 exchanges a minute and 100 an hour from one address. The token is a
 	// service caller without a user, so this set is its whole permission
-	// boundary. The exchange refuses instance:*, organization:admin, and
-	// project-bound scopes. The gateway scopes are absent on purpose:
-	// instances before 2026-10-15 reject an unknown scope for the whole
-	// exchange, and organization:read and organization:write cover the
-	// gateway routes.
+	// boundary. The exchange refuses instance:* and organization:admin. The
+	// gateway scopes are absent on purpose: instances before 2026-10-15 reject
+	// an unknown scope for the whole exchange, and organization:read and
+	// organization:write cover the gateway routes.
 	organizationContextScopes = "organization:read organization:write organization:create_project organization:read_member organization:write_member organization:read_channel organization:write_channel organization:create_api_key organization:read_api_key organization:write_api_key project:read project:write project:read_token project:write_token project:read_dashboard project:write_dashboard project:read_alert project:write_alert"
+
+	// organizationContextDelegatedScopes extends organizationContextScopes
+	// with the project-bound pass-on scopes accepted alongside
+	// organization:create_api_key on Logfire v2026-11-27.03+, so exchanged
+	// tokens can mint project-scoped gateway, OTLP, and sourcemap API keys.
+	// Older instances reject these scopes with invalid_scope, and
+	// organizationContextToken falls back to organizationContextScopes.
+	organizationContextDelegatedScopes = organizationContextScopes + " project:gateway_proxy project:read_otlp project:write_otlp project:write_sourcemaps"
 
 	// exchangeExpiresInSeconds mirrors the backend automation example. The
 	// server rejects a value above its configured JWT max age.
@@ -158,18 +165,34 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 			"audience": {
 				strings.TrimSuffix(c.BaseURL.String(), "/") + "/" + orgName,
 			},
-			"scope":      {organizationContextScopes},
+			"scope":      {organizationContextDelegatedScopes},
 			"expires_in": {strconv.Itoa(exchangeExpiresInSeconds)},
 		}
 		var out tokenExchangeResponse
-		err := c.postTokenExchange(detached, form, &out)
+		var err error
 		var oauthErr *OAuthTokenError
-		if errors.As(err, &oauthErr) && oauthErr.Code == "invalid_request" &&
-			strings.HasPrefix(oauthErr.Description, "expires_in") {
-			// The instance's JWT max age is shorter. Without expires_in the
-			// token lives for that max age.
-			form.Del("expires_in")
+	retry:
+		for {
 			err = c.postTokenExchange(detached, form, &out)
+			if !errors.As(err, &oauthErr) {
+				break
+			}
+			switch {
+			case form.Has("expires_in") && oauthErr.Code == "invalid_request" &&
+				strings.HasPrefix(oauthErr.Description, "expires_in"):
+				// The instance's JWT max age is shorter. Without expires_in the
+				// token lives for that max age.
+				form.Del("expires_in")
+			case form.Get("scope") == organizationContextDelegatedScopes &&
+				oauthErr.Code == "invalid_scope" &&
+				!strings.Contains(oauthErr.Description, "instance:admin"):
+				// Instances before v2026-11-27.03 refuse project-bound scopes on
+				// token exchange. Fall back to the base scopes so other
+				// resources keep working on older releases.
+				form.Set("scope", organizationContextScopes)
+			default:
+				break retry
+			}
 		}
 		if err != nil {
 			// Wrap the two refusals that users can act on. The exchange

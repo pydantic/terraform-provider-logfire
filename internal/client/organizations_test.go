@@ -113,8 +113,8 @@ func TestOrganizationContextExchange(t *testing.T) {
 			if want := "https://example.invalid/acme"; form.Get("audience") != want {
 				t.Fatalf("audience = %q, want %q", form.Get("audience"), want)
 			}
-			if form.Get("scope") != organizationContextScopes {
-				t.Fatalf("scope = %q", form.Get("scope"))
+			if form.Get("scope") != organizationContextDelegatedScopes {
+				t.Errorf("scope = %q", form.Get("scope"))
 			}
 			return stubResponse(req, http.StatusOK, exchangeOKBody), nil
 		case req.Method == http.MethodGet && req.URL.Path == "/api/v1/organization/":

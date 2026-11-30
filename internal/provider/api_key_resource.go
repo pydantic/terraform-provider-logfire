@@ -232,9 +232,6 @@ func apiKeyToModel(read *logclient.APIKeyRead, token types.String) APIKeyModel {
 }
 
 func (r *APIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan APIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -256,9 +253,6 @@ func (r *APIKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 }
 
 func (r *APIKeyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state APIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -278,9 +272,6 @@ func (r *APIKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 }
 
 func (r *APIKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan, state APIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -300,9 +291,6 @@ func (r *APIKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 }
 
 func (r *APIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state APIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -320,9 +308,6 @@ func (r *APIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest,
 }
 
 func (r *APIKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	parts, err := splitImportParts(req.ID, 1)
 	if err != nil {
 		resp.Diagnostics.AddError(

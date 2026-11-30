@@ -132,7 +132,7 @@ func TestOrganizationClientExchangesForTheOrganizationRoutes(t *testing.T) {
 		t.Fatalf("authorization per route:\n%s\nwant:\n%s", got, want)
 	}
 	form := in.forms[0]
-	if form["subject_token"] != "admin-key" || form["audience"] != in.URL+"/team-a" || form["scope"] != organizationContextScopes {
+	if form["subject_token"] != "admin-key" || form["audience"] != in.URL+"/team-a" || form["scope"] != organizationContextDelegatedScopes {
 		t.Fatalf("exchange form = %v", form)
 	}
 }
@@ -240,6 +240,70 @@ func TestExchangeDropsExpiresInWhenTheInstanceCapsTheLifetime(t *testing.T) {
 	}
 }
 
+func TestExchangeFallsBackWhenDelegatedScopesAreRefused(t *testing.T) {
+	t.Parallel()
+	in := newExchangeInstance(t)
+	in.failFirstExchange(http.StatusBadRequest, `{"error":"invalid_scope","error_description":"cannot exchange target tokens with project-scoped scopes: project:gateway_proxy"}`)
+	if _, err := in.client(t, nil).ForOrganization("team-a").ListProjects(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(in.forms) != 2 {
+		t.Fatalf("exchanges = %d, want 2", len(in.forms))
+	}
+	if in.forms[0]["scope"] != organizationContextDelegatedScopes {
+		t.Fatalf("first scope = %q, want delegated scopes", in.forms[0]["scope"])
+	}
+	if in.forms[1]["scope"] != organizationContextScopes {
+		t.Fatalf("fallback scope = %q, want base scopes", in.forms[1]["scope"])
+	}
+}
+
+func TestExchangeFallsBackOnBothExpiresInAndDelegatedScopes(t *testing.T) {
+	t.Parallel()
+	var forms []map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case tokenExchangePath:
+			_ = r.ParseForm()
+			form := map[string]string{}
+			for k := range r.PostForm {
+				form[k] = r.PostForm.Get(k)
+			}
+			forms = append(forms, form)
+			if r.PostForm.Has("expires_in") {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"invalid_request","error_description":"expires_in 900 exceeds the maximum of 600"}`))
+				return
+			}
+			if r.PostForm.Get("scope") != organizationContextScopes {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"invalid_scope","error_description":"cannot exchange target tokens with project-scoped scopes: project:gateway_proxy"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"access_token":"tok","expires_in":600}`))
+		case "/api/v1/projects/":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	c, err := NewAPIClient(srv.URL, "admin-key", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ForOrganization("team-a").ListProjects(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(forms) != 3 {
+		t.Fatalf("exchanges = %d, want 3", len(forms))
+	}
+	if _, has := forms[2]["expires_in"]; has || forms[2]["scope"] != organizationContextScopes {
+		t.Fatalf("final form = %v, want no expires_in and base scopes", forms[2])
+	}
+}
+
 func TestExchangeFailures(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -319,6 +383,9 @@ func TestExchangeFailures(t *testing.T) {
 			in.failFirstExchange(tc.status, tc.body)
 			_, err := in.client(t, nil).ForOrganization("team-a").ListProjects(t.Context())
 			tc.check(t, err)
+			if got := in.exchangeCount("team-a"); got != 1 {
+				t.Fatalf("exchanges = %d, want 1", got)
+			}
 		})
 	}
 }

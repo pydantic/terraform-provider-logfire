@@ -183,9 +183,6 @@ func storeGatewayAPIKey(ctx context.Context, read *logclient.APIKeyRead, token t
 }
 
 func (r *GatewayAPIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan GatewayAPIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -214,9 +211,6 @@ func (r *GatewayAPIKeyResource) Create(ctx context.Context, req resource.CreateR
 }
 
 func (r *GatewayAPIKeyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state GatewayAPIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -237,9 +231,6 @@ func (r *GatewayAPIKeyResource) Read(ctx context.Context, req resource.ReadReque
 }
 
 func (r *GatewayAPIKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan, state GatewayAPIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -260,9 +251,6 @@ func (r *GatewayAPIKeyResource) Update(ctx context.Context, req resource.UpdateR
 }
 
 func (r *GatewayAPIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state GatewayAPIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -280,9 +268,6 @@ func (r *GatewayAPIKeyResource) Delete(ctx context.Context, req resource.DeleteR
 }
 
 func (r *GatewayAPIKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	parts, err := splitImportParts(req.ID, 1)
 	if err != nil {
 		resp.Diagnostics.AddError(
