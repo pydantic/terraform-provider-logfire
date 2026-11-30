@@ -24,7 +24,7 @@ each organization-scoped route in the selected `api.json`.
 
 ```bash
 TF_ACC= TMPDIR="$RUN_DIR/scratch" go test -v -count=1 \
-  -run 'TestOrganizationClient|TestConcurrentRequests|TestRejectedToken|TestCreateWaits|TestExchange|TestFreedOrganizationName|TestLifecycleProject|TestProject(Organization|Plan|Import)|TestAPIKey(s|Operations)RefuseAnOrganization' \
+  -run 'TestOrganizationClient|TestConcurrentRequests|TestRejectedToken|TestCreateWaits|TestExchange|TestFreedOrganizationName|TestLifecycleProject|TestLifecycleAPIKeysThroughOrganization|TestProject(Organization|Plan|Import)' \
   ./internal/client/ ./internal/provider/
 ```
 
@@ -50,4 +50,4 @@ frontend host, or the backend's `OIDC_AUDIENCE` when it is set.
 - The Terraform test framework serves every provider block from one provider process, and the last configured block wins. A lifecycle test with two provider blocks of different organizations acts in one of them only. Use one provider block per configuration and set `organization` on the projects.
 - The token endpoint limits exchanges to 20 a minute and 100 an hour per client IP.
 - `TestMain` in `internal/provider` clears `LOGFIRE_ORGANIZATION`, which would otherwise apply to every test whose provider block omits `organization`.
-- The exchanged token has no user, so `logfire_api_key` and `logfire_gateway_api_key` fail through it.
+- `logfire_api_key` and `logfire_gateway_api_key` work through an organization on Logfire v2026-11-27.01 or newer (creating service keys with `created_by = null`). Because the exchanged token has no user, it sees only service keys — personal keys are hidden on refresh. Older releases refuse project-bound scopes on exchange (falling back to the base scopes) and return 403 on `POST /api/v1/api-keys/`.

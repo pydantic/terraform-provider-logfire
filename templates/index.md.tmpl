@@ -60,7 +60,7 @@ Self-hosted Logfire instances expose APIs as they are released, so a feature the
 | `logfire_gateway_optimization_rule` | v2026-11-27.01 | - |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | v2026-11-27.01 | - |
 | `logfire_group_mappings` | v2026-07-22.02 | logfire-0.13.36 or newer |
-| `logfire_api_key`, `logfire_gateway_api_key` through provider `organization` | v2026-11-27.03 | logfire-0.16.0-rc.1 or newer |
+| `logfire_api_key`, `logfire_gateway_api_key` through provider `organization` | v2026-11-27.01 | logfire-0.16.0-rc.1 or newer |
 
 The instance version appears in the Logfire UI and in the `Logfire-Version` response header on releases that report a release tag; builds that report only an image identity are treated as unknown. Charts from logfire-0.13.45 report the release tag the chart was built from.
 
@@ -163,7 +163,7 @@ The key must hold `instance:admin` and belong to the admin organization. The ins
 
 The provider exchanges the key at `/api/oauth/token` for a short-lived token for one organization and sends that token on the organization's routes. Routes under `/api/v1/instance/` keep the key. Without an organization, the provider sends the key on every request.
 
-The token acts as a service and has no user, so its scopes are its whole permission boundary. Every token holds these scopes (plus the four project-bound pass-on scopes on Logfire v2026-11-27.03 or newer; on older releases the provider falls back to the base scopes):
+The token acts as a service and has no user, so its scopes are its whole permission boundary. Every token holds these scopes (plus the four project-bound pass-on scopes on Logfire v2026-11-27.01 or newer; on older releases the provider falls back to the base scopes):
 
 ```text
 organization:read organization:write organization:create_project
@@ -210,7 +210,7 @@ To rename an organization that a provider alias references, apply the rename fir
 - A project with an `organization_id` stays in the organization recorded in its state. Changing the provider `organization` does not move it. Set `organization` on the project to replace it into the new organization. A project created without a named organization has a null `organization_id` and follows the provider `organization` like other resources.
 - Setting `organization` on such a project does not reach it if the key is not from the project's organization, for example after a switch from a per-organization key to an instance-admin key. Its refresh fails with a 403. Set the provider `organization` instead, or remove the project from state with a `removed` block that sets `lifecycle { destroy = false }` and import it as `<organization>/<name>`.
 - Changing the provider `organization` does not move other resources either. Terraform reads them in the newly targeted organization, where some show as missing and others fail with `403 You do not have permission to access this project`, and a singleton such as `logfire_gateway_spending_limits` applies to the new organization. To retarget, keep the existing resources on a provider alias that sets the old `organization`, or remove them from state first with `removed` blocks that set `lifecycle { destroy = false }`. A `removed` block without that setting destroys the resources.
-- `logfire_api_key` and `logfire_gateway_api_key` work through an organization on Logfire v2026-11-27.03 or newer (Helm chart `logfire-0.16.0-rc.1` or newer). Keys created this way are service keys with no creator user. Because an exchanged token has no user, it sees only service keys in the target organization — do not point a provider with `organization` at state holding personal API keys created under a personal credential, or a refresh will treat them as missing. On older releases, key creation fails with a 403 and requires a key from the target organization.
+- `logfire_api_key` and `logfire_gateway_api_key` work through an organization on Logfire v2026-11-27.01 or newer (Helm chart `logfire-0.16.0-rc.1` or newer). Keys created this way are service keys with no creator user and can only grant scopes from the fixed exchanged-token list above (scopes outside it, including `organization:read_gateway` and `organization:write_gateway`, still need a key from the target organization). Because an exchanged token has no user, it sees only service keys in the target organization — do not point a provider with `organization` at state holding personal API keys created under a personal credential, or a refresh will treat them as missing. On older releases, key creation fails with a 403 and requires a key from the target organization.
 
 ## Troubleshooting credentials
 

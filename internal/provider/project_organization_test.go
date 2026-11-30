@@ -787,7 +787,7 @@ func TestLifecycleProjectKeepsStateOnAnotherForbiddenAnswer(t *testing.T) {
 }
 
 // API key resources work through an organization's exchanged service token
-// (Logfire v2026-11-27.03+), including project-bound OTLP and gateway scopes.
+// (Logfire v2026-11-27.01+), including project-bound OTLP and gateway scopes.
 func TestLifecycleAPIKeysThroughOrganization(t *testing.T) {
 	api := newOrganizationInstance(t, "team-a")
 	const projectID = "00000000-0000-0000-0000-000000000001"
@@ -806,15 +806,30 @@ resource "logfire_gateway_api_key" "gw" {
 }
 `, apiKeyName, projectID, gwName, projectID, daily)
 	}
+	checkOrgKeys := func(*terraform.State) error {
+		api.Lock()
+		defer api.Unlock()
+		if len(api.apiKeys) != 2 {
+			return fmt.Errorf("api keys = %d, want 2", len(api.apiKeys))
+		}
+		for _, k := range api.apiKeys {
+			if k.OrganizationID != "org-team-a" {
+				return fmt.Errorf("api key %q organization = %q, want org-team-a", k.Name, k.OrganizationID)
+			}
+		}
+		return nil
+	}
 	runLifecycleSteps(t, []tfresource.TestStep{
 		{
 			Config: config("otlp-v1", "gw-v1", 10),
 			Check: tfresource.ComposeTestCheckFunc(
 				tfresource.TestCheckResourceAttr("logfire_api_key.otlp", "name", "otlp-v1"),
+				tfresource.TestCheckNoResourceAttr("logfire_api_key.otlp", "created_by_name"),
 				tfresource.TestCheckResourceAttrSet("logfire_api_key.otlp", "token"),
 				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "name", "gw-v1"),
 				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "spending_limit_daily", "10"),
 				tfresource.TestCheckResourceAttrSet("logfire_gateway_api_key.gw", "token"),
+				checkOrgKeys,
 			),
 		},
 		{Config: config("otlp-v1", "gw-v1", 10), ConfigPlanChecks: expectNoChange},

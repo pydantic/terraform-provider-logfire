@@ -17,9 +17,10 @@ const GatewaySpendingLimitMaxUSD = 500_000_000
 // project; they cannot be combined with all_projects. Mirrors
 // OAuthScope.project_scoped in the backend.
 var projectBoundScopes = map[string]struct{}{
-	"project:gateway_proxy": {},
-	"project:read_otlp":     {},
-	"project:write_otlp":    {},
+	"project:gateway_proxy":    {},
+	"project:read_otlp":        {},
+	"project:write_otlp":       {},
+	"project:write_sourcemaps": {},
 }
 
 // IsProjectBoundScope reports whether the scope requires a specific project_id.

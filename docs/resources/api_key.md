@@ -3,12 +3,12 @@
 page_title: "logfire_api_key Resource - logfire"
 subcategory: ""
 description: |-
-  Manages a Logfire API key. Write tokens (project:write_otlp), read tokens (project:read_otlp), gateway keys (project:gateway_proxy), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider api_key scopes, so the provider key needs organization:create_api_key plus every scope it delegates.
+  Manages a Logfire API key. Write tokens (project:write_otlp), read tokens (project:read_otlp), gateway keys (project:gateway_proxy), sourcemap keys (project:write_sourcemaps), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider api_key scopes, so the provider key needs organization:create_api_key plus every scope it delegates. When the provider sets organization, the exchanged token carries a fixed scope set (Logfire v2026-11-27.01 or newer).
 ---
 
 # logfire_api_key (Resource)
 
-Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`project:read_otlp`), gateway keys (`project:gateway_proxy`), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider `api_key` scopes, so the provider key needs `organization:create_api_key` plus every scope it delegates.
+Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`project:read_otlp`), gateway keys (`project:gateway_proxy`), sourcemap keys (`project:write_sourcemaps`), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider `api_key` scopes, so the provider key needs `organization:create_api_key` plus every scope it delegates. When the provider sets `organization`, the exchanged token carries a fixed scope set (Logfire v2026-11-27.01 or newer).
 
 
 
@@ -25,7 +25,7 @@ Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`pr
 - `description` (String) Free-form description. Can be updated in place; setting it to null clears it.
 - `expires_at` (String) Optional RFC3339 expiration timestamp (for example `2026-12-31T23:59:59Z`). If omitted, the key does not expire. Changing it replaces the key: expiry cannot be updated in place (an expired key cannot be re-enabled; create a new key instead).
 - `gateway` (Attributes) Gateway per-scope settings for keys with the `project:gateway_proxy` scope. Updatable in place. Removing the block clears every cap the key carries. (see [below for nested schema](#nestedatt--gateway))
-- `project_id` (String) UUID of the project the key is scoped to. Omit for an org-wide key. Changing the project replaces the key. Scopes `project:read_otlp`, `project:write_otlp`, and `project:gateway_proxy` require a project.
+- `project_id` (String) UUID of the project the key is scoped to. Omit for an org-wide key. Changing the project replaces the key. Scopes `project:read_otlp`, `project:write_otlp`, `project:gateway_proxy`, and `project:write_sourcemaps` require a project.
 
 ### Read-Only
 

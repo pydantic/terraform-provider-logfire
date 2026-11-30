@@ -34,7 +34,7 @@ const (
 
 	// organizationContextDelegatedScopes extends organizationContextScopes
 	// with the project-bound pass-on scopes accepted alongside
-	// organization:create_api_key on Logfire v2026-11-27.03+, so exchanged
+	// organization:create_api_key on Logfire v2026-11-27.01+, so exchanged
 	// tokens can mint project-scoped gateway, OTLP, and sourcemap API keys.
 	// Older instances reject these scopes with invalid_scope, and
 	// organizationContextToken falls back to organizationContextScopes.
@@ -49,7 +49,8 @@ const (
 	tokenExchangeMinimumRelease = "v2026-06-25.01"
 
 	// flightTimeout bounds an exchange that concurrent requests share. It
-	// covers a retry without expires_in and the rate limiter's wait.
+	// covers fallback retries (without expires_in or delegated scopes) and the
+	// rate limiter's wait.
 	flightTimeout = 3 * defaultRequestTimeout
 
 	// tokenExpiryMargin shaves the cached credential's validity so a token is
@@ -154,6 +155,10 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 		detached, cancel := context.WithTimeout(detached, flightTimeout)
 		defer cancel()
 
+		scopes := organizationContextDelegatedScopes
+		if c.shared.baseExchangeScopes.Load() {
+			scopes = organizationContextScopes
+		}
 		form := url.Values{
 			"grant_type": {
 				"urn:ietf:params:oauth:grant-type:token-exchange",
@@ -165,7 +170,7 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 			"audience": {
 				strings.TrimSuffix(c.BaseURL.String(), "/") + "/" + orgName,
 			},
-			"scope":      {organizationContextDelegatedScopes},
+			"scope":      {scopes},
 			"expires_in": {strconv.Itoa(exchangeExpiresInSeconds)},
 		}
 		var out tokenExchangeResponse
@@ -186,9 +191,11 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 			case form.Get("scope") == organizationContextDelegatedScopes &&
 				oauthErr.Code == "invalid_scope" &&
 				!strings.Contains(oauthErr.Description, "instance:admin"):
-				// Instances before v2026-11-27.03 refuse project-bound scopes on
+				// Instances before v2026-11-27.01 refuse project-bound scopes on
 				// token exchange. Fall back to the base scopes so other
-				// resources keep working on older releases.
+				// resources keep working on older releases, and remember the
+				// fallback for subsequent exchanges on this client.
+				c.shared.baseExchangeScopes.Store(true)
 				form.Set("scope", organizationContextScopes)
 			default:
 				break retry
