@@ -171,7 +171,8 @@ func TestLifecycleGatewayGuardrailConnectionHidesToken(t *testing.T) {
 }
 
 // A timeout change sends no token, but Logfire tests the connection with the
-// stored token. An error that repeats the stored token must not show it.
+// stored token. An error that repeats the stored token must not show it, and
+// only an error of an auth change mentions the previous token.
 func TestLifecycleGatewayGuardrailConnectionTokenlessUpdateHidesToken(t *testing.T) {
 	t.Parallel()
 	server, api := newGuardrailAPI(t)
@@ -190,13 +191,25 @@ func TestLifecycleGatewayGuardrailConnectionTokenlessUpdateHidesToken(t *testing
 					defer api.Unlock()
 					api.echoToken = true
 				},
+				// The patch does not change auth, so the error does not
+				// mention the previous token. The detail ends after the API error.
 				Config:      config("timeout_ms = 3000"),
-				ExpectError: regexp.MustCompile(`Authorization: Bearer <redacted>`),
+				ExpectError: regexp.MustCompile(`Authorization: Bearer <redacted>"}\s*$`),
+			},
+			{
+				// A token rotation changes auth, so the error says to keep the previous token.
+				Config: guardrailConnectionConfig(server.URL, fmt.Sprintf(
+					"name = \"presidio\"\nbase_url = \"https://presidio.example.com\"\nauth_type = \"bearer\"\nbearer_token = %q",
+					presidioRotatedToken)),
+				ExpectError: regexp.MustCompile(`Bearer <redacted>"}\s*\.\s+Logfire\s+keeps(.|\n)*before\s+revoking\s+the\s+previous\s+token`),
 			},
 		},
 	})
-	if body := api.lastBody("PATCH " + guardrailConnectionsURL + "018f45c0-3cab-7b2f-a8f7-000000000001/"); body == nil || body["auth"] != nil {
-		t.Fatalf("the timeout change must send a PATCH without auth, got %v", body)
+	api.Lock()
+	defer api.Unlock()
+	patches := api.bodies["PATCH "+guardrailConnectionsURL+"018f45c0-3cab-7b2f-a8f7-000000000001/"]
+	if len(patches) != 2 || patches[0]["auth"] != nil || patches[1]["auth"] == nil {
+		t.Fatalf("want a timeout PATCH without auth and then a rotation PATCH with auth, got %v", patches)
 	}
 }
 

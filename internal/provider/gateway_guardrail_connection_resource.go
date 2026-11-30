@@ -97,7 +97,8 @@ func (r *GatewayGuardrailConnectionResource) Update(ctx context.Context, req res
 	}
 	// The API requires the token with every base_url change of a bearer
 	// connection, so a stored token never follows a moved address.
-	if !plan.AuthType.Equal(state.AuthType) || !plan.BearerToken.Equal(state.BearerToken) || patch.BaseURL != nil {
+	authChanged := !plan.AuthType.Equal(state.AuthType) || !plan.BearerToken.Equal(state.BearerToken)
+	if authChanged || patch.BaseURL != nil {
 		auth := plan.auth()
 		patch.Auth = &auth
 	}
@@ -119,8 +120,11 @@ func (r *GatewayGuardrailConnectionResource) Update(ctx context.Context, req res
 			state.BearerToken.ValueStringPointer(), plan.BearerToken.ValueStringPointer())
 	}
 	if err != nil {
-		resp.Diagnostics.AddError("Update Gateway guardrail connection failed", err.Error()+
-			". Logfire keeps the stored connection and token until an update succeeds, so retry the apply before revoking the previous token.")
+		detail := err.Error()
+		if authChanged {
+			detail += ". Logfire keeps the stored connection and token until an update succeeds, so retry the apply before revoking the previous token."
+		}
+		resp.Diagnostics.AddError("Update Gateway guardrail connection failed", detail)
 		return
 	}
 	plan.refresh(out)
