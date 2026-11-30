@@ -80,10 +80,20 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 		}
 		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, optimizationRulesURL), "/")
 		switch {
-		case r.Method == http.MethodPost && payload.TriggerPattern != nil && *payload.TriggerPattern == "uncheckable":
-			w.Header().Set("Retry-After", "30")
+		case payload.TriggerPattern != nil && *payload.TriggerPattern == "uncheckable":
+			// Logfire sends a Retry-After of 30 seconds. The client retries a PUT after
+			// that delay, so the fake sends 0 to keep the update test short.
+			retryAfter := "30"
+			if r.Method == http.MethodPut {
+				retryAfter = "0"
+			}
+			w.Header().Set("Retry-After", retryAfter)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"detail":"The pattern could not be checked right now. Try saving again shortly."}`))
+		case r.Method == http.MethodPost && payload.TriggerPattern != nil && *payload.TriggerPattern == "proxy-down":
+			// A proxy in front of Logfire sends a 503 without the pattern-check detail.
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("upstream connect error"))
 		case route == "POST "+optimizationRulesURL:
 			for _, rule := range api.rules {
 				if rule.Name == payload.Name {
@@ -337,17 +347,25 @@ func TestLifecycleGatewayOptimizationRuleBuiltin(t *testing.T) {
 func TestLifecycleGatewayOptimizationRulePatternCheckUnavailable(t *testing.T) {
 	t.Parallel()
 	server, api := newOptimizationRuleAPI(t)
+	// The detail ends with the hint, so it does not also say that the create may have stored the rule.
+	savedNothing := regexp.MustCompile(`(?s)status 503.*could\s+not\s+check\s+a\s+pattern,\s+so\s+Logfire\s+saved\s+nothing\.\s+Apply\s+again\s+shortly\.\s*$`)
 	resource.Test(t, resource.TestCase{
 		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{{
-			Config:      optimizationRuleConfig(server.URL, `trigger_pattern = "uncheckable"`),
-			ExpectError: regexp.MustCompile(`(?s)status 503.*could\s+not\s+check\s+a\s+pattern,\s+so\s+Logfire\s+did\s+not\s+save`),
-		}},
+		Steps: []resource.TestStep{
+			{Config: optimizationRuleConfig(server.URL, `trigger_pattern = "uncheckable"`), ExpectError: savedNothing},
+			{
+				// A 503 without the pattern-check detail may come after Logfire stored the rule.
+				Config:      optimizationRuleConfig(server.URL, `trigger_pattern = "proxy-down"`),
+				ExpectError: regexp.MustCompile(`(?s)status 503.*may\s+have\s+stored\s+the\s+rule`),
+			},
+			{Config: optimizationRuleConfig(server.URL, `trigger_pattern = "(?i)summar"`)},
+			{Config: optimizationRuleConfig(server.URL, `trigger_pattern = "uncheckable"`), ExpectError: savedNothing},
+		},
 	})
 	api.Lock()
 	defer api.Unlock()
-	if api.requests["POST "+optimizationRulesURL] != 1 {
-		t.Errorf("POST requests = %d, want 1 because a create is not retried", api.requests["POST "+optimizationRulesURL])
+	if api.requests["POST "+optimizationRulesURL] != 3 {
+		t.Errorf("POST requests = %d, want 3 because a create is not retried", api.requests["POST "+optimizationRulesURL])
 	}
 }
 

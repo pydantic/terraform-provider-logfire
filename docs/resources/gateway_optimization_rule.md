@@ -90,7 +90,7 @@ configuration changes another argument.
 Logfire checks that the Gateway can run each new `trigger_pattern` and
 `system_prompt_pattern`. An invalid pattern fails the apply with a validation
 error. If the Gateway cannot check a pattern, Logfire answers with a 503 and
-stores nothing. Apply again later.
+stores nothing, and the apply fails. Apply again shortly.
 
 ## Concurrent changes
 

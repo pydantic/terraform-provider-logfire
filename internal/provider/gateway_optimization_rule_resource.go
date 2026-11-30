@@ -5,8 +5,6 @@ package provider
 
 import (
 	"context"
-	"errors"
-	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -59,13 +57,9 @@ func (r *GatewayOptimizationRuleResource) Create(ctx context.Context, req resour
 	}
 	out, err := r.client.CreateGatewayOptimizationRule(ctx, plan.apiWrite())
 	if err != nil {
-		if isPatternCheckUnavailable(err) {
-			resp.Diagnostics.AddError("Create Gateway optimization rule failed", err.Error()+patternCheckUnavailableHint)
-			return
-		}
-		resp.Diagnostics.AddError("Create Gateway optimization rule failed", err.Error()+
+		resp.Diagnostics.AddError("Create Gateway optimization rule failed", gatewayCreateErrorDetail(err,
 			". A failed request may have stored the rule. "+
-			"Check the optimization rule list and import the rule by name before retrying if the name already exists.")
+				"Check the optimization rule list and import the rule by name before retrying if the name already exists."))
 		return
 	}
 	plan.refresh(out)
@@ -109,11 +103,7 @@ func (r *GatewayOptimizationRuleResource) Update(ctx context.Context, req resour
 	}
 	out, err := r.client.ReplaceGatewayOptimizationRule(ctx, state.ID.ValueString(), plan.apiWrite())
 	if err != nil {
-		hint := ""
-		if isPatternCheckUnavailable(err) {
-			hint = patternCheckUnavailableHint
-		}
-		resp.Diagnostics.AddError("Update Gateway optimization rule failed", err.Error()+hint)
+		resp.Diagnostics.AddError("Update Gateway optimization rule failed", gatewayUpdateErrorDetail(err))
 		return
 	}
 	plan.refresh(out)
@@ -170,14 +160,6 @@ func (r *GatewayOptimizationRuleResource) ModifyPlan(ctx context.Context, req re
 				"to change. The configuration changes: "+strings.Join(changed, ", ")+". "+
 				"Set each of them to the value that Logfire stores. terraform state show lists the stored values.")
 	}
-}
-
-const patternCheckUnavailableHint = ". The Gateway could not check a pattern, so Logfire did not save the rule. Apply again later."
-
-// isPatternCheckUnavailable reports the 503 that a rule write returns when the Gateway cannot check a pattern.
-func isPatternCheckUnavailable(err error) bool {
-	var apiErr *logclient.APIError
-	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusServiceUnavailable
 }
 
 // ImportState imports a rule by its UUID or its organization-unique name.
