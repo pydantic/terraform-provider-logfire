@@ -18,4 +18,4 @@ sections for API behavior that the local checks cannot settle or when requested.
 
 Gateway provider protocol checks and PagerDuty lookup tests do not prove external
 provider connectivity. Frontend application acceptance requires a Logfire
-instance that enables the API, and its explicit opt-in. Record these limits when a change touches those paths.
+instance that serves the API, and its explicit opt-in. Record these limits when a change touches those paths.
