@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"math"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -134,7 +135,13 @@ func (r *GatewayOptimizationRuleResource) Schema(ctx context.Context, req resour
 							Required: true,
 							MarkdownDescription: "Slug of a Gateway endpoint in the same organization, for example " +
 								"`logfire_gateway_endpoint.default.slug`.",
-							Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+							// An endpoint slug has this form, so another value names no endpoint.
+							Validators: []validator.String{
+								stringvalidator.LengthBetween(1, 64),
+								stringvalidator.RegexMatches(
+									regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`),
+									"must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens"),
+							},
 						},
 						"model_pattern": schema.StringAttribute{
 							Optional: true,

@@ -427,16 +427,19 @@ func TestLifecycleGatewayOptimizationRuleValidation(t *testing.T) {
 	tooManyTargets := strings.Join(slugs, ", ")
 	steps := []resource.TestStep{}
 	for body, message := range map[string]string{
-		`category = "speed"`:                                                        `value must be one of`,
-		verbosity + `message_role = "assistant"`:                                    `value must be one of`,
-		verbosity + `failure_mode = "fail_fast"`:                                    `value must be one of`,
-		verbosity + `action = "block"`:                                              `value must be one of`,
-		verbosity + `priority = 2147483648`:                                         `between -2147483648 and 2147483647`,
-		verbosity + `trigger_pattern = ""`:                                          `at least 1`,
-		verbosity + `targets = [{ endpoint_slug = "" }]`:                            `at least 1`,
-		verbosity + `targets = [{ endpoint_slug = "support", model_pattern = "" }]`: `at least 1`,
-		verbosity + "targets = [" + tooManyTargets + "]":                            `at most 100`,
-		verbosity + `targets = [{ model_pattern = "gpt-*" }]`:                       `endpoint_slug.*required`,
+		`category = "speed"`:                                                              `value must be one of`,
+		verbosity + `message_role = "assistant"`:                                          `value must be one of`,
+		verbosity + `failure_mode = "fail_fast"`:                                          `value must be one of`,
+		verbosity + `action = "block"`:                                                    `value must be one of`,
+		verbosity + `priority = 2147483648`:                                               `between -2147483648 and 2147483647`,
+		verbosity + `trigger_pattern = ""`:                                                `at least 1`,
+		verbosity + `targets = [{ endpoint_slug = "" }]`:                                  `between 1 and 64`,
+		verbosity + `targets = [{ endpoint_slug = "support/eu" }]`:                        `must start with a letter or digit`,
+		verbosity + `targets = [{ endpoint_slug = "-support" }]`:                          `must start with a letter or digit`,
+		verbosity + "targets = [{ endpoint_slug = \"" + strings.Repeat("s", 65) + "\" }]": `between 1 and 64`,
+		verbosity + `targets = [{ endpoint_slug = "support", model_pattern = "" }]`:       `at least 1`,
+		verbosity + "targets = [" + tooManyTargets + "]":                                  `at most 100`,
+		verbosity + `targets = [{ model_pattern = "gpt-*" }]`:                             `endpoint_slug.*required`,
 	} {
 		steps = append(steps, resource.TestStep{
 			Config: config(body), PlanOnly: true, ExpectError: regexp.MustCompile("(?s)" + message),
