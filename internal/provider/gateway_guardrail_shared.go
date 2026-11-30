@@ -97,7 +97,7 @@ func gatewayGuardrailSampleMessagesAttribute(maxMessages, maxContent int) schema
 				"content": schema.StringAttribute{
 					Required:            true,
 					MarkdownDescription: fmt.Sprintf("Message text. At most %d characters.", maxContent),
-					Validators:          []validator.String{stringvalidator.LengthAtMost(maxContent)},
+					Validators:          []validator.String{stringvalidator.UTF8LengthAtMost(maxContent)},
 				},
 			},
 		},

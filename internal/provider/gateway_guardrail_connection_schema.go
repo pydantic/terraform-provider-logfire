@@ -39,13 +39,13 @@ func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req res
 			"name": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Organization-unique connection name. At most 255 characters.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 255)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 255)},
 			},
 			"base_url": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Root URL of the Presidio service, for example `https://presidio.example.com`. Logfire Cloud accepts only public HTTPS addresses. A self-hosted instance also accepts HTTP and private addresses. A change resends `bearer_token`, because Logfire never sends a stored token to a new address.",
 				Validators: []validator.String{
-					stringvalidator.LengthAtMost(2048),
+					stringvalidator.UTF8LengthAtMost(2048),
 					stringvalidator.RegexMatches(gatewayGuardrailBaseURLPattern,
 						"must be an http or https URL without credentials, a query, or a trailing slash"),
 				},

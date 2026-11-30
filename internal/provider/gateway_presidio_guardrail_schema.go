@@ -34,7 +34,7 @@ func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resou
 			"name": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Organization-unique guardrail name. At most 255 characters.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 255)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 255)},
 			},
 			"description": schema.StringAttribute{
 				Optional:            true,
@@ -56,12 +56,12 @@ func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resou
 			"entity_type": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Presidio entity type to detect, for example `EMAIL_ADDRESS` or `CREDIT_CARD`.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 128)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 128)},
 			},
 			"language": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Language code that Presidio analyzes the text in, for example `en`.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 32)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 32)},
 			},
 			"operator": schema.SingleNestedAttribute{
 				Optional:            true,
@@ -92,7 +92,7 @@ func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resou
 				MarkdownDescription: "Sample texts that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, Terraform keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 20 texts of at most 4000 characters each.",
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(20),
-					listvalidator.ValueStringsAre(stringvalidator.LengthAtMost(4000)),
+					listvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(4000)),
 				},
 				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},

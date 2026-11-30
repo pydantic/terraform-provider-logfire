@@ -335,12 +335,33 @@ func TestLifecycleGatewayGuardrailValidation(t *testing.T) {
 		presidio(`connection_id = "018F45C0-3CAB-7B2F-A8F7-000000000001"`):                                       "must be a lowercase connection UUID",
 		lifecycleConfig(offline, "gateway_prebuilt_guardrail", "template_slug = \"pii\"\ntargets = []"):          "at least 1 elements",
 		lifecycleConfig(offline, "gateway_prebuilt_guardrail", "template_slug = \"pii\"\ntargets = [{ action = \"flag\" }]\n"+
-			"sample_messages = [{ role = \"user\", content = \""+strings.Repeat("x", 4001)+"\" }]"): "length must be at most 4000",
-		regex("targets = [{ action = \"flag\" }]\nsample_messages = [{ role = \"user\", content = \"" + strings.Repeat("x", 20001) + "\" }]"): "length must be at most 20000",
-		lifecycleConfig(offline, "gateway_guardrail_connection", baseURL+"\nname = \""+strings.Repeat("n", 256)+"\""):                         "length must be between 1 and 255",
+			"sample_messages = [{ role = \"user\", content = \""+strings.Repeat("x", 4001)+"\" }]"): "character count must be at most 4000",
+		regex("targets = [{ action = \"flag\" }]\nsample_messages = [{ role = \"user\", content = \"" + strings.Repeat("x", 20001) + "\" }]"): "character count must be at most 20000",
+		lifecycleConfig(offline, "gateway_guardrail_connection", baseURL+"\nname = \""+strings.Repeat("n", 256)+"\""):                         "character count must be between 1 and 255",
+		presidio(connectionID + "\nsample_texts = [\"" + strings.Repeat("字", 4001) + "\"]"):                                                   "character count must be at most 4000",
 	} {
 		pattern := regexp.MustCompile(strings.ReplaceAll(regexp.QuoteMeta(message), " ", `\s+`))
 		steps = append(steps, resource.TestStep{Config: config, PlanOnly: true, ExpectError: pattern})
+	}
+	resource.Test(t, resource.TestCase{IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: steps})
+}
+
+// Logfire counts the length limits in characters, so a text of non-ASCII
+// characters at the limit passes the plan although it has more bytes.
+func TestLifecycleGatewayGuardrailLengthsCountCharacters(t *testing.T) {
+	t.Parallel()
+	const offline = "http://127.0.0.1:1"
+	presidio := lifecycleConfig(offline, "gateway_presidio_guardrail", fmt.Sprintf(
+		"name = %q\nconnection_id = \"018f45c0-3cab-7b2f-a8f7-000000000001\"\non_error = \"allow\"\n"+
+			"entity_type = \"EMAIL_ADDRESS\"\nlanguage = \"en\"\ntargets = [{ action = \"observe\" }]\nsample_texts = [%q]",
+		strings.Repeat("é", 255), strings.Repeat("字", 4000)))
+	regex := lifecycleConfig(offline, "gateway_regex_guardrail", fmt.Sprintf(
+		"name = \"ids\"\ndescription = %q\npattern = %q\ntargets = [{ action = \"observe\" }]\n"+
+			"sample_messages = [{ role = \"user\", content = %q }]",
+		strings.Repeat("é", 1000), strings.Repeat("字", 1000), strings.Repeat("字", 20000)))
+	steps := []resource.TestStep{}
+	for _, config := range []string{presidio, regex} {
+		steps = append(steps, resource.TestStep{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true})
 	}
 	resource.Test(t, resource.TestCase{IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: steps})
 }

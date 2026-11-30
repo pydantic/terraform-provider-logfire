@@ -31,17 +31,17 @@ func (r *GatewayRegexGuardrailResource) Schema(ctx context.Context, req resource
 			"name": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Organization-unique guardrail name. At most 255 characters.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 255)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 255)},
 			},
 			"description": schema.StringAttribute{
 				Optional:            true,
 				MarkdownDescription: "Guardrail description. At most 1000 characters.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 1000)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 1000)},
 			},
 			"pattern": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Regular expression that the Gateway matches against request messages. At most 1000 characters. Logfire refuses a pattern that the Gateway engine cannot compile.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 1000)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 1000)},
 			},
 			"flags": schema.StringAttribute{
 				Optional:            true,

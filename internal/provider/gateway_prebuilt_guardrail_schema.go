@@ -31,7 +31,7 @@ func (r *GatewayPrebuiltGuardrailResource) Schema(ctx context.Context, req resou
 			"template_slug": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Slug of the Logfire guardrail template. Logfire validates the slug. Changing it replaces the resource.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 128)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 128)},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"targets":         gatewayGuardrailTargetsAttribute(),
