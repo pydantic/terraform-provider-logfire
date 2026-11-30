@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 )
 
 const gatewayRegexGuardrailsPath = "/api/v1/gateway/guardrails/regex/"
@@ -93,7 +92,7 @@ func (c *APIClient) DeleteGatewayPrebuiltGuardrail(ctx context.Context, template
 // CreateGatewayRegexGuardrail sends one create attempt because POST is not idempotent.
 func (c *APIClient) CreateGatewayRegexGuardrail(ctx context.Context, in GatewayRegexGuardrailWrite) (*GatewayRegexGuardrailRead, error) {
 	out, err := create[GatewayRegexGuardrailRead](ctx, c, gatewayRegexGuardrailsPath, in, http.StatusCreated)
-	return out, unavailableIfNotFound(regexPatternCheckError(err), http.MethodPost, gatewayRegexGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
+	return out, unavailableIfNotFound(err, http.MethodPost, gatewayRegexGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
 }
 
 func (c *APIClient) GetGatewayRegexGuardrail(ctx context.Context, id string) (*GatewayRegexGuardrailRead, error) {
@@ -108,25 +107,10 @@ func (c *APIClient) FindGatewayRegexGuardrailByName(ctx context.Context, name st
 
 // ReplaceGatewayRegexGuardrail replaces the regex guardrail and its targets.
 func (c *APIClient) ReplaceGatewayRegexGuardrail(ctx context.Context, id string, in GatewayRegexGuardrailWrite) (*GatewayRegexGuardrailRead, error) {
-	out, err := request[GatewayRegexGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "regex", id), in)
-	return out, regexPatternCheckError(err)
+	return request[GatewayRegexGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "regex", id), in)
 }
 
 // DeleteGatewayRegexGuardrail idempotently deletes a regex guardrail.
 func (c *APIClient) DeleteGatewayRegexGuardrail(ctx context.Context, id string) error {
 	return c.remove(ctx, apiPath("gateway", "guardrails", "regex", id))
-}
-
-// regexPatternCheckError explains the 503 answer of a regex guardrail write that
-// the Gateway could not check. Logfire stored nothing, so the next apply can retry it.
-func regexPatternCheckError(err error) error {
-	var apiError *APIError
-	if !errors.As(err, &apiError) || apiError.StatusCode != http.StatusServiceUnavailable || !strings.Contains(apiError.Message, "The pattern could not be checked") {
-		return err
-	}
-	return &APIError{
-		StatusCode:     apiError.StatusCode,
-		Message:        apiError.Message + ". The Gateway could not check the pattern, so Logfire stored nothing. Apply again after the Retry-After delay",
-		BackendVersion: apiError.BackendVersion,
-	}
 }

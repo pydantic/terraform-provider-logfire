@@ -465,18 +465,38 @@ func TestLifecycleGatewayPresidioPlanAnswers(t *testing.T) {
 func TestLifecycleGatewayRegexGuardrailPatternCheckUnavailable(t *testing.T) {
 	t.Parallel()
 	server, api := newGuardrailAPI(t)
-	api.patternCheckDown = true
+	api.patternCheckRetryAfter = "0"
+	setDown := func(patternCheck, proxy bool) func() {
+		return func() {
+			api.Lock()
+			defer api.Unlock()
+			api.patternCheckDown, api.proxyDown = patternCheck, proxy
+		}
+	}
+	config := func(pattern string) string {
+		return lifecycleConfig(server.URL, "gateway_regex_guardrail",
+			fmt.Sprintf("name = \"order-ids\"\npattern = %q\ntargets = [{ action = \"observe\" }]", pattern))
+	}
+	// The detail ends with the hint, so it does not also say that the create may have stored the guardrail.
+	savedNothing := regexp.MustCompile(`Logfire\s+saved\s+nothing\.\s+Apply\s+again\s+shortly\.\s*$`)
 	resource.Test(t, resource.TestCase{
 		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{{
-			Config: lifecycleConfig(server.URL, "gateway_regex_guardrail",
-				"name = \"order-ids\"\npattern = \"ORD-[0-9]+\"\ntargets = [{ action = \"observe\" }]"),
-			ExpectError: regexp.MustCompile(`Logfire\s+stored\s+nothing`),
-		}},
+		Steps: []resource.TestStep{
+			{PreConfig: setDown(true, false), Config: config("ORD-[0-9]+"), ExpectError: savedNothing},
+			{
+				// A 503 without the pattern-check detail may come after Logfire stored the guardrail.
+				PreConfig:   setDown(false, true),
+				Config:      config("ORD-[0-9]+"),
+				ExpectError: regexp.MustCompile(`may\s+have\s+stored\s+the\s+guardrail`),
+			},
+			{PreConfig: setDown(false, false), Config: config("ORD-[0-9]+")},
+			{PreConfig: setDown(true, false), Config: config("ORDER-[0-9]+"), ExpectError: savedNothing},
+			{PreConfig: setDown(false, false), Config: config("ORDER-[0-9]+")},
+		},
 	})
 	api.Lock()
 	defer api.Unlock()
-	if len(api.regex) != 0 || api.requests["POST "+regexGuardrailsURL] != 1 {
-		t.Fatalf("a pattern check failure must send one create and store nothing: %v", api.requests)
+	if api.requests["POST "+regexGuardrailsURL] != 3 {
+		t.Fatalf("each create attempt must send one request: %v", api.requests)
 	}
 }

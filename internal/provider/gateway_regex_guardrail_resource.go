@@ -45,8 +45,8 @@ func (r *GatewayRegexGuardrailResource) Create(ctx context.Context, req resource
 	}
 	out, err := r.client.CreateGatewayRegexGuardrail(ctx, in)
 	if err != nil {
-		resp.Diagnostics.AddError("Create Gateway regex guardrail failed", err.Error()+
-			". A failed request may have stored the guardrail. Check the guardrail list and import it by name before retrying if the name already exists.")
+		resp.Diagnostics.AddError("Create Gateway regex guardrail failed", gatewayCreateErrorDetail(err,
+			". A failed request may have stored the guardrail. Check the guardrail list and import it by name before retrying if the name already exists."))
 		return
 	}
 	plan.refresh(ctx, out, &resp.Diagnostics)
@@ -91,7 +91,7 @@ func (r *GatewayRegexGuardrailResource) Update(ctx context.Context, req resource
 	}
 	out, err := r.client.ReplaceGatewayRegexGuardrail(ctx, state.ID.ValueString(), in)
 	if err != nil {
-		resp.Diagnostics.AddError("Update Gateway regex guardrail failed", err.Error())
+		resp.Diagnostics.AddError("Update Gateway regex guardrail failed", gatewayUpdateErrorDetail(err))
 		return
 	}
 	plan.refresh(ctx, out, &resp.Diagnostics)

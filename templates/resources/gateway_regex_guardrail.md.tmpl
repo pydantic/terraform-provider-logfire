@@ -20,10 +20,9 @@ description: |-
 ## Pattern
 
 Logfire checks `pattern` and `flags` with the Gateway regex engine before it
-stores them. If the Gateway cannot check the pattern, the apply fails with a
-`503` answer and a `Retry-After` header, and Logfire stores nothing. Apply again
-after that delay. An update that keeps `pattern` and `flags` does not need the
-check.
+stores them. If the Gateway cannot check the pattern, Logfire answers with a
+`503` and stores nothing, and the apply fails. Apply again shortly. An update
+that keeps `pattern` and `flags` does not need the check.
 
 ## Targets
 
