@@ -4,7 +4,7 @@ page_title: "logfire_gateway_optimization_rule Resource - logfire"
 subcategory: ""
 description: |-
   Manages an AI Gateway optimization rule and the endpoints it applies to.
-  ~> Beta: this resource is backed by a Logfire API in Beta. Its schema and behavior may change in future releases.
+  ~> Beta: this resource is backed by a Logfire API in Beta. Its schema and behavior may change in backwards-incompatible ways before general availability.
   Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). The resource manages user rules and rules installed from the Logfire catalog. On a catalog rule (source is builtin), only enabled and targets can change. Keep every other argument equal to the value that Logfire stores. Import accepts the rule UUID or its organization-unique name.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 Manages an AI Gateway optimization rule and the endpoints it applies to.
 
-~> **Beta:** this resource is backed by a Logfire API in Beta. Its schema and behavior may change in future releases.
+~> **Beta:** this resource is backed by a Logfire API in Beta. Its schema and behavior may change in backwards-incompatible ways before general availability.
 
 Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). The resource manages user rules and rules installed from the Logfire catalog. On a catalog rule (`source` is `builtin`), only `enabled` and `targets` can change. Keep every other argument equal to the value that Logfire stores. Import accepts the rule UUID or its organization-unique name.
 

@@ -43,7 +43,7 @@ func (r *GatewayOptimizationRuleResource) Schema(ctx context.Context, req resour
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages an AI Gateway optimization rule and the endpoints it applies to.\n\n" +
 			"~> **Beta:** this resource is backed by a Logfire API in Beta. " +
-			"Its schema and behavior may change in future releases.\n\n" +
+			"Its schema and behavior may change in backwards-incompatible ways before general availability.\n\n" +
 			"Requires Growth, Enterprise Cloud, or self-hosted and a token with " +
 			"organization:read_gateway and organization:write_gateway scopes " +
 			"(organization:read and organization:write are also accepted). " +
