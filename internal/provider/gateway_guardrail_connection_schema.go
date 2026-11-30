@@ -21,9 +21,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
 
-// gatewayGuardrailBaseURLPattern accepts the service root form that Logfire stores:
-// no credentials, query, fragment, or trailing slash.
-var gatewayGuardrailBaseURLPattern = regexp.MustCompile(`^https?://[^\s/?#@]+(?:/[^\s?#]*[^/\s?#])?$`)
+// gatewayGuardrailBaseURLPattern accepts only a URL that Logfire stores
+// unchanged. Logfire parses the URL with Python's urlparse and drops the
+// query, the fragment, a trailing slash, and the parameters after a semicolon
+// in the last path segment. So the pattern refuses them, and also credentials
+// and control characters. Logfire keeps the host case and the port as written.
+var gatewayGuardrailBaseURLPattern = regexp.MustCompile(
+	`^https?://[^\x00-\x20\x7f/?#@]+(?:(?:/[^\x00-\x20\x7f/?#]*)*/[^\x00-\x20\x7f/?#;]+)?$`)
 
 // Schema defines the supported guardrail connection configuration.
 func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -47,7 +51,7 @@ func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req res
 				Validators: []validator.String{
 					stringvalidator.UTF8LengthAtMost(2048),
 					stringvalidator.RegexMatches(gatewayGuardrailBaseURLPattern,
-						"must be an http or https URL without credentials, a query, or a trailing slash"),
+						"must be an http or https URL without credentials, a query, a fragment, a trailing slash, or a semicolon in the last path segment"),
 				},
 			},
 			"auth_type": schema.StringAttribute{

@@ -328,6 +328,8 @@ func TestLifecycleGatewayGuardrailValidation(t *testing.T) {
 		connection(baseURL + "\nbearer_token = \"t\""):                                                           "can only be set when auth_type is bearer",
 		connection(`base_url = "https://presidio.example.com/"`):                                                 "must be an http or https URL",
 		connection(`base_url = "https://user:pass@presidio.example.com"`):                                        "must be an http or https URL",
+		connection(`base_url = "https://presidio.example.com/v1;x"`):                                             "must be an http or https URL",
+		connection(`base_url = "https://presidio.example.com#root"`):                                             "must be an http or https URL",
 		connection(baseURL + "\ntimeout_ms = 50"):                                                                "between 100 and 10000",
 		presidio(connectionID + "\noperator = { type = \"replace\" }"):                                           "new_value is required when the operator type is replace",
 		presidio(connectionID + "\noperator = { type = \"redact\", new_value = \"x\" }"):                         "new_value can only be set when the operator type is replace",
