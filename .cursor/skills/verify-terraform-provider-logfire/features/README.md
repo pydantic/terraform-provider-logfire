@@ -17,5 +17,5 @@ sections for API behavior that the local checks cannot settle or when requested.
 | Self-hosted group mappings | [Group mappings](group-mappings.md) | Local tests, optional self-hosted instance with an identity provider |
 
 Gateway provider protocol checks and PagerDuty lookup tests do not prove external
-provider connectivity. Frontend application acceptance requires the staging-only
-API and its explicit opt-in. Record these limits when a change touches those paths.
+provider connectivity. Frontend application acceptance requires a Logfire
+instance that enables the API, and its explicit opt-in. Record these limits when a change touches those paths.
