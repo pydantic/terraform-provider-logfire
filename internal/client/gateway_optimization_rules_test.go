@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const busyRuleBody = `{"detail":"The optimization rule changed while this request saved it. Send the request again."}`
@@ -59,5 +60,39 @@ func TestReplaceGatewayOptimizationRuleKeepsOtherConflicts(t *testing.T) {
 	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleWrite{Name: "Concise"})
 	if !IsConflictError(err) || calls.Load() != 1 {
 		t.Fatalf("err=%v calls=%d, want one 409 without a retry", err, calls.Load())
+	}
+}
+
+func TestBusyRetryAfter(t *testing.T) {
+	t.Parallel()
+	conflict := &APIError{StatusCode: http.StatusConflict}
+	for _, tc := range []struct {
+		header string
+		want   time.Duration
+		busy   bool
+	}{
+		{header: "1", want: time.Second, busy: true},
+		{header: " 2 ", want: 2 * time.Second, busy: true},
+		{header: "5", want: maxBusyRetryWait, busy: true},
+		{header: "3600", want: maxBusyRetryWait, busy: true},
+		// time.Duration(seconds) * time.Second overflows to a negative wait for this value.
+		{header: "9223372036854775807", want: maxBusyRetryWait, busy: true},
+		{header: "-1"},
+		{header: "99999999999999999999"},
+		{header: "Wed, 21 Oct 2026 07:28:00 GMT"},
+		{header: ""},
+	} {
+		t.Run(tc.header, func(t *testing.T) {
+			t.Parallel()
+			resp := &http.Response{Header: http.Header{"Retry-After": []string{tc.header}}}
+			got, busy := busyRetryAfter(resp, conflict)
+			if got != tc.want || busy != tc.busy {
+				t.Fatalf("busyRetryAfter(%q) = %v, %v, want %v, %v", tc.header, got, busy, tc.want, tc.busy)
+			}
+		})
+	}
+	if _, busy := busyRetryAfter(&http.Response{Header: http.Header{"Retry-After": []string{"1"}}},
+		&APIError{StatusCode: http.StatusServiceUnavailable}); busy {
+		t.Fatal("only a 409 is a busy answer")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -136,18 +137,25 @@ func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id strin
 	}
 }
 
+// maxBusyRetryWait is the longest wait before the client sends a busy update again.
+const maxBusyRetryWait = 5 * time.Second
+
 // busyRetryAfter returns the wait of a 409 that says the resource is busy.
 // Such an answer carries a Retry-After header in seconds. The wait is at most
-// five seconds.
+// maxBusyRetryWait.
 func busyRetryAfter(resp *http.Response, err error) (time.Duration, bool) {
 	if !IsConflictError(err) || resp == nil {
 		return 0, false
 	}
-	seconds, parseErr := strconv.Atoi(resp.Header.Get("Retry-After"))
+	seconds, parseErr := strconv.ParseInt(strings.TrimSpace(resp.Header.Get("Retry-After")), 10, 64)
 	if parseErr != nil || seconds < 0 {
 		return 0, false
 	}
-	return min(time.Duration(seconds)*time.Second, 5*time.Second), true
+	// The cap comes before the multiplication, so a large value cannot overflow.
+	if seconds >= int64(maxBusyRetryWait/time.Second) {
+		return maxBusyRetryWait, true
+	}
+	return time.Duration(seconds) * time.Second, true
 }
 
 // DeleteGatewayOptimizationRule idempotently deletes a rule and its targets.
