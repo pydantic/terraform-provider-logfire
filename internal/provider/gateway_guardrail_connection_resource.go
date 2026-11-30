@@ -113,7 +113,10 @@ func (r *GatewayGuardrailConnectionResource) Update(ctx context.Context, req res
 	if patch == (logclient.GatewayGuardrailConnectionUpdate{}) {
 		out, err = r.client.GetGatewayGuardrailConnection(ctx, id)
 	} else {
-		out, err = r.client.UpdateGatewayGuardrailConnection(ctx, id, patch)
+		// Logfire can test the connection with the stored token, and an
+		// upstream error can repeat it.
+		out, err = r.client.UpdateGatewayGuardrailConnection(ctx, id, patch,
+			state.BearerToken.ValueStringPointer(), plan.BearerToken.ValueStringPointer())
 	}
 	if err != nil {
 		resp.Diagnostics.AddError("Update Gateway guardrail connection failed", err.Error()+

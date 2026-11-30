@@ -170,6 +170,36 @@ func TestLifecycleGatewayGuardrailConnectionHidesToken(t *testing.T) {
 	})
 }
 
+// A timeout change sends no token, but Logfire tests the connection with the
+// stored token. An error that repeats the stored token must not show it.
+func TestLifecycleGatewayGuardrailConnectionTokenlessUpdateHidesToken(t *testing.T) {
+	t.Parallel()
+	server, api := newGuardrailAPI(t)
+	config := func(extra string) string {
+		return guardrailConnectionConfig(server.URL, fmt.Sprintf(
+			"name = \"presidio\"\nbase_url = \"https://presidio.example.com\"\nauth_type = \"bearer\"\nbearer_token = %q\n%s",
+			presidioTestToken, extra))
+	}
+	resource.Test(t, resource.TestCase{
+		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("")},
+			{
+				PreConfig: func() {
+					api.Lock()
+					defer api.Unlock()
+					api.echoToken = true
+				},
+				Config:      config("timeout_ms = 3000"),
+				ExpectError: regexp.MustCompile(`Authorization: Bearer <redacted>`),
+			},
+		},
+	})
+	if body := api.lastBody("PATCH " + guardrailConnectionsURL + "018f45c0-3cab-7b2f-a8f7-000000000001/"); body == nil || body["auth"] != nil {
+		t.Fatalf("the timeout change must send a PATCH without auth, got %v", body)
+	}
+}
+
 func TestGatewayGuardrailConnectionErrorsOmitToken(t *testing.T) {
 	t.Parallel()
 	server, api := newGuardrailAPI(t)
@@ -185,7 +215,16 @@ func TestGatewayGuardrailConnectionErrorsOmitToken(t *testing.T) {
 	})
 	_, updateErr := c.UpdateGatewayGuardrailConnection(context.Background(), "018f45c0-3cab-7b2f-a8f7-000000000001",
 		logclient.GatewayGuardrailConnectionUpdate{Auth: &auth})
-	for _, err := range []error{createErr, updateErr} {
+	// The fake API stores no token for a failed create, so it stores one here
+	// for the PATCH without auth to repeat.
+	api.Lock()
+	api.connections["018f45c0-3cab-7b2f-a8f7-000000000001"] = &logclient.GatewayGuardrailConnectionRead{ID: "018f45c0-3cab-7b2f-a8f7-000000000001"}
+	api.tokens["018f45c0-3cab-7b2f-a8f7-000000000001"] = token
+	api.Unlock()
+	timeout := int64(3000)
+	_, tokenlessErr := c.UpdateGatewayGuardrailConnection(context.Background(), "018f45c0-3cab-7b2f-a8f7-000000000001",
+		logclient.GatewayGuardrailConnectionUpdate{TimeoutMS: &timeout}, &token)
+	for _, err := range []error{createErr, updateErr, tokenlessErr} {
 		if err == nil || !strings.Contains(err.Error(), "<redacted>") || strings.Contains(err.Error(), presidioTestToken) {
 			t.Fatalf("error must name the failure without the token: %v", err)
 		}

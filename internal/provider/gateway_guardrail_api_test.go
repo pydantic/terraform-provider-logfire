@@ -41,7 +41,8 @@ type guardrailAPI struct {
 	requests        map[string]int
 	// bodies records the decoded body of every write, in order, by route.
 	bodies map[string][]map[string]any
-	// echoToken makes connection writes fail with a detail that repeats the token.
+	// echoToken makes connection writes fail with a detail that repeats the
+	// token of the request, or the stored token for a PATCH without one.
 	echoToken     bool
 	routesMissing bool
 	// planDenied answers every route as a plan without the gateway_guardrail_api feature does.
@@ -182,9 +183,17 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 	if raw != nil {
 		_ = json.Unmarshal(raw, &in)
 	}
-	if api.echoToken && in.Auth != nil && in.Auth.Token != nil {
+	// A PATCH without a token makes Logfire test the connection with the stored token.
+	token := api.tokens[id]
+	if r.Method != http.MethodPatch {
+		token = ""
+	}
+	if in.Auth != nil && in.Auth.Token != nil {
+		token = *in.Auth.Token
+	}
+	if api.echoToken && token != "" {
 		api.reply(w, http.StatusUnprocessableEntity, map[string]string{
-			"detail": "Presidio health check failed: upstream said Authorization: Bearer " + *in.Auth.Token,
+			"detail": "Presidio health check failed: upstream said Authorization: Bearer " + token,
 		})
 		return
 	}

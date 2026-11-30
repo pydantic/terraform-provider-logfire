@@ -84,13 +84,15 @@ func (c *APIClient) FindGatewayGuardrailConnectionByName(ctx context.Context, na
 
 // UpdateGatewayGuardrailConnection patches a connection. Logfire tests an
 // enabled connection again when its address, authentication, timeout, or state
-// changes.
-func (c *APIClient) UpdateGatewayGuardrailConnection(ctx context.Context, id string, in GatewayGuardrailConnectionUpdate) (*GatewayGuardrailConnectionRead, error) {
+// changes. A patch without a token makes Logfire test with the stored token.
+// So the caller passes the tokens that it knows as storedTokens, and the
+// client removes them and the token of the patch from an error.
+func (c *APIClient) UpdateGatewayGuardrailConnection(ctx context.Context, id string, in GatewayGuardrailConnectionUpdate, storedTokens ...*string) (*GatewayGuardrailConnectionRead, error) {
 	out, err := request[GatewayGuardrailConnectionRead](ctx, c, http.MethodPatch, apiPath("gateway", "guardrail-connections", id), in)
-	if err != nil && in.Auth != nil {
-		err = redactSecrets(err, in.Auth.Token)
+	if in.Auth != nil {
+		storedTokens = append(storedTokens, in.Auth.Token)
 	}
-	return out, err
+	return out, redactSecrets(err, storedTokens...)
 }
 
 // DeleteGatewayGuardrailConnection idempotently deletes a connection. Logfire
