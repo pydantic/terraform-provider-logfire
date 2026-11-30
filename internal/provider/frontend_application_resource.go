@@ -54,7 +54,7 @@ func (r *FrontendApplicationResource) Schema(ctx context.Context, req resource.S
 		resp.RequiresReplace = !bytes.Equal(serverName, planned)
 	}, renameDescription, renameDescription)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages an immutable Logfire frontend application identity and exposes one active restricted browser token. Use `logfire_frontend_application_token` for two-phase rotation. Creation is not retried automatically because the operation is not idempotent; after an uncertain failure, list the applications and import the matching identity instead of applying again. Self-hosted Logfire instances disable the backing management API by default.",
+		MarkdownDescription: "Manages an immutable Logfire frontend application identity and exposes one active restricted browser token. Use `logfire_frontend_application_token` for two-phase rotation. Creation is not retried automatically because the operation is not idempotent; after an uncertain failure, list the applications and import the matching identity instead of applying again. Self-hosted instances need Logfire vTBD or newer.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
