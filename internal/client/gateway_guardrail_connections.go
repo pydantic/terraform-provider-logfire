@@ -105,7 +105,7 @@ func (c *APIClient) DeleteGatewayGuardrailConnection(ctx context.Context, id str
 // body can repeat the request, so a secret can appear in the API error text.
 func redactSecrets(err error, secrets ...*string) error {
 	if err == nil {
-		return err
+		return nil
 	}
 	var forms []string
 	for _, secret := range secrets {
