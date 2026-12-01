@@ -57,6 +57,7 @@ Self-hosted Logfire instances expose APIs as they are released, so a feature the
 | `logfire_gateway_provider` with the `azure` vendor | v2026-10-19.01 | - |
 | `logfire_gateway_provider` with the `google-vertex` vendor | v2026-10-29.02 | - |
 | `logfire_gateway_endpoint` | v2026-10-29.02 | - |
+| `logfire_gateway_optimization_rule` | v2026-11-27.01 | - |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | v2026-11-27.01 | - |
 | `logfire_group_mappings` | v2026-07-22.02 | logfire-0.13.36 or newer |
 
@@ -80,6 +81,7 @@ Each resource states the scopes its calls need. The summary below is the single 
 | `logfire_gateway_api_key` | `organization:create_api_key`, `organization:read_api_key`, `organization:write_api_key`, and `project:gateway_proxy` | An organization-wide key holding `organization:create_api_key` and `project:gateway_proxy` (delegation only, v2026-09-14.01+), or a project-scoped key for the project |
 | `logfire_gateway_provider` | `organization:read` / `organization:write` | Organization-wide key |
 | `logfire_gateway_endpoint` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
+| `logfire_gateway_optimization_rule` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_project_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | A key that can reach the project |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |

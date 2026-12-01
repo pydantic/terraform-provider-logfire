@@ -315,6 +315,7 @@ func (p *LogfireProvider) Resources(_ context.Context) []func() resource.Resourc
 		func() resource.Resource { return &GatewayAPIKeyResource{} },
 		func() resource.Resource { return &GatewayEndpointResource{} },
 		func() resource.Resource { return &GatewayGuardrailConnectionResource{} },
+		func() resource.Resource { return &GatewayOptimizationRuleResource{} },
 		func() resource.Resource { return &GatewayPrebuiltGuardrailResource{} },
 		func() resource.Resource { return &GatewayPresidioGuardrailResource{} },
 		func() resource.Resource { return &GatewayProjectSpendingLimitsResource{} },
