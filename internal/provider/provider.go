@@ -46,6 +46,16 @@ func WithDashboardManager(tool string) Option {
 	return func(p *LogfireProvider) { p.dashboardManager = tool }
 }
 
+// WithUserAgent sets the User-Agent header sent on Logfire API requests.
+// Embedders such as the Pulumi bridge can pass a value like
+// "pulumi-logfire/<pulumi-version> terraform-provider-logfire/<tf-version>".
+// When unset or blank, the provider defaults to
+// "terraform-provider-logfire/<version>" (or "terraform-provider-logfire" when
+// version is empty).
+func WithUserAgent(ua string) Option {
+	return func(p *LogfireProvider) { p.userAgent = ua }
+}
+
 func New(version string, opts ...Option) func() provider.Provider {
 	return func() provider.Provider {
 		p := &LogfireProvider{version: version}
@@ -59,6 +69,7 @@ func New(version string, opts ...Option) func() provider.Provider {
 type LogfireProvider struct {
 	version          string
 	dashboardManager string
+	userAgent        string
 }
 
 type LogfireProviderModel struct {
@@ -194,9 +205,12 @@ func (p *LogfireProvider) Configure(ctx context.Context, req provider.ConfigureR
 	}
 
 	tflog.Debug(ctx, "logfire endpoint", map[string]any{"base_url": baseURL})
-	userAgent := "terraform-provider-logfire"
-	if p.version != "" {
-		userAgent += "/" + p.version
+	userAgent := strings.TrimSpace(p.userAgent)
+	if userAgent == "" {
+		userAgent = "terraform-provider-logfire"
+		if p.version != "" {
+			userAgent += "/" + p.version
+		}
 	}
 
 	headers, headerDiags := customHeadersFromConfig(ctx, config.CustomHeaders)
