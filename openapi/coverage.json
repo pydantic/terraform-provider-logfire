@@ -1,0 +1,179 @@
+{
+  "notes": "Explicit ignore manifest for non-deprecated /v1/* routes in openapi/api.json not managed by terraform-provider-logfire. Deprecated routes and non-/v1/* routes (/oauth/*, /scim/*, /signup/*) are skipped automatically unless referenced by a client contract.",
+  "ignored": {
+    "POST /v1/api-keys/{api_key_id}/disable/": {
+      "category": "runtime_action",
+      "reason": "Imperative operational toggle; Terraform manages key lifecycle via create/update/delete."
+    },
+    "POST /v1/api-keys/{api_key_id}/enable/": {
+      "category": "runtime_action",
+      "reason": "Imperative operational toggle; Terraform manages key lifecycle via create/update/delete."
+    },
+    "PATCH /v1/api-keys/{api_key_id}/expire/": {
+      "category": "runtime_action",
+      "reason": "Imperative expiration action; Terraform manages expiration via expires_at."
+    },
+    "POST /v1/api-keys/{api_key_id}/rotate/": {
+      "category": "runtime_action",
+      "reason": "Imperative key rotation action; Terraform rotates credentials declaratively via resource replacement."
+    },
+    "GET /v1/audit-logs/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only audit log query endpoint, not declarative infrastructure."
+    },
+    "GET /v1/audit-logs/{audit_log_id}/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only audit log entry lookup, not declarative infrastructure."
+    },
+    "GET /v1/billing/usage/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only billing usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/gateway/guardrail-templates/": {
+      "category": "read_only_catalog",
+      "reason": "Static catalog of built-in prebuilt guardrail templates; template slugs are configured directly on logfire_gateway_prebuilt_guardrail."
+    },
+    "GET /v1/gateway/guardrails/prebuilt/": {
+      "category": "list_unused",
+      "reason": "Provider addresses prebuilt guardrails directly by template_slug."
+    },
+    "PATCH /v1/gateway/settings/": {
+      "category": "pending_issue",
+      "reason": "Tracked in issue #121 (logfire_gateway_settings); move to clientContracts once implemented."
+    },
+    "GET /v1/instance/usage-report/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only self-hosted instance usage report, not declarative infrastructure."
+    },
+    "GET /v1/invitations/": {
+      "category": "org_membership",
+      "reason": "Organization user invitations are not currently managed by Terraform."
+    },
+    "POST /v1/invitations/": {
+      "category": "org_membership",
+      "reason": "Organization user invitations are not currently managed by Terraform."
+    },
+    "GET /v1/members/": {
+      "category": "org_membership",
+      "reason": "Organization membership management is not currently managed by Terraform."
+    },
+    "PATCH /v1/members/{user_id}/": {
+      "category": "org_membership",
+      "reason": "Organization membership management is not currently managed by Terraform."
+    },
+    "DELETE /v1/members/{user_id}/": {
+      "category": "org_membership",
+      "reason": "Organization membership management is not currently managed by Terraform."
+    },
+    "GET /v1/projects/{project_id}/dashboards/{dashboard_id}/versions/": {
+      "category": "runtime_action",
+      "reason": "Dashboard version history lookup is imperative; Terraform manages the declarative dashboard definition."
+    },
+    "GET /v1/projects/{project_id}/dashboards/{dashboard_id}/versions/{version}/": {
+      "category": "runtime_action",
+      "reason": "Dashboard version history lookup is imperative; Terraform manages the declarative dashboard definition."
+    },
+    "POST /v1/projects/{project_id}/dashboards/{dashboard_id}/versions/{version}/restore/": {
+      "category": "runtime_action",
+      "reason": "Imperative dashboard rollback action; Terraform restores via git/config."
+    },
+    "GET /v1/projects/{project_id}/fleet/collector-policies/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime enrollment/policy API is not managed by Terraform."
+    },
+    "POST /v1/projects/{project_id}/fleet/enrollment-tokens/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime enrollment API is not managed by Terraform."
+    },
+    "POST /v1/projects/{project_id}/fleet/host-enrollments/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime enrollment API is not managed by Terraform."
+    },
+    "GET /v1/projects/{project_id}/fleet/installations/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime installation API is not managed by Terraform."
+    },
+    "GET /v1/projects/{project_id}/fleet/installations/{installation_id}/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime installation API is not managed by Terraform."
+    },
+    "POST /v1/projects/{project_id}/fleet/installations/{installation_id}/revoke/": {
+      "category": "fleet_runtime",
+      "reason": "Fleet collector runtime revocation API is not managed by Terraform."
+    },
+    "PATCH /v1/projects/{project_id}/read-tokens/{token_id}/expire/": {
+      "category": "runtime_action",
+      "reason": "Imperative token expiration action; Terraform manages read tokens via create/delete."
+    },
+    "POST /v1/projects/{project_id}/read-tokens/{token_id}/rotate/": {
+      "category": "runtime_action",
+      "reason": "Imperative token rotation action; Terraform rotates tokens declaratively."
+    },
+    "POST /v1/projects/{project_id}/setup-progress/{setup_attempt_id}/project-ready/": {
+      "category": "ui_onboarding",
+      "reason": "Interactive onboarding progress endpoint, not declarative infrastructure."
+    },
+    "GET /v1/projects/{project_id}/variables/": {
+      "category": "not_yet_implemented",
+      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "POST /v1/projects/{project_id}/variables/": {
+      "category": "not_yet_implemented",
+      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "GET /v1/projects/{project_id}/variables/{name}/": {
+      "category": "not_yet_implemented",
+      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "PUT /v1/projects/{project_id}/variables/{name}/": {
+      "category": "not_yet_implemented",
+      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "PATCH /v1/projects/{project_id}/write-tokens/{token_id}/expire/": {
+      "category": "runtime_action",
+      "reason": "Imperative token expiration action; Terraform manages write tokens via create/delete."
+    },
+    "POST /v1/projects/{project_id}/write-tokens/{token_id}/rotate/": {
+      "category": "runtime_action",
+      "reason": "Imperative token rotation action; Terraform rotates tokens declaratively."
+    },
+    "GET /v1/usage/daily/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/usage/monthly/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/usage/projects/daily/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/usage/projects/monthly/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/usage/projects/{project_id}/daily/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    },
+    "GET /v1/usage/projects/{project_id}/monthly/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
+    }
+  },
+  "schema_excluded_client_routes": {
+    "GET /v1/projects/{project_id}/frontend-applications/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "POST /v1/projects/{project_id}/frontend-applications/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "GET /v1/projects/{project_id}/frontend-applications/{application_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
+    "GET /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
+    "POST /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
+    "GET /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
+    "PUT /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
+    "DELETE /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False)."
+  }
+}
