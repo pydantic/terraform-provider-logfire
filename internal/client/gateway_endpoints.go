@@ -133,12 +133,8 @@ const gatewayEndpointsMinimumRelease = "v2026-10-29.02"
 
 // GatewayEndpointRoutingMinimumRelease is the first release that reads and
 // writes endpoint routing and serves PUT /api/v1/gateway/endpoints/{id}/.
-//
-// TODO(T2): replace the placeholder with the release tag of the backend
-// routing API before the provider release. The generated docs read this
-// constant. Also replace "vTODO" in the CHANGELOG entry and add the release
-// floor to templates/index.md.tmpl. No code compares the value.
-const GatewayEndpointRoutingMinimumRelease = "vTODO"
+// The generated docs read this constant. No code compares the value.
+const GatewayEndpointRoutingMinimumRelease = "v2026-12-01.01"
 
 // gatewayEndpointItemPath names the item route in error messages.
 const gatewayEndpointItemPath = gatewayEndpointsPath + "{endpoint_id}/"

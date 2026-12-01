@@ -186,7 +186,7 @@ conflict error. Manage those in the Logfire UI.
 ### Optional
 
 - `description` (String) Endpoint description.
-- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire vTODO or newer. (see [below for nested schema](#nestedatt--routing))
+- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire v2026-12-01.01 or newer. (see [below for nested schema](#nestedatt--routing))
 
 ### Read-Only
 
