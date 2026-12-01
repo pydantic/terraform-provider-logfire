@@ -450,11 +450,58 @@ func TestLifecycleGatewayEndpointRoutingLegacyGroupCount(t *testing.T) {
 			Config:      config(`description = "Legacy"`, "rule_1"),
 			ExpectError: wrappedText("The policy has 17 groups. A changed policy may have at most 16."),
 		},
+		// A value that is unknown at plan time can resolve to the stored
+		// value, so the plan does not apply the group limit.
+		resource.TestStep{
+			Config: "resource \"terraform_data\" \"expose\" {\n  input = false\n}\n" + strings.Replace(
+				config(`description = "Legacy"`, "rule_0"), "strategy = \"smart\"",
+				"strategy = \"smart\"\nexpose_decision = terraform_data.expose.output", 1),
+			Check: resource.TestCheckResourceAttr(endpointResource, "routing.groups.%", "17"),
+		},
 	)
 	api.Lock()
 	defer api.Unlock()
-	if n := api.requests["PUT "+endpointItemURL]; n != 1 {
-		t.Errorf("PUT requests = %d, want 1", n)
+	// An update with an unchanged routing patches the description and sends
+	// no replace, so it keeps the stored policy.
+	if n := api.requests["PUT "+endpointItemURL]; n != 0 {
+		t.Errorf("PUT requests = %d, want 0", n)
+	}
+	if n := api.requests["PATCH "+endpointItemURL]; n != 1 {
+		t.Errorf("PATCH requests = %d, want 1", n)
+	}
+}
+
+// An update that leaves the routing unchanged uses the requests that keep the
+// stored policy. So an apply does not restore a policy that someone edited in
+// the Logfire UI after the plan.
+func TestLifecycleGatewayEndpointRoutingUnchangedKeepsStoredPolicy(t *testing.T) {
+	t.Parallel()
+	server, api := newEndpointAPI(t)
+	routing := smartRouting("")
+	runUnitTest(t,
+		resource.TestStep{Config: endpointConfig(server.URL, endpointProviders(""), routing)},
+		resource.TestStep{
+			Config:           endpointConfig(server.URL, `description = "Routed"`, endpointProviders(""), routing),
+			ConfigPlanChecks: expectAction(endpointResource, plancheck.ResourceActionUpdate),
+			Check:            resource.TestCheckResourceAttr(endpointResource, "description", "Routed"),
+		},
+		resource.TestStep{
+			Config:           endpointConfig(server.URL, `description = "Routed"`, endpointProviders(", weight = 2"), routing),
+			ConfigPlanChecks: expectAction(endpointResource, plancheck.ResourceActionUpdate),
+			Check:            resource.TestCheckResourceAttr(endpointResource, "routing.strategy", "smart"),
+		},
+	)
+	api.Lock()
+	defer api.Unlock()
+	want := map[string]int{
+		"PUT " + endpointItemURL:                0,
+		"PATCH " + endpointItemURL:              1,
+		"PUT " + endpointItemURL + "providers/": 1,
+	}
+	for route, count := range want {
+		if api.requests[route] != count {
+			t.Errorf("%s requests = %d, want %d", route, api.requests[route], count)
+		}
 	}
 }
 

@@ -95,20 +95,28 @@ func (r *GatewayEndpointResource) Read(ctx context.Context, req resource.ReadReq
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update replaces the whole endpoint in one request when the plan or the state
-// has a routing policy, so a change of providers and routing has no order.
-// Otherwise it patches the description and replaces the providers, each only
-// when it changed, which an instance that predates the routing API supports.
+// Update replaces the whole endpoint in one request when the routing changes,
+// so a change of providers and routing has no order. Otherwise it patches the
+// description and replaces the providers, each only when it changed. Those
+// requests leave the stored routing as it is, so an apply with an unchanged
+// routing does not restore a policy that someone edited after the plan. An
+// instance that predates the routing API supports them.
 func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state GatewayEndpointModel
 	var planProviders, stateProviders types.Set
+	var planRouting, stateRouting types.Object
 	providersPath := path.Root("providers")
+	routingPath := path.Root("routing")
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	resp.Diagnostics.Append(
 		req.Plan.GetAttribute(ctx, providersPath, &planProviders)...)
 	resp.Diagnostics.Append(
 		req.State.GetAttribute(ctx, providersPath, &stateProviders)...)
+	resp.Diagnostics.Append(
+		req.Plan.GetAttribute(ctx, routingPath, &planRouting)...)
+	resp.Diagnostics.Append(
+		req.State.GetAttribute(ctx, routingPath, &stateRouting)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -119,7 +127,7 @@ func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.Updat
 	id := state.ID.ValueString()
 	var out *logclient.GatewayEndpointRead
 	var err error
-	if plan.Routing != nil || state.Routing != nil {
+	if !planRouting.Equal(stateRouting) {
 		out, err = r.client.ReplaceGatewayEndpoint(ctx, id,
 			logclient.GatewayEndpointReplace{
 				Description: plan.Description.ValueStringPointer(),
@@ -206,9 +214,24 @@ func (r *GatewayEndpointResource) ModifyPlan(ctx context.Context, req resource.M
 		return
 	}
 	checkGatewayRoutingTargets(ctx, model, providers, &resp.Diagnostics)
-	if !routing.Equal(prior) {
+	if routingChanged(ctx, routing, prior) {
 		checkChangedGatewayRouting(model, &resp.Diagnostics)
 	}
+}
+
+// routingChanged reports whether the planned routing differs from the prior
+// routing. A new policy is a change. A routing with an unknown value can
+// resolve to the prior routing, so it is not a known change, and Logfire
+// applies its limits at apply time.
+func routingChanged(ctx context.Context, routing, prior types.Object) bool {
+	if prior.IsNull() {
+		return true
+	}
+	value, err := routing.ToTerraformValue(ctx)
+	if err != nil || !value.IsFullyKnown() {
+		return false
+	}
+	return !routing.Equal(prior)
 }
 
 func (r *GatewayEndpointResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

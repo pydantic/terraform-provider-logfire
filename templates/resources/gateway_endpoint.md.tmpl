@@ -47,10 +47,16 @@ example OpenAI and Azure OpenAI.
 Each target must name an entry of `providers` that is not `active = false`. The
 plan fails when a target does not. A provider that the same apply creates has no
 ID at plan time, so Logfire checks its targets at apply time. Logfire also
-compiles the CEL expressions at apply time. A failed apply changes nothing,
-because Logfire stores the description, the providers, and the policy in one
-request. So one apply can move the policy to a new provider and remove the old
-provider.
+compiles the CEL expressions at apply time. If part of `routing` is known only
+at apply time, the plan skips its routing checks, and Logfire checks the policy
+at apply time.
+
+An apply that changes `routing` stores the description, the providers, and the
+policy in one request. A failed apply changes nothing. So one apply can move the
+policy to a new provider and remove the old provider. An apply that leaves
+`routing` unchanged does not send the policy, so Logfire keeps the stored
+policy. With `lifecycle { ignore_changes = [routing] }`, an apply does not
+restore a policy that someone changed in the Logfire UI after the plan.
 
 The plan checks a changed policy against two limits of Logfire: at most 16
 groups and at most 16 distinct providers. Logfire also limits the JSON that the
@@ -60,6 +66,8 @@ a policy over it. Logfire keeps a policy that an update sends back unchanged
 without these checks. A policy that an older Logfire editor saved can read as
 more than 16 groups. Terraform imports and keeps such a policy with no diff
 while `routing` stays unchanged. A change to it must reduce it to 16 groups.
+The plan applies the limits only when it knows that the policy changes. If a
+value is known only at apply time, Logfire applies the limits at apply time.
 
 The provider manages only Smart routing. A refresh or an import of an endpoint
 that uses AI routing fails with an error. Manage such an endpoint in the
