@@ -69,6 +69,10 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "release_tag=$(jq -r .release_tag openapi/source.json)" >> "$GITHUB_OUTPUT"
 
+      - name: Regenerate OpenAPI client
+        if: steps.changes.outputs.changed == 'true'
+        run: (cd tools && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen -config ../internal/client/openapi/oapi-codegen.yaml ../openapi/api.json)
+
       - name: Run OpenAPI contract and coverage checks
         id: verify
         if: steps.changes.outputs.changed == 'true'
@@ -92,7 +96,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add openapi/api.json openapi/source.json
+          git add openapi/api.json openapi/source.json internal/client/openapi/client.gen.go
           git commit -m "chore(openapi): sync public API schema to ${RELEASE_TAG}"
           git push --force-with-lease origin "$BRANCH"
 

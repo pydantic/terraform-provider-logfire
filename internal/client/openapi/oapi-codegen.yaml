@@ -1,0 +1,111 @@
+# Copyright Pydantic, Inc. 2025, 2026
+# SPDX-License-Identifier: MPL-2.0
+
+# Code generation config for internal/client/openapi/client.gen.go.
+# Kept aligned with the public operations covered in internal/client/openapi_contract_test.go.
+package: openapi
+output: ../internal/client/openapi/client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  nullable-type: true
+  skip-enum-validate: true
+  type-mapping:
+    number:
+      default:
+        type: float64
+    string:
+      formats:
+        uuid:
+          type: string
+        duration:
+          type: string
+        date-time:
+          type: string
+        date:
+          type: string
+  include-operation-ids:
+    - oauth_token_oauth_token_post
+    - list_instance_organizations_v1_instance_organizations__get
+    - create_instance_organization_v1_instance_organizations__post
+    - get_current_organization_v1_organization__get
+    - update_current_organization_v1_organization__put
+    - delete_current_organization_v1_organization__delete
+    - get_group_mappings_v1_instance_group_mappings__get
+    - update_group_mappings_v1_instance_group_mappings__put
+    - list_projects_v1_projects__get
+    - create_project_v1_projects__post
+    - get_project_info_v1_projects__project_id___get
+    - update_project_v1_projects__project_id___put
+    - delete_project_v1_projects__project_id___delete
+    - list_alerts_v1_projects__project_id__alerts__get
+    - create_alert_v1_projects__project_id__alerts__post
+    - get_alert_v1_projects__project_id__alerts__alert_id___get
+    - update_alert_v1_projects__project_id__alerts__alert_id___put
+    - delete_alert_v1_projects__project_id__alerts__alert_id___delete
+    - list_channels_v1_channels__get
+    - create_channel_v1_channels__post
+    - get_channel_v1_channels__channel_id___get
+    - update_channel_v1_channels__channel_id___put
+    - delete_channel_v1_channels__channel_id___delete
+    - create_schedule_v1_notification_windows__post
+    - get_schedule_v1_notification_windows__schedule_id___get
+    - update_schedule_v1_notification_windows__schedule_id___put
+    - delete_schedule_v1_notification_windows__schedule_id___delete
+    - list_dashboards_v1_projects__project_id__dashboards__get
+    - create_dashboard_v1_projects__project_id__dashboards__post
+    - get_dashboard_v1_projects__project_id__dashboards__dashboard_id___get
+    - update_dashboard_v1_projects__project_id__dashboards__dashboard_id___put
+    - delete_dashboard_v1_projects__project_id__dashboards__dashboard_id___delete
+    - list_read_tokens_v1_projects__project_id__read_tokens__get
+    - create_read_token_v1_projects__project_id__read_tokens__post
+    - revoke_read_token_v1_projects__project_id__read_tokens__token_id___delete
+    - list_write_tokens_v1_projects__project_id__write_tokens__get
+    - create_write_token_v1_projects__project_id__write_tokens__post
+    - revoke_write_token_v1_projects__project_id__write_tokens__token_id___delete
+    - list_organization_api_keys_v1_api_keys__get
+    - create_organization_api_key_v1_api_keys__post
+    - update_organization_api_key_v1_api_keys__api_key_id___patch
+    - revoke_organization_api_key_v1_api_keys__api_key_id___delete
+    - get_pagerduty_service_v1_integrations_pagerduty_services__pagerduty_service_id___get
+    - update_gateway_settings_v1_gateway_settings__patch
+    - list_gateway_providers_v1_gateway_providers__get
+    - create_gateway_provider_v1_gateway_providers__post
+    - get_gateway_provider_v1_gateway_providers__provider_id___get
+    - update_gateway_provider_v1_gateway_providers__provider_id___patch
+    - delete_gateway_provider_v1_gateway_providers__provider_id___delete
+    - list_gateway_endpoints_v1_gateway_endpoints__get
+    - create_gateway_endpoint_v1_gateway_endpoints__post
+    - get_gateway_endpoint_v1_gateway_endpoints__endpoint_id___get
+    - update_gateway_endpoint_v1_gateway_endpoints__endpoint_id___patch
+    - replace_gateway_endpoint_v1_gateway_endpoints__endpoint_id___put
+    - replace_gateway_endpoint_providers_v1_gateway_endpoints__endpoint_id__providers__put
+    - delete_gateway_endpoint_v1_gateway_endpoints__endpoint_id___delete
+    - get_organization_spending_limits_v1_gateway_spending_limits__get
+    - update_organization_spending_limits_v1_gateway_spending_limits__patch
+    - get_project_spending_limits_v1_gateway_spending_limits_projects__project_id___get
+    - update_project_spending_limits_v1_gateway_spending_limits_projects__project_id___patch
+    - list_gateway_optimization_rules_v1_gateway_optimization_rules__get
+    - create_gateway_optimization_rule_v1_gateway_optimization_rules__post
+    - get_gateway_optimization_rule_v1_gateway_optimization_rules__rule_id___get
+    - replace_gateway_optimization_rule_v1_gateway_optimization_rules__rule_id___put
+    - delete_gateway_optimization_rule_v1_gateway_optimization_rules__rule_id___delete
+    - list_gateway_guardrail_connections_v1_gateway_guardrail_connections__get
+    - create_gateway_guardrail_connection_v1_gateway_guardrail_connections__post
+    - get_gateway_guardrail_connection_v1_gateway_guardrail_connections__connection_id___get
+    - update_gateway_guardrail_connection_v1_gateway_guardrail_connections__connection_id___patch
+    - delete_gateway_guardrail_connection_v1_gateway_guardrail_connections__connection_id___delete
+    - get_gateway_prebuilt_guardrail_v1_gateway_guardrails_prebuilt__template_slug___get
+    - put_gateway_prebuilt_guardrail_v1_gateway_guardrails_prebuilt__template_slug___put
+    - delete_gateway_prebuilt_guardrail_v1_gateway_guardrails_prebuilt__template_slug___delete
+    - list_gateway_regex_guardrails_v1_gateway_guardrails_regex__get
+    - create_gateway_regex_guardrail_v1_gateway_guardrails_regex__post
+    - get_gateway_regex_guardrail_v1_gateway_guardrails_regex__guardrail_id___get
+    - put_gateway_regex_guardrail_v1_gateway_guardrails_regex__guardrail_id___put
+    - delete_gateway_regex_guardrail_v1_gateway_guardrails_regex__guardrail_id___delete
+    - list_gateway_presidio_guardrails_v1_gateway_guardrails_presidio__get
+    - create_gateway_presidio_guardrail_v1_gateway_guardrails_presidio__post
+    - get_gateway_presidio_guardrail_v1_gateway_guardrails_presidio__guardrail_id___get
+    - replace_gateway_presidio_guardrail_v1_gateway_guardrails_presidio__guardrail_id___put
+    - delete_gateway_presidio_guardrail_v1_gateway_guardrails_presidio__guardrail_id___delete
