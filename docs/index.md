@@ -84,7 +84,7 @@ Each resource states the scopes its calls need. The summary below is the single 
 | `logfire_gateway_provider` | `organization:read` / `organization:write` | Organization-wide key |
 | `logfire_gateway_endpoint` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_optimization_rule` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
-| `logfire_gateway_settings` | `organization:read` and `organization:write_gateway` (`organization:write` is also accepted) | Organization-wide key |
+| `logfire_gateway_settings` | `organization:read` to read; `organization:write_gateway` (`organization:write` is also accepted) to write | Organization-wide key |
 | `logfire_gateway_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_project_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | A key that can reach the project |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |

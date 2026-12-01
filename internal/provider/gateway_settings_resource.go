@@ -37,7 +37,7 @@ func (r *GatewaySettingsResource) Metadata(ctx context.Context, req resource.Met
 
 func (r *GatewaySettingsResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages whether the AI Gateway is enabled for the organization. New Logfire organizations start with the AI Gateway disabled. Requires a Growth or Enterprise Cloud plan, or a self-hosted deployment (Logfire v2026-11-27.01 or newer), and a token with `organization:read` and `organization:write_gateway` scopes (`organization:write` is also accepted). Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting.",
+		MarkdownDescription: "Manages whether the AI Gateway is enabled for the organization. New Logfire organizations start with the AI Gateway disabled. Requires a Growth or Enterprise Cloud plan, or a self-hosted deployment (Logfire v2026-11-27.01 or newer), and a token with `organization:read` to read and `organization:write_gateway` (`organization:write` is also accepted) to write. Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -102,6 +102,13 @@ func (r *GatewaySettingsResource) apply(ctx context.Context, plan tfsdk.Plan, st
 	var model GatewaySettingsResourceModel
 	diags.Append(plan.Get(ctx, &model)...)
 	if diags.HasError() {
+		return
+	}
+	// Guard against callers (such as Upjet) that bypass schema validation, so
+	// an unset value never silently coerces to false and disables a live Gateway.
+	if model.Enabled.IsNull() || model.Enabled.IsUnknown() {
+		diags.AddAttributeError(path.Root("enabled"), "Missing enabled value",
+			"The enabled attribute must be explicitly set to true or false.")
 		return
 	}
 	out, err := r.client.UpdateGatewaySettings(ctx, logclient.GatewaySettings{
