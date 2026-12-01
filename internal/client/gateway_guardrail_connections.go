@@ -5,7 +5,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const gatewayGuardrailConnectionsPath = "/api/v1/gateway/guardrail-connections/"
@@ -55,26 +59,123 @@ type GatewayGuardrailConnectionUpdate struct {
 	Enabled   *bool                           `json:"enabled,omitempty"`
 }
 
-type gatewayGuardrailConnectionsPage struct {
-	Connections []GatewayGuardrailConnectionRead `json:"connections"`
+func gatewayGuardrailConnectionReadFromOpenAPI(c openapi.PublicGuardrailConnectionRead) GatewayGuardrailConnectionRead {
+	return GatewayGuardrailConnectionRead{
+		ID:       c.Id,
+		Name:     c.Name,
+		Provider: string(c.Provider),
+		BaseURL:  c.BaseUrl,
+		Auth: GatewayGuardrailConnectionAuthRead{
+			Type: string(c.Auth.Type),
+		},
+		TimeoutMS:      int64(c.TimeoutMs),
+		Enabled:        c.Enabled,
+		GuardrailCount: int64(c.GuardrailCount),
+		CreatedAt:      c.CreatedAt,
+		UpdatedAt:      c.UpdatedAt,
+	}
+}
+
+func guardrailConnectionCreateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionCreate_Auth, error) {
+	var out openapi.GuardrailConnectionCreate_Auth
+	switch a.Type {
+	case "none":
+		return out, out.FromGuardrailConnectionNoAuth(openapi.GuardrailConnectionNoAuth{
+			Type: openapi.GuardrailConnectionNoAuthType(a.Type),
+		})
+	case "bearer":
+		return out, out.FromGuardrailConnectionBearerAuth(openapi.GuardrailConnectionBearerAuth{
+			Type:  openapi.GuardrailConnectionBearerAuthType(a.Type),
+			Token: a.Token,
+		})
+	default:
+		raw, err := json.Marshal(a)
+		if err != nil {
+			return out, fmt.Errorf("marshal guardrail connection auth: %w", err)
+		}
+		return out, out.UnmarshalJSON(raw)
+	}
+}
+
+func guardrailConnectionUpdateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionUpdate_Auth, error) {
+	var out openapi.GuardrailConnectionUpdate_Auth
+	switch a.Type {
+	case "none":
+		return out, out.FromGuardrailConnectionNoAuth(openapi.GuardrailConnectionNoAuth{
+			Type: openapi.GuardrailConnectionNoAuthType(a.Type),
+		})
+	case "bearer":
+		return out, out.FromGuardrailConnectionBearerAuthUpdate(openapi.GuardrailConnectionBearerAuthUpdate{
+			Type:  openapi.GuardrailConnectionBearerAuthUpdateType(a.Type),
+			Token: a.Token,
+		})
+	default:
+		raw, err := json.Marshal(a)
+		if err != nil {
+			return out, fmt.Errorf("marshal guardrail connection auth: %w", err)
+		}
+		return out, out.UnmarshalJSON(raw)
+	}
 }
 
 // CreateGatewayGuardrailConnection sends one create attempt because POST is
 // not idempotent. Logfire tests an enabled connection first and answers 422 if
 // the test fails.
 func (c *APIClient) CreateGatewayGuardrailConnection(ctx context.Context, in GatewayGuardrailConnectionCreate) (*GatewayGuardrailConnectionRead, error) {
-	out, err := create[GatewayGuardrailConnectionRead](ctx, c, gatewayGuardrailConnectionsPath, in, http.StatusCreated)
-	return out, unavailableIfNotFound(redactSecrets(err, in.Auth.Token), http.MethodPost, gatewayGuardrailConnectionsPath, gatewayGuardrailsMinimumRelease, "")
+	auth, err := guardrailConnectionCreateAuthToOpenAPI(in.Auth)
+	if err != nil {
+		return nil, err
+	}
+	timeoutMS := int(in.TimeoutMS)
+	enabled := in.Enabled
+	body := openapi.GuardrailConnectionCreate{
+		Name:      in.Name,
+		Provider:  openapi.GuardrailConnectionCreateProvider(in.Provider),
+		BaseUrl:   in.BaseURL,
+		Auth:      auth,
+		TimeoutMs: &timeoutMS,
+		Enabled:   &enabled,
+	}
+	out, err := createOpenAPI[openapi.PublicGuardrailConnectionRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayGuardrailConnectionV1GatewayGuardrailConnectionsPostRequest(server, body)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, unavailableIfNotFound(redactSecrets(err, in.Auth.Token), http.MethodPost, gatewayGuardrailConnectionsPath, gatewayGuardrailsMinimumRelease, "")
+	}
+	read := gatewayGuardrailConnectionReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 func (c *APIClient) GetGatewayGuardrailConnection(ctx context.Context, id string) (*GatewayGuardrailConnectionRead, error) {
-	return request[GatewayGuardrailConnectionRead](ctx, c, http.MethodGet, apiPath("gateway", "guardrail-connections", id), nil)
+	out, err := callOpenAPI[openapi.PublicGuardrailConnectionRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayGuardrailConnectionV1GatewayGuardrailConnectionsConnectionIdGetRequest(server, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayGuardrailConnectionReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // FindGatewayGuardrailConnectionByName returns the organization's connection with the given name.
 func (c *APIClient) FindGatewayGuardrailConnectionByName(ctx context.Context, name string) (*GatewayGuardrailConnectionRead, error) {
-	return findGatewayGuardrailByName(ctx, c, gatewayGuardrailConnectionsPath, "Gateway guardrail connection", name,
-		func(p *gatewayGuardrailConnectionsPage) []GatewayGuardrailConnectionRead { return p.Connections })
+	limit := 1
+	params := &openapi.ListGatewayGuardrailConnectionsV1GatewayGuardrailConnectionsGetParams{
+		Name:  &name,
+		Limit: &limit,
+	}
+	out, err := findGatewayGuardrailByName(ctx, c, gatewayGuardrailConnectionsPath, "Gateway guardrail connection", name,
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayGuardrailConnectionsV1GatewayGuardrailConnectionsGetRequest(server, params)
+		},
+		func(p *openapi.PublicGuardrailConnectionsPage) []openapi.PublicGuardrailConnectionRead {
+			return p.Connections
+		})
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayGuardrailConnectionReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // UpdateGatewayGuardrailConnection patches a connection. Logfire tests an
@@ -83,15 +184,37 @@ func (c *APIClient) FindGatewayGuardrailConnectionByName(ctx context.Context, na
 // So the caller passes the tokens that it knows as storedTokens, and the
 // client removes them and the token of the patch from an error.
 func (c *APIClient) UpdateGatewayGuardrailConnection(ctx context.Context, id string, in GatewayGuardrailConnectionUpdate, storedTokens ...*string) (*GatewayGuardrailConnectionRead, error) {
-	out, err := request[GatewayGuardrailConnectionRead](ctx, c, http.MethodPatch, apiPath("gateway", "guardrail-connections", id), in)
+	body := openapi.GuardrailConnectionUpdate{
+		Name:    in.Name,
+		BaseUrl: in.BaseURL,
+		Enabled: in.Enabled,
+	}
+	if in.TimeoutMS != nil {
+		ms := int(*in.TimeoutMS)
+		body.TimeoutMs = &ms
+	}
 	if in.Auth != nil {
+		auth, err := guardrailConnectionUpdateAuthToOpenAPI(*in.Auth)
+		if err != nil {
+			return nil, err
+		}
+		body.Auth = &auth
 		storedTokens = append(storedTokens, in.Auth.Token)
 	}
-	return out, redactSecrets(err, storedTokens...)
+	out, err := callOpenAPI[openapi.PublicGuardrailConnectionRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGatewayGuardrailConnectionV1GatewayGuardrailConnectionsConnectionIdPatchRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, redactSecrets(err, storedTokens...)
+	}
+	read := gatewayGuardrailConnectionReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // DeleteGatewayGuardrailConnection idempotently deletes a connection. Logfire
 // refuses with a 409 while a guardrail uses the connection.
 func (c *APIClient) DeleteGatewayGuardrailConnection(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "guardrail-connections", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayGuardrailConnectionV1GatewayGuardrailConnectionsConnectionIdDeleteRequest(server, id)
+	})
 }

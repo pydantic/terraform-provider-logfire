@@ -7,6 +7,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 type AlertRead struct {
@@ -94,24 +97,231 @@ type AlertUpdate struct {
 	InstancePolicy NullableField[AlertInstancePolicy] `json:"instance_policy,omitzero"`
 }
 
+func alertChannelAssignmentsToOpenAPI(assignments []ChannelAssignment) []openapi.AlertChannelAssignment {
+	if assignments == nil {
+		return nil
+	}
+	out := make([]openapi.AlertChannelAssignment, len(assignments))
+	for i, a := range assignments {
+		out[i] = openapi.AlertChannelAssignment{
+			ChannelId:  a.ChannelID,
+			ScheduleId: nullableFromOptionalPtr(a.ScheduleID),
+		}
+	}
+	return out
+}
+
+func alertInstancePolicyToOpenAPI(p AlertInstancePolicy) openapi.AlertInstancePolicy {
+	return openapi.AlertInstancePolicy{
+		IdentityColumns: p.IdentityColumns,
+		PendingRuns:     int(p.PendingRuns),
+		MissingRuns:     int(p.MissingRuns),
+		MissingBehavior: openapi.AlertInstancePolicyMissingBehavior(p.MissingBehavior),
+		ContinuityRuns:  int(p.ContinuityRuns),
+	}
+}
+
+func alertInstancePolicyFromOpenAPI(n nullable.Nullable[openapi.AlertInstancePolicy]) *AlertInstancePolicy {
+	p, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	return &AlertInstancePolicy{
+		IdentityColumns: p.IdentityColumns,
+		PendingRuns:     int64(p.PendingRuns),
+		MissingRuns:     int64(p.MissingRuns),
+		MissingBehavior: string(p.MissingBehavior),
+		ContinuityRuns:  int64(p.ContinuityRuns),
+	}
+}
+
+func alertChannelsFromOpenAPI(channels []openapi.AlertChannelRead) []AlertChannelRead {
+	if channels == nil {
+		return nil
+	}
+	out := make([]AlertChannelRead, len(channels))
+	for i, ch := range channels {
+		out[i] = AlertChannelRead{
+			ChannelRead: ChannelRead{
+				ID:             ch.Id,
+				OrganizationID: ch.OrganizationId,
+				Label:          ch.Label,
+				Active:         ch.Active,
+				CreatedAt:      ch.CreatedAt,
+				UpdatedAt:      nullablePtr(ch.UpdatedAt),
+				CreatedByName:  nullablePtr(ch.CreatedByName),
+				UpdatedByName:  nullablePtr(ch.UpdatedByName),
+				Config:         channelConfigFromAlertUnion(ch.Config),
+			},
+			ScheduleID: nullablePtr(ch.ScheduleId),
+		}
+	}
+	return out
+}
+
+func alertChannelAssignmentsFromOpenAPI(assignments []openapi.AlertChannelAssignmentRead) []ChannelAssignment {
+	if assignments == nil {
+		return nil
+	}
+	out := make([]ChannelAssignment, len(assignments))
+	for i, a := range assignments {
+		out[i] = ChannelAssignment{
+			ChannelID:  a.ChannelId,
+			ScheduleID: nullablePtr(a.ScheduleId),
+		}
+	}
+	return out
+}
+
+func alertReadFromSaveResult(a openapi.AlertSaveResult) AlertRead {
+	return AlertRead{
+		ID:                 a.Id,
+		OrganizationID:     a.OrganizationId,
+		ProjectID:          a.ProjectId,
+		CreatedAt:          a.CreatedAt,
+		UpdatedAt:          nullablePtr(a.UpdatedAt),
+		CreatedByName:      nullablePtr(a.CreatedByName),
+		UpdatedByName:      nullablePtr(a.UpdatedByName),
+		Name:               a.Name,
+		Description:        nullablePtr(a.Description),
+		Query:              a.Query,
+		TimeWindow:         a.TimeWindow,
+		Frequency:          a.Frequency,
+		Watermark:          a.Watermark,
+		Environments:       a.Environments,
+		Channels:           alertChannelsFromOpenAPI(a.Channels),
+		ChannelAssignments: alertChannelAssignmentsFromOpenAPI(a.ChannelAssignments),
+		NotifyWhen:         string(a.NotifyWhen),
+		Active:             a.Active,
+		InstancePolicy:     alertInstancePolicyFromOpenAPI(a.InstancePolicy),
+	}
+}
+
+func alertReadFromWithLastRun(a openapi.AlertWithLastRun) AlertRead {
+	var rawResult json.RawMessage
+	if res, err := a.Result.Get(); err == nil {
+		if b, err := res.MarshalJSON(); err == nil {
+			rawResult = json.RawMessage(b)
+		}
+	}
+	return AlertRead{
+		ID:                 a.Id,
+		OrganizationID:     a.OrganizationId,
+		ProjectID:          a.ProjectId,
+		CreatedAt:          a.CreatedAt,
+		UpdatedAt:          nullablePtr(a.UpdatedAt),
+		CreatedByName:      nullablePtr(a.CreatedByName),
+		UpdatedByName:      nullablePtr(a.UpdatedByName),
+		Name:               a.Name,
+		Description:        nullablePtr(a.Description),
+		Query:              a.Query,
+		TimeWindow:         a.TimeWindow,
+		Frequency:          a.Frequency,
+		Watermark:          a.Watermark,
+		Environments:       a.Environments,
+		Channels:           alertChannelsFromOpenAPI(a.Channels),
+		ChannelAssignments: alertChannelAssignmentsFromOpenAPI(a.ChannelAssignments),
+		NotifyWhen:         string(a.NotifyWhen),
+		Active:             a.Active,
+		LastRun:            nullablePtr(a.LastRun),
+		HasMatches:         nullablePtr(a.HasMatches),
+		HasErrors:          nullablePtr(a.HasErrors),
+		Result:             rawResult,
+		ResultLength:       nullablePtr(a.ResultLength),
+		InstancePolicy:     alertInstancePolicyFromOpenAPI(a.InstancePolicy),
+	}
+}
+
 func (c *APIClient) CreateAlert(ctx context.Context, projectID string, in AlertCreate) (*AlertRead, error) {
-	path := apiPath("projects", projectID, "alerts")
-	return create[AlertRead](ctx, c, path, in, http.StatusCreated)
+	body := openapi.AlertCreate{
+		Name:        in.Name,
+		Description: in.Description,
+		Active:      in.Active,
+		Query:       in.Query,
+		TimeWindow:  in.TimeWindow,
+		Frequency:   in.Frequency,
+		Watermark:   in.Watermark,
+		NotifyWhen:  openapi.AlertCreateNotifyWhen(in.NotifyWhen),
+	}
+	if len(in.Environments) > 0 {
+		envs := in.Environments
+		body.Environments = &envs
+	}
+	if in.ChannelAssignments != nil {
+		body.ChannelAssignments = nullable.NewNullableWithValue(alertChannelAssignmentsToOpenAPI(in.ChannelAssignments))
+	} else {
+		body.ChannelAssignments = nullable.NewNullNullable[[]openapi.AlertChannelAssignment]()
+	}
+	if in.InstancePolicy != nil {
+		body.InstancePolicy = nullable.NewNullableWithValue(alertInstancePolicyToOpenAPI(*in.InstancePolicy))
+	}
+	out, err := createOpenAPI[openapi.AlertSaveResult](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateAlertV1ProjectsProjectIdAlertsPostRequest(server, projectID, body)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, err
+	}
+	read := alertReadFromSaveResult(*out)
+	return &read, nil
 }
 
 func (c *APIClient) GetAlert(ctx context.Context, projectID, id string) (*AlertRead, error) {
-	return request[AlertRead](ctx, c, http.MethodGet, apiPath("projects", projectID, "alerts", id), nil)
+	out, err := callOpenAPI[openapi.AlertWithLastRun](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetAlertV1ProjectsProjectIdAlertsAlertIdGetRequest(server, projectID, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := alertReadFromWithLastRun(*out)
+	return &read, nil
 }
 
 func (c *APIClient) UpdateAlert(ctx context.Context, projectID, id string, in AlertUpdate) (*AlertRead, error) {
-	path := apiPath("projects", projectID, "alerts", id)
-	return request[AlertRead](ctx, c, http.MethodPut, path, in)
+	body := openapi.AlertUpdate{
+		Name:           in.Name,
+		Description:    in.Description,
+		TimeWindow:     in.TimeWindow,
+		Frequency:      in.Frequency,
+		Watermark:      in.Watermark,
+		Active:         in.Active,
+		Query:          in.Query,
+		Environments:   in.Environments,
+		InstancePolicy: nullableFromTriState(in.InstancePolicy, alertInstancePolicyToOpenAPI),
+	}
+	if in.ChannelAssignments != nil {
+		assignments := alertChannelAssignmentsToOpenAPI(*in.ChannelAssignments)
+		body.ChannelAssignments = &assignments
+	}
+	if in.NotifyWhen != nil {
+		nw := openapi.AlertUpdateNotifyWhen(*in.NotifyWhen)
+		body.NotifyWhen = &nw
+	}
+	out, err := callOpenAPI[openapi.AlertSaveResult](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateAlertV1ProjectsProjectIdAlertsAlertIdPutRequest(server, projectID, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := alertReadFromSaveResult(*out)
+	return &read, nil
 }
 
 func (c *APIClient) DeleteAlert(ctx context.Context, projectID, id string) error {
-	return c.remove(ctx, apiPath("projects", projectID, "alerts", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteAlertV1ProjectsProjectIdAlertsAlertIdDeleteRequest(server, projectID, id)
+	})
 }
 
 func (c *APIClient) ListAlerts(ctx context.Context, projectID string) ([]AlertRead, error) {
-	return list[AlertRead](ctx, c, apiPath("projects", projectID, "alerts"))
+	items, err := listOpenAPI[openapi.AlertWithLastRun](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server, projectID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AlertRead, len(items))
+	for i, a := range items {
+		out[i] = alertReadFromWithLastRun(a)
+	}
+	return out, nil
 }

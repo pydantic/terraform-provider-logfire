@@ -6,6 +6,8 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const gatewayRegexGuardrailsPath = "/api/v1/gateway/guardrails/regex/"
@@ -51,56 +53,178 @@ type GatewayRegexGuardrailWrite struct {
 	SampleMessages *[]GatewayGuardrailSampleMessage `json:"sample_messages,omitempty"`
 }
 
-type gatewayRegexGuardrailsPage struct {
-	Guardrails []GatewayRegexGuardrailRead `json:"guardrails"`
+func prebuiltGuardrailReadFromOpenAPI(g openapi.PrebuiltGuardrailRead) GatewayPrebuiltGuardrailRead {
+	return GatewayPrebuiltGuardrailRead{
+		TemplateSlug:   g.TemplateSlug,
+		Name:           g.Name,
+		Description:    g.Description,
+		Category:       g.Category,
+		Targets:        guardrailTargetsFromOpenAPI(g.Targets),
+		SampleMessages: guardrailSampleMessagesFromOpenAPI(g.SampleMessages),
+	}
+}
+
+func regexGuardrailReadFromOpenAPI(g openapi.RegexGuardrailRead) GatewayRegexGuardrailRead {
+	return GatewayRegexGuardrailRead{
+		ID:             g.Id,
+		Name:           g.Name,
+		Description:    nullablePtr(g.Description),
+		Pattern:        g.Pattern,
+		Flags:          g.Flags,
+		Targets:        guardrailTargetsFromOpenAPI(g.Targets),
+		SampleMessages: guardrailSampleMessagesFromOpenAPI(g.SampleMessages),
+		CreatedAt:      g.CreatedAt,
+		UpdatedAt:      g.UpdatedAt,
+	}
+}
+
+func regexGuardrailWriteToOpenAPI(in GatewayRegexGuardrailWrite) (openapi.RegexGuardrailWrite, error) {
+	targets, err := guardrailTargetsToOpenAPI(in.Targets)
+	if err != nil {
+		return openapi.RegexGuardrailWrite{}, err
+	}
+	flags := in.Flags
+	body := openapi.RegexGuardrailWrite{
+		Name:        in.Name,
+		Description: nullableFromClearedPtr(in.Description, identity[string]),
+		Pattern:     in.Pattern,
+		Flags:       &flags,
+		Targets:     targets,
+	}
+	if in.SampleMessages != nil {
+		msgs := make([]openapi.GuardrailSampleMessage, len(*in.SampleMessages))
+		for i, m := range *in.SampleMessages {
+			msgs[i] = openapi.GuardrailSampleMessage{
+				Role:    openapi.GatewayRegexMessageRole(m.Role),
+				Content: m.Content,
+			}
+		}
+		body.SampleMessages = &msgs
+	}
+	return body, nil
 }
 
 // GetGatewayPrebuiltGuardrail reads a configured prebuilt guardrail. A 404
 // means that the template is unknown or that the organization has not configured it.
 func (c *APIClient) GetGatewayPrebuiltGuardrail(ctx context.Context, templateSlug string) (*GatewayPrebuiltGuardrailRead, error) {
-	return request[GatewayPrebuiltGuardrailRead](ctx, c, http.MethodGet, apiPath("gateway", "guardrails", "prebuilt", templateSlug), nil)
+	out, err := callOpenAPI[openapi.PrebuiltGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayPrebuiltGuardrailV1GatewayGuardrailsPrebuiltTemplateSlugGetRequest(server, templateSlug)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := prebuiltGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // SaveGatewayPrebuiltGuardrail creates or replaces the configuration of a
 // prebuilt guardrail. The PUT is idempotent, so the client can retry it.
 func (c *APIClient) SaveGatewayPrebuiltGuardrail(ctx context.Context, templateSlug string, in GatewayPrebuiltGuardrailSave) (*GatewayPrebuiltGuardrailRead, error) {
-	out, err := request[GatewayPrebuiltGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "prebuilt", templateSlug), in)
-	if isMissingRouteNotFound(err) {
-		return nil, unavailableIfNotFound(err, http.MethodPut, "/api/v1/gateway/guardrails/prebuilt/{template_slug}/", gatewayGuardrailsMinimumRelease, "")
+	targets, err := guardrailTargetsToOpenAPI(in.Targets)
+	if err != nil {
+		return nil, err
 	}
-	return out, err
+	body := openapi.PrebuiltGuardrailPut{
+		Targets: targets,
+	}
+	if in.SampleMessages != nil {
+		msgs := make([]openapi.PrebuiltGuardrailSampleMessage, len(*in.SampleMessages))
+		for i, m := range *in.SampleMessages {
+			msgs[i] = openapi.PrebuiltGuardrailSampleMessage{
+				Role:    openapi.GatewayRegexMessageRole(m.Role),
+				Content: m.Content,
+			}
+		}
+		body.SampleMessages = &msgs
+	}
+	out, err := callOpenAPI[openapi.PrebuiltGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewPutGatewayPrebuiltGuardrailV1GatewayGuardrailsPrebuiltTemplateSlugPutRequest(server, templateSlug, body)
+	})
+	if err != nil {
+		if isMissingRouteNotFound(err) {
+			return nil, unavailableIfNotFound(err, http.MethodPut, "/api/v1/gateway/guardrails/prebuilt/{template_slug}/", gatewayGuardrailsMinimumRelease, "")
+		}
+		return nil, err
+	}
+	read := prebuiltGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // DeleteGatewayPrebuiltGuardrail removes the configuration of a prebuilt guardrail.
 // Logfire answers 204 when the template is not configured, and 404 when the
 // template is unknown.
 func (c *APIClient) DeleteGatewayPrebuiltGuardrail(ctx context.Context, templateSlug string) error {
-	return c.remove(ctx, apiPath("gateway", "guardrails", "prebuilt", templateSlug))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayPrebuiltGuardrailV1GatewayGuardrailsPrebuiltTemplateSlugDeleteRequest(server, templateSlug)
+	})
 }
 
 // CreateGatewayRegexGuardrail sends one create attempt because POST is not idempotent.
 func (c *APIClient) CreateGatewayRegexGuardrail(ctx context.Context, in GatewayRegexGuardrailWrite) (*GatewayRegexGuardrailRead, error) {
-	out, err := create[GatewayRegexGuardrailRead](ctx, c, gatewayRegexGuardrailsPath, in, http.StatusCreated)
-	return out, unavailableIfNotFound(err, http.MethodPost, gatewayRegexGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
+	body, err := regexGuardrailWriteToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := createOpenAPI[openapi.RegexGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostRequest(server, body)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, unavailableIfNotFound(err, http.MethodPost, gatewayRegexGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
+	}
+	read := regexGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 func (c *APIClient) GetGatewayRegexGuardrail(ctx context.Context, id string) (*GatewayRegexGuardrailRead, error) {
-	return request[GatewayRegexGuardrailRead](ctx, c, http.MethodGet, apiPath("gateway", "guardrails", "regex", id), nil)
+	out, err := callOpenAPI[openapi.RegexGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdGetRequest(server, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := regexGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // FindGatewayRegexGuardrailByName returns the organization's regex guardrail with the given name.
 func (c *APIClient) FindGatewayRegexGuardrailByName(ctx context.Context, name string) (*GatewayRegexGuardrailRead, error) {
-	return findGatewayGuardrailByName(ctx, c, gatewayRegexGuardrailsPath, "Gateway regex guardrail", name,
-		func(p *gatewayRegexGuardrailsPage) []GatewayRegexGuardrailRead { return p.Guardrails })
+	limit := 1
+	params := &openapi.ListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGetParams{
+		Name:  &name,
+		Limit: &limit,
+	}
+	out, err := findGatewayGuardrailByName(ctx, c, gatewayRegexGuardrailsPath, "Gateway regex guardrail", name,
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGetRequest(server, params)
+		},
+		func(p *openapi.RegexGuardrailsPage) []openapi.RegexGuardrailRead { return p.Guardrails })
+	if err != nil {
+		return nil, err
+	}
+	read := regexGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // ReplaceGatewayRegexGuardrail replaces the regex guardrail and its targets.
 func (c *APIClient) ReplaceGatewayRegexGuardrail(ctx context.Context, id string, in GatewayRegexGuardrailWrite) (*GatewayRegexGuardrailRead, error) {
 	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
-	return request[GatewayRegexGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "regex", id), in)
+	body, err := regexGuardrailWriteToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := callOpenAPI[openapi.RegexGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewPutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := regexGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // DeleteGatewayRegexGuardrail idempotently deletes a regex guardrail.
 func (c *APIClient) DeleteGatewayRegexGuardrail(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "guardrails", "regex", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdDeleteRequest(server, id)
+	})
 }

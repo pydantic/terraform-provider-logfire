@@ -237,8 +237,16 @@ func TestLifecycleGroupMappingsWireNames(t *testing.T) {
 	runUnitTest(t, resource.TestStep{
 		Config: groupMappingsConfig(server.URL, groupMappingsOpsGroup, groupMappingsDevGroup),
 		Check: func(*terraform.State) error {
-			if got := api.lastPut(t); got != want {
-				return fmt.Errorf("PUT body = %s, want %s", got, want)
+			gotRaw := api.lastPut(t)
+			var gotVal, wantVal any
+			if err := json.Unmarshal([]byte(gotRaw), &gotVal); err != nil {
+				return fmt.Errorf("decode PUT body %s: %w", gotRaw, err)
+			}
+			if err := json.Unmarshal([]byte(want), &wantVal); err != nil {
+				return fmt.Errorf("decode want JSON: %w", err)
+			}
+			if !reflect.DeepEqual(gotVal, wantVal) {
+				return fmt.Errorf("PUT body = %s, want %s", gotRaw, want)
 			}
 			return nil
 		},

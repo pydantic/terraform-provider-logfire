@@ -5,7 +5,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // gatewayGuardrailsMinimumRelease is the first Logfire release with the public
@@ -31,12 +35,99 @@ type GatewayGuardrailSampleMessage struct {
 	Content string `json:"content"`
 }
 
+func guardrailTargetsToOpenAPI(targets []GatewayGuardrailTarget) ([]openapi.GuardrailTargetBinding, error) {
+	if targets == nil {
+		return nil, nil
+	}
+	out := make([]openapi.GuardrailTargetBinding, len(targets))
+	for i, t := range targets {
+		var scope openapi.GuardrailTargetBinding_Target
+		var err error
+		switch t.Target.Type {
+		case "all":
+			err = scope.FromGuardrailTargetAll(openapi.GuardrailTargetAll{
+				Type: openapi.GuardrailTargetAllType(t.Target.Type),
+			})
+		case "endpoint":
+			err = scope.FromGuardrailTargetEndpoint(openapi.GuardrailTargetEndpoint{
+				Type:         openapi.GuardrailTargetEndpointType(t.Target.Type),
+				EndpointSlug: t.Target.EndpointSlug,
+			})
+		default:
+			var raw []byte
+			raw, err = json.Marshal(t.Target)
+			if err == nil {
+				err = scope.UnmarshalJSON(raw)
+			}
+		}
+		if err != nil {
+			return nil, fmt.Errorf("encode guardrail target %d: %w", i, err)
+		}
+		out[i] = openapi.GuardrailTargetBinding{
+			Action: openapi.GatewayGuardrailAction(t.Action),
+			Target: scope,
+		}
+	}
+	return out, nil
+}
+
+func guardrailTargetsFromOpenAPI(targets []openapi.GuardrailTargetBinding) []GatewayGuardrailTarget {
+	if targets == nil {
+		return nil
+	}
+	out := make([]GatewayGuardrailTarget, len(targets))
+	for i, t := range targets {
+		var scope GatewayGuardrailTargetScope
+		if val, err := t.Target.ValueByDiscriminator(); err == nil {
+			switch v := val.(type) {
+			case openapi.GuardrailTargetAll:
+				scope = GatewayGuardrailTargetScope{Type: string(v.Type)}
+			case openapi.GuardrailTargetEndpoint:
+				scope = GatewayGuardrailTargetScope{
+					Type:         string(v.Type),
+					EndpointSlug: v.EndpointSlug,
+				}
+			}
+		} else if disc, derr := t.Target.Discriminator(); derr == nil {
+			scope = GatewayGuardrailTargetScope{Type: disc}
+		}
+		out[i] = GatewayGuardrailTarget{
+			Target: scope,
+			Action: string(t.Action),
+		}
+	}
+	return out
+}
+
+func guardrailSampleMessagesFromOpenAPI(messages []openapi.GuardrailSampleMessageRead) []GatewayGuardrailSampleMessage {
+	if messages == nil {
+		return nil
+	}
+	out := make([]GatewayGuardrailSampleMessage, len(messages))
+	for i, m := range messages {
+		out[i] = GatewayGuardrailSampleMessage{
+			Role:    string(m.Role),
+			Content: m.Content,
+		}
+	}
+	return out
+}
+
 // findGatewayGuardrailByName returns the first item of a collection page
 // filtered by an organization-unique name. The collection routes have no 404 of
 // their own, so a 404 means that the instance predates the guardrail APIs.
-func findGatewayGuardrailByName[P any, T any](ctx context.Context, c *APIClient, collection, noun, name string, items func(*P) []T) (*T, error) {
-	return findByQuery[P](ctx, c,
-		collection, "name", name, gatewayGuardrailsMinimumRelease,
+func findGatewayGuardrailByName[P any, T any](
+	ctx context.Context,
+	c *APIClient,
+	collection, noun, name string,
+	build func(server string) (*http.Request, error),
+	items func(*P) []T,
+) (*T, error) {
+	return findOneOpenAPI(
+		ctx, c,
+		collection, gatewayGuardrailsMinimumRelease,
 		fmt.Sprintf("%s with name %q not found in the credential's organization", noun, name),
-		items)
+		build,
+		items,
+	)
 }

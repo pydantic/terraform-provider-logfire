@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // Schedules are organization-scoped. The API has no list route: a schedule is
@@ -48,64 +50,156 @@ const (
 	legacySchedulesPath     = "/api/v1/schedules/"
 )
 
-// doSchedule calls the notification windows route. An instance that predates
-// that route answers FastAPI's missing-route 404, and doSchedule then calls the
-// deprecated /schedules/ route Logfire served before. A 404 never has an
-// effect, so the second call is safe for every method. A 404 for a missing
-// window is final, so a failed second call cannot hide it. Once the deprecated
-// route has answered, later calls skip the new one. A POST addresses the
-// collection and every other method addresses the item id.
-func (c *APIClient) doSchedule(ctx context.Context, method, id string, in, out any, expected int) (*http.Response, error) {
+// doSchedule calls the generated notification windows route. An instance that
+// predates that route answers FastAPI's missing-route 404, and doSchedule then
+// calls the deprecated /schedules/ route Logfire served before (which is
+// excluded from the current OpenAPI schema). A 404 never has an effect, so the
+// second call is safe for every method. A 404 for a missing window is final,
+// so a failed second call cannot hide it. Once the deprecated route has
+// answered, later calls skip the new one. A POST addresses the collection and
+// every other method addresses the item id.
+func (c *APIClient) doSchedule(
+	ctx context.Context,
+	method, id string,
+	build func(server string) (*http.Request, error),
+	legacyIn any,
+	expected int,
+) (*ScheduleRead, error) {
+	if !c.shared.legacySchedules.Load() {
+		if expected == http.StatusNoContent {
+			err := c.execOpenAPI(ctx, build)
+			if !isMissingRouteNotFound(err) {
+				return nil, err
+			}
+		} else {
+			out, err := callOpenAPI[openapi.ScheduleRead](ctx, c, build, expected)
+			if !isMissingRouteNotFound(err) {
+				if err != nil {
+					return nil, err
+				}
+				return scheduleReadFromOpenAPI(*out), nil
+			}
+		}
+	}
+
 	suffix := ""
 	if method != http.MethodPost {
 		suffix = url.PathEscape(id) + "/"
 	}
-	if !c.shared.legacySchedules.Load() {
-		resp, err := c.doJSON(ctx, method, notificationWindowsPath+suffix, in, out, expected)
-		if !isMissingRouteNotFound(err) {
-			return resp, err
+	var legacyOut *ScheduleRead
+	var outTarget any
+	if expected != http.StatusNoContent {
+		legacyOut = new(ScheduleRead)
+		outTarget = legacyOut
+	}
+	if err := c.doJSON(ctx, method, legacySchedulesPath+suffix, legacyIn, outTarget, expected); err != nil {
+		return nil, err
+	}
+	c.shared.legacySchedules.Store(true)
+	return legacyOut, nil
+}
+
+func scheduleWindowRequestsToOpenAPI(windows []ScheduleWindow) []openapi.ScheduleWindowRequest {
+	if windows == nil {
+		return nil
+	}
+	out := make([]openapi.ScheduleWindowRequest, len(windows))
+	for i, w := range windows {
+		var days []int
+		if w.Days != nil {
+			days = make([]int, len(w.Days))
+			for j, d := range w.Days {
+				days[j] = int(d)
+			}
+		}
+		out[i] = openapi.ScheduleWindowRequest{
+			Days:      days,
+			StartTime: w.StartTime,
+			EndTime:   w.EndTime,
 		}
 	}
-	resp, err := c.doJSON(ctx, method, legacySchedulesPath+suffix, in, out, expected)
-	if err == nil {
-		c.shared.legacySchedules.Store(true)
+	return out
+}
+
+func scheduleReadFromOpenAPI(s openapi.ScheduleRead) *ScheduleRead {
+	var windows []ScheduleWindow
+	if s.Windows != nil {
+		windows = make([]ScheduleWindow, len(s.Windows))
+		for i, w := range s.Windows {
+			var days []int64
+			if w.Days != nil {
+				days = make([]int64, len(w.Days))
+				for j, d := range w.Days {
+					days[j] = int64(d)
+				}
+			}
+			windows[i] = ScheduleWindow{
+				Days:      days,
+				StartTime: w.StartTime,
+				EndTime:   w.EndTime,
+			}
+		}
 	}
-	return resp, err
+	return &ScheduleRead{
+		ID:             s.Id,
+		OrganizationID: s.OrganizationId,
+		Label:          s.Label,
+		Timezone:       string(s.Timezone),
+		Windows:        windows,
+		CreatedAt:      s.CreatedAt,
+		UpdatedAt:      nullablePtr(s.UpdatedAt),
+	}
 }
 
 // CreateSchedule is not retried automatically: schedules have no unique
 // field, so a retry after a create that reached the server would add a
 // second schedule.
 func (c *APIClient) CreateSchedule(ctx context.Context, in ScheduleCreate) (*ScheduleRead, error) {
-	var out ScheduleRead
 	ctx = disableAutomaticRetries(ctx)
-	if _, err := c.doSchedule(ctx, http.MethodPost, "", in, &out, http.StatusCreated); err != nil {
+	body := openapi.ScheduleCreateRequest{
+		Label:    in.Label,
+		Timezone: openapi.ScheduleCreateRequestTimezone(in.Timezone),
+		Windows:  scheduleWindowRequestsToOpenAPI(in.Windows),
+	}
+	out, err := c.doSchedule(ctx, http.MethodPost, "", func(server string) (*http.Request, error) {
+		return openapi.NewCreateScheduleV1NotificationWindowsPostRequest(server, body)
+	}, in, http.StatusCreated)
+	if err != nil {
 		// Schedules have no list route and unknown ids live under /{id}/, so a
 		// 404 on a create from both routes means the instance predates the
 		// schedules API rather than an unknown schedule.
 		return nil, unavailableIfNotFound(
 			err, http.MethodPost, notificationWindowsPath, "v2026-09-23.01", "logfire-0.13.47")
 	}
-	return &out, nil
+	return out, nil
 }
 
 func (c *APIClient) GetSchedule(ctx context.Context, id string) (*ScheduleRead, error) {
-	var out ScheduleRead
-	if _, err := c.doSchedule(ctx, http.MethodGet, id, nil, &out, http.StatusOK); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return c.doSchedule(ctx, http.MethodGet, id, func(server string) (*http.Request, error) {
+		return openapi.NewGetScheduleV1NotificationWindowsScheduleIdGetRequest(server, id)
+	}, nil, http.StatusOK)
 }
 
 func (c *APIClient) UpdateSchedule(ctx context.Context, id string, in ScheduleUpdate) (*ScheduleRead, error) {
-	var out ScheduleRead
-	if _, err := c.doSchedule(ctx, http.MethodPut, id, in, &out, http.StatusOK); err != nil {
-		return nil, err
+	body := openapi.ScheduleUpdateRequest{
+		Label: in.Label,
 	}
-	return &out, nil
+	if in.Timezone != nil {
+		tz := openapi.ScheduleUpdateRequestTimezone(*in.Timezone)
+		body.Timezone = &tz
+	}
+	if in.Windows != nil {
+		ws := scheduleWindowRequestsToOpenAPI(*in.Windows)
+		body.Windows = &ws
+	}
+	return c.doSchedule(ctx, http.MethodPut, id, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateScheduleV1NotificationWindowsScheduleIdPutRequest(server, id, body)
+	}, in, http.StatusOK)
 }
 
 func (c *APIClient) DeleteSchedule(ctx context.Context, id string) error {
-	_, err := c.doSchedule(ctx, http.MethodDelete, id, nil, nil, http.StatusNoContent)
+	_, err := c.doSchedule(ctx, http.MethodDelete, id, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteScheduleV1NotificationWindowsScheduleIdDeleteRequest(server, id)
+	}, nil, http.StatusNoContent)
 	return err
 }

@@ -5,7 +5,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // GatewaySpendingLimitMaxUSD is the maximum spend limit, in whole US dollars,
@@ -105,11 +109,89 @@ type APIKeyUpdate struct {
 	Claims      *map[string]any       `json:"claims,omitempty"`
 }
 
+func apiKeyReadFromOpenAPI(k openapi.APIKeyRead) APIKeyRead {
+	var scopes []string
+	if k.Scopes != nil {
+		scopes = make([]string, len(k.Scopes))
+		for i, s := range k.Scopes {
+			scopes[i] = string(s)
+		}
+	}
+	var claims ScopeClaims
+	if k.Claims != nil && k.Claims.ProjectGatewayProxy != nil {
+		g := k.Claims.ProjectGatewayProxy
+		claims.GatewayProxy = &GatewayProxyClaims{
+			SpendingLimitDaily:   nullablePtr(g.SpendingLimitDaily),
+			SpendingLimitWeekly:  nullablePtr(g.SpendingLimitWeekly),
+			SpendingLimitMonthly: nullablePtr(g.SpendingLimitMonthly),
+			SpendingLimitTotal:   nullablePtr(g.SpendingLimitTotal),
+			CacheEnabled:         nullablePtr(g.CacheEnabled),
+		}
+	}
+	return APIKeyRead{
+		ID:             k.Id,
+		OrganizationID: k.OrganizationId,
+		Name:           k.Name,
+		Description:    nullablePtr(k.Description),
+		Scopes:         scopes,
+		ProjectID:      nullablePtr(k.ProjectId),
+		ProjectName:    nullablePtr(k.ProjectName),
+		AllProjects:    k.AllProjects,
+		CreatedBy:      nullablePtr(k.CreatedBy),
+		CreatedByName:  nullablePtr(k.CreatedByName),
+		CreatedAt:      k.CreatedAt,
+		LastUsedAt:     nullablePtr(k.LastUsedAt),
+		ExpiresAt:      nullablePtr(k.ExpiresAt),
+		UserID:         nullablePtr(k.UserId),
+		Active:         k.Active,
+		UpdatedAt:      nullablePtr(k.UpdatedAt),
+		UpdatedBy:      nullablePtr(k.UpdatedBy),
+		Claims:         claims,
+	}
+}
+
 // CreateAPIKey mints a delegated API key. Creation is not idempotent, so no
 // automatic retry is attempted.
 func (c *APIClient) CreateAPIKey(ctx context.Context, in APIKeyCreate) (*APIKeyCreateOutput, error) {
-	return create[APIKeyCreateOutput](
-		ctx, c, apiPath("api-keys"), in, http.StatusCreated)
+	var scopes []openapi.OAuthScopeId
+	if in.Scopes != nil {
+		scopes = make([]openapi.OAuthScopeId, len(in.Scopes))
+		for i, s := range in.Scopes {
+			scopes[i] = openapi.OAuthScopeId(s)
+		}
+	}
+	var claims *openapi.ScopeClaims
+	if in.Claims != nil {
+		claims = &openapi.ScopeClaims{}
+		if in.Claims.GatewayProxy != nil {
+			g := in.Claims.GatewayProxy
+			claims.ProjectGatewayProxy = &openapi.GatewayProxyClaims{
+				SpendingLimitDaily:   nullableFromOptionalPtr(g.SpendingLimitDaily),
+				SpendingLimitWeekly:  nullableFromOptionalPtr(g.SpendingLimitWeekly),
+				SpendingLimitMonthly: nullableFromOptionalPtr(g.SpendingLimitMonthly),
+				SpendingLimitTotal:   nullableFromOptionalPtr(g.SpendingLimitTotal),
+				CacheEnabled:         nullableFromOptionalPtr(g.CacheEnabled),
+			}
+		}
+	}
+	body := openapi.APIKeyCreate{
+		Name:        in.Name,
+		Scopes:      scopes,
+		Description: nullableFromOptionalPtr(in.Description),
+		Claims:      claims,
+		ProjectId:   nullableFromOptionalPtr(in.ProjectID),
+		ExpiresAt:   nullableFromOptionalPtr(in.ExpiresAt),
+	}
+	out, err := createOpenAPI[openapi.APIKeyCreateOutput](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateOrganizationApiKeyV1ApiKeysPostRequest(server, body)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, err
+	}
+	return &APIKeyCreateOutput{
+		APIKey: apiKeyReadFromOpenAPI(out.ApiKey),
+		Token:  out.Token,
+	}, nil
 }
 
 // ListAPIKeys returns the organization's API keys visible to the calling
@@ -117,10 +199,16 @@ func (c *APIClient) CreateAPIKey(ctx context.Context, in APIKeyCreate) (*APIKeyC
 // the unified API-keys API, so it maps to an upgrade hint rather than a bare
 // API error.
 func (c *APIClient) ListAPIKeys(ctx context.Context) ([]APIKeyRead, error) {
-	path := apiPath("api-keys")
-	out, err := list[APIKeyRead](ctx, c, path)
-	return out, unavailableIfNotFound(
-		err, http.MethodGet, path, "v2026-06-09.01", "")
+	items, err := listOpenAPI[openapi.APIKeyRead](ctx, c, openapi.NewListOrganizationApiKeysV1ApiKeysGetRequest)
+	if err != nil {
+		return nil, unavailableIfNotFound(
+			err, http.MethodGet, apiPath("api-keys"), "v2026-06-09.01", "")
+	}
+	out := make([]APIKeyRead, len(items))
+	for i, k := range items {
+		out[i] = apiKeyReadFromOpenAPI(k)
+	}
+	return out, nil
 }
 
 // GetAPIKey returns a single API key by ID. The list endpoint is the only
@@ -144,12 +232,37 @@ func (c *APIClient) GetAPIKey(ctx context.Context, id string) (*APIKeyRead, erro
 
 // UpdateAPIKey patches an API key's name, description, and/or claims.
 func (c *APIClient) UpdateAPIKey(ctx context.Context, id string, in APIKeyUpdate) (*APIKeyRead, error) {
-	return request[APIKeyRead](
-		ctx, c, http.MethodPatch, apiPath("api-keys", id), in)
+	body := openapi.APIKeyUpdate{
+		Description: nullableFromTriState(in.Description, identity[string]),
+	}
+	if in.Name.set && in.Name.Value != nil {
+		body.Name = in.Name.Value
+	}
+	if in.Claims != nil {
+		raw, err := json.Marshal(*in.Claims)
+		if err != nil {
+			return nil, fmt.Errorf("marshal API key claims: %w", err)
+		}
+		var claims openapi.ScopeClaims
+		if err := json.Unmarshal(raw, &claims); err != nil {
+			return nil, fmt.Errorf("decode API key claims: %w", err)
+		}
+		body.Claims = &claims
+	}
+	out, err := callOpenAPI[openapi.APIKeyRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateOrganizationApiKeyV1ApiKeysApiKeyIdPatchRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := apiKeyReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // DeleteAPIKey revokes (soft-deletes) an API key. The key stops
 // authenticating immediately.
 func (c *APIClient) DeleteAPIKey(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("api-keys", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteRequest(server, id)
+	})
 }

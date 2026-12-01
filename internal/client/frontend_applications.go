@@ -82,6 +82,6 @@ func (c *APIClient) CreateFrontendApplicationToken(ctx context.Context, projectI
 func (c *APIClient) RevokeFrontendApplicationToken(ctx context.Context, projectID, applicationID, tokenID string) error {
 	path := apiPath(
 		"projects", projectID, "frontend-applications", applicationID, "tokens", tokenID, "revoke")
-	_, err := c.doJSON(ctx, http.MethodPost, path, nil, nil, http.StatusNoContent)
+	err := c.doJSON(ctx, http.MethodPost, path, nil, nil, http.StatusNoContent)
 	return err
 }

@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 type openAPIDoc struct {
@@ -24,6 +26,7 @@ type openAPIDoc struct {
 }
 
 type openAPIOperation struct {
+	OperationID string                      `json:"operationId"`
 	Deprecated  bool                        `json:"deprecated"`
 	RequestBody *openAPIRequestBody         `json:"requestBody"`
 	Responses   map[string]*openAPIResponse `json:"responses"`
@@ -237,7 +240,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/gateway/optimization-rules/{rule_id}/"},
 
 	// Gateway guardrail connections.
-	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/", response: typeOf[gatewayGuardrailConnectionsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/", response: typeOf[openapi.PublicGuardrailConnectionsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrail-connections/", request: typeOf[GatewayGuardrailConnectionCreate](), response: typeOf[GatewayGuardrailConnectionRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/{connection_id}/", response: typeOf[GatewayGuardrailConnectionRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/guardrail-connections/{connection_id}/", request: typeOf[GatewayGuardrailConnectionUpdate](), response: typeOf[GatewayGuardrailConnectionRead]()},
@@ -249,14 +252,14 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/gateway/guardrails/prebuilt/{template_slug}/"},
 
 	// Gateway regex guardrails.
-	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/", response: typeOf[gatewayRegexGuardrailsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/", response: typeOf[openapi.RegexGuardrailsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrails/regex/", request: typeOf[GatewayRegexGuardrailWrite](), response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/{guardrail_id}/", response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodPut, path: "/v1/gateway/guardrails/regex/{guardrail_id}/", request: typeOf[GatewayRegexGuardrailWrite](), response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/guardrails/regex/{guardrail_id}/"},
 
 	// Gateway Presidio guardrails.
-	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/", response: typeOf[gatewayPresidioGuardrailsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/", response: typeOf[openapi.PublicPresidioGuardrailsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrails/presidio/", request: typeOf[GatewayPresidioGuardrailWrite](), response: typeOf[GatewayPresidioGuardrailRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/{guardrail_id}/", response: typeOf[GatewayPresidioGuardrailRead]()},
 	{method: http.MethodPut, path: "/v1/gateway/guardrails/presidio/{guardrail_id}/", request: typeOf[GatewayPresidioGuardrailWrite](), response: typeOf[GatewayPresidioGuardrailRead]()},
@@ -427,6 +430,48 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 	}
 }
 
+// TestOpenAPICodegenConfigSync verifies that oapi-codegen.yaml includes every
+// public operation listed in clientContracts so generated DTOs stay current.
+func TestOpenAPICodegenConfigSync(t *testing.T) {
+	doc, _, _ := loadOpenAPI(t)
+
+	cfgBytes, err := os.ReadFile(filepath.Join("openapi", "oapi-codegen.yaml"))
+	if err != nil {
+		t.Fatalf("read oapi-codegen.yaml: %v", err)
+	}
+	configured := map[string]bool{}
+	inOps := false
+	for _, line := range strings.Split(string(cfgBytes), "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "include-operation-ids:":
+			inOps = true
+		case inOps && strings.HasPrefix(trimmed, "- "):
+			configured[strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))] = true
+		case inOps && trimmed != "" && !strings.HasPrefix(trimmed, "#"):
+			inOps = false
+		}
+	}
+
+	want := map[string]bool{}
+	for _, c := range clientContracts {
+		op := doc.Paths[c.path][strings.ToLower(c.method)]
+		if op == nil || op.OperationID == "" {
+			t.Errorf("%s %s has no operationId in openapi/api.json", c.method, c.path)
+			continue
+		}
+		want[op.OperationID] = true
+		if !configured[op.OperationID] {
+			t.Errorf("oapi-codegen.yaml is missing operationId %q (%s %s)", op.OperationID, c.method, c.path)
+		}
+	}
+	for id := range configured {
+		if !want[id] {
+			t.Errorf("oapi-codegen.yaml lists operationId %q, which is not in clientContracts", id)
+		}
+	}
+}
+
 type jsonFieldInfo struct {
 	field    reflect.StructField
 	omitZero bool
@@ -459,6 +504,13 @@ func validateGoTypeAgainstSchema(
 			for goType.Kind() == reflect.Pointer {
 				goType = goType.Elem()
 			}
+		}
+	}
+	// Unwrap oapi-codegen nullable.Nullable[T] (map[bool]T) to its element type.
+	if goType.Kind() == reflect.Map && strings.HasPrefix(goType.Name(), "Nullable[") && goType.Key().Kind() == reflect.Bool {
+		goType = goType.Elem()
+		for goType.Kind() == reflect.Pointer {
+			goType = goType.Elem()
 		}
 	}
 	if goType == rawMessageType || goType.Kind() == reflect.Interface {

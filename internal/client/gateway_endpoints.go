@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // GatewayEndpointProvider assigns a provider to an endpoint with its routing
@@ -139,11 +142,220 @@ const GatewayEndpointRoutingMinimumRelease = "v2026-12-01.01"
 // gatewayEndpointItemPath names the item route in error messages.
 const gatewayEndpointItemPath = gatewayEndpointsPath + "{endpoint_id}/"
 
+func gatewayEndpointProvidersToOpenAPI(providers []GatewayEndpointProvider) []openapi.GatewayEndpointProviderInput {
+	if providers == nil {
+		return nil
+	}
+	out := make([]openapi.GatewayEndpointProviderInput, len(providers))
+	for i, p := range providers {
+		active := p.Active
+		priority := int(p.Priority)
+		weight := p.Weight
+		out[i] = openapi.GatewayEndpointProviderInput{
+			ProviderId: p.ProviderID,
+			Priority:   &priority,
+			Weight:     &weight,
+			Active:     &active,
+		}
+	}
+	return out
+}
+
+func gatewayHealthToOpenAPI(h *GatewayRoutingHealth) nullable.Nullable[openapi.PublicGroupHealthInput] {
+	if h == nil {
+		return nil
+	}
+	return nullable.NewNullableWithValue(openapi.PublicGroupHealthInput{
+		Enabled:            h.Enabled,
+		DegradedErrorRate:  nullableFromOptionalPtr(h.DegradedErrorRate),
+		UnhealthyErrorRate: nullableFromOptionalPtr(h.UnhealthyErrorRate),
+		SlowLatencyRatio:   nullableFromOptionalPtr(h.SlowLatencyRatio),
+	})
+}
+
+func gatewayHealthFromOpenAPI(n nullable.Nullable[openapi.PublicGroupHealth]) *GatewayRoutingHealth {
+	h, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	return &GatewayRoutingHealth{
+		Enabled:            h.Enabled,
+		DegradedErrorRate:  nullablePtr(h.DegradedErrorRate),
+		UnhealthyErrorRate: nullablePtr(h.UnhealthyErrorRate),
+		SlowLatencyRatio:   nullablePtr(h.SlowLatencyRatio),
+	}
+}
+
+func gatewayCircuitBreakerToOpenAPI(cb *GatewayRoutingCircuitBreaker) nullable.Nullable[openapi.PublicGroupCircuitBreakerInput] {
+	if cb == nil {
+		return nil
+	}
+	return nullable.NewNullableWithValue(openapi.PublicGroupCircuitBreakerInput{
+		Enabled:             cb.Enabled,
+		ConsecutiveFailures: nullableOptionalInt(cb.ConsecutiveFailures),
+		CooldownSeconds:     nullableOptionalInt(cb.CooldownSeconds),
+	})
+}
+
+func gatewayCircuitBreakerFromOpenAPI(n nullable.Nullable[openapi.PublicGroupCircuitBreaker]) *GatewayRoutingCircuitBreaker {
+	cb, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	return &GatewayRoutingCircuitBreaker{
+		Enabled:             cb.Enabled,
+		ConsecutiveFailures: nullableInt64Ptr(cb.ConsecutiveFailures),
+		CooldownSeconds:     nullableInt64Ptr(cb.CooldownSeconds),
+	}
+}
+
+func gatewayRoutingToOpenAPI(r GatewayEndpointRouting) openapi.PublicSmartRoutingInput {
+	exposeDecision := r.ExposeDecision
+	out := openapi.PublicSmartRoutingInput{
+		Strategy:       openapi.PublicSmartRoutingInputStrategy(r.Strategy),
+		ExposeDecision: &exposeDecision,
+		Default:        nullableFromOptionalPtr(r.Default),
+	}
+	if r.Groups != nil {
+		groups := make(map[string]any, len(r.Groups))
+		for name, g := range r.Groups {
+			var targets []openapi.PublicRoutingTargetInput
+			if g.Targets != nil {
+				targets = make([]openapi.PublicRoutingTargetInput, len(g.Targets))
+				for i, t := range g.Targets {
+					targets[i] = openapi.PublicRoutingTargetInput{
+						ProviderId: t.ProviderID,
+						Model:      nullableFromOptionalPtr(t.Model),
+					}
+				}
+			}
+			groups[name] = openapi.PublicSmartRoutingGroupInput{
+				Description:     nullableFromOptionalPtr(g.Description),
+				Targets:         targets,
+				Balance:         nullableOptionalEnum[openapi.PublicSmartRoutingGroupInputBalance](g.Balance),
+				Health:          gatewayHealthToOpenAPI(g.Health),
+				CircuitBreaker:  gatewayCircuitBreakerToOpenAPI(g.CircuitBreaker),
+				SessionAffinity: nullableOptionalEnum[openapi.PublicSmartRoutingGroupInputSessionAffinity](g.SessionAffinity),
+			}
+		}
+		out.Groups = groups
+	}
+	if len(r.Rules) > 0 {
+		rules := make([]openapi.PublicSmartRoutingRuleInput, len(r.Rules))
+		for i, rule := range r.Rules {
+			rules[i] = openapi.PublicSmartRoutingRuleInput{
+				Id:    rule.ID,
+				When:  rule.When,
+				Group: rule.Group,
+			}
+		}
+		out.Rules = &rules
+	}
+	if r.GroupDefaults != nil {
+		gd := r.GroupDefaults
+		out.GroupDefaults = nullable.NewNullableWithValue(openapi.PublicGroupRoutingOptionsInput{
+			Balance:         nullableOptionalEnum[openapi.PublicGroupRoutingOptionsInputBalance](gd.Balance),
+			Health:          gatewayHealthToOpenAPI(gd.Health),
+			CircuitBreaker:  gatewayCircuitBreakerToOpenAPI(gd.CircuitBreaker),
+			SessionAffinity: nullableOptionalEnum[openapi.PublicGroupRoutingOptionsInputSessionAffinity](gd.SessionAffinity),
+		})
+	}
+	return out
+}
+
+func gatewayRoutingFromOpenAPI(n nullable.Nullable[openapi.PublicSmartRouting]) *GatewayEndpointRouting {
+	r, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	out := &GatewayEndpointRouting{
+		Strategy:       string(r.Strategy),
+		ExposeDecision: r.ExposeDecision,
+		Default:        nullablePtr(r.Default),
+	}
+	if r.Groups != nil {
+		out.Groups = make(map[string]GatewayRoutingGroup, len(r.Groups))
+		for name, g := range r.Groups {
+			var targets []GatewayRoutingTarget
+			if g.Targets != nil {
+				targets = make([]GatewayRoutingTarget, len(g.Targets))
+				for i, t := range g.Targets {
+					targets[i] = GatewayRoutingTarget{
+						ProviderID: t.ProviderId,
+						Model:      nullablePtr(t.Model),
+					}
+				}
+			}
+			out.Groups[name] = GatewayRoutingGroup{
+				Description: nullablePtr(g.Description),
+				Targets:     targets,
+				GatewayRoutingGroupOptions: GatewayRoutingGroupOptions{
+					Balance:         nullableStringPtr(g.Balance),
+					Health:          gatewayHealthFromOpenAPI(g.Health),
+					CircuitBreaker:  gatewayCircuitBreakerFromOpenAPI(g.CircuitBreaker),
+					SessionAffinity: nullableStringPtr(g.SessionAffinity),
+				},
+			}
+		}
+	}
+	if r.Rules != nil {
+		out.Rules = make([]GatewayRoutingRule, len(r.Rules))
+		for i, rule := range r.Rules {
+			out.Rules[i] = GatewayRoutingRule{
+				ID:    rule.Id,
+				When:  rule.When,
+				Group: rule.Group,
+			}
+		}
+	}
+	if gd, err := r.GroupDefaults.Get(); err == nil {
+		out.GroupDefaults = &GatewayRoutingGroupOptions{
+			Balance:         nullableStringPtr(gd.Balance),
+			Health:          gatewayHealthFromOpenAPI(gd.Health),
+			CircuitBreaker:  gatewayCircuitBreakerFromOpenAPI(gd.CircuitBreaker),
+			SessionAffinity: nullableStringPtr(gd.SessionAffinity),
+		}
+	}
+	return out
+}
+
+func gatewayEndpointReadFromOpenAPI(e openapi.PublicGatewayEndpointRead) GatewayEndpointRead {
+	var providers []GatewayEndpointProvider
+	if e.Providers != nil {
+		providers = make([]GatewayEndpointProvider, len(e.Providers))
+		for i, p := range e.Providers {
+			providers[i] = GatewayEndpointProvider{
+				ProviderID: p.ProviderId,
+				Priority:   int64(p.Priority),
+				Weight:     p.Weight,
+				Active:     p.Active,
+			}
+		}
+	}
+	return GatewayEndpointRead{
+		ID:          e.Id,
+		Slug:        e.Slug,
+		Description: nullablePtr(e.Description),
+		Providers:   providers,
+		Routing:     gatewayRoutingFromOpenAPI(e.Routing),
+		CreatedAt:   e.CreatedAt,
+	}
+}
+
 // CreateGatewayEndpoint sends one create attempt because POST is not
 // idempotent.
 func (c *APIClient) CreateGatewayEndpoint(ctx context.Context, in GatewayEndpointCreate) (*GatewayEndpointRead, error) {
-	out, err := create[GatewayEndpointRead](
-		ctx, c, gatewayEndpointsPath, in, http.StatusCreated)
+	body := openapi.GatewayEndpointCreate{
+		Slug:        in.Slug,
+		Description: nullableFromOptionalPtr(in.Description),
+		Providers:   gatewayEndpointProvidersToOpenAPI(in.Providers),
+	}
+	if in.Routing != nil {
+		body.Routing = nullable.NewNullableWithValue(gatewayRoutingToOpenAPI(*in.Routing))
+	}
+	out, err := createOpenAPI[openapi.PublicGatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayEndpointV1GatewayEndpointsPostRequest(server, body)
+	}, http.StatusCreated)
 	if in.Routing != nil && rejectsRoutingField(err) {
 		return nil, &EndpointUnavailableError{
 			Method:         http.MethodPost,
@@ -152,8 +364,12 @@ func (c *APIClient) CreateGatewayEndpoint(ctx context.Context, in GatewayEndpoin
 			BackendVersion: BackendVersionFromError(err),
 		}
 	}
-	return out, unavailableIfNotFound(err, http.MethodPost,
-		gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
+	if err != nil {
+		return nil, unavailableIfNotFound(err, http.MethodPost,
+			gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // rejectsRoutingField reports whether err is the 422 of an instance whose
@@ -191,23 +407,53 @@ func rejectsRoutingField(err error) bool {
 }
 
 func (c *APIClient) GetGatewayEndpoint(ctx context.Context, id string) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](
-		ctx, c, http.MethodGet, apiPath("gateway", "endpoints", id), nil)
+	out, err := callOpenAPI[openapi.PublicGatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayEndpointV1GatewayEndpointsEndpointIdGetRequest(server, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // FindGatewayEndpointBySlug returns the organization's endpoint with the given
 // slug.
 func (c *APIClient) FindGatewayEndpointBySlug(ctx context.Context, slug string) (*GatewayEndpointRead, error) {
-	return findByQuery[GatewayEndpointsPage](ctx, c,
-		gatewayEndpointsPath, "slug", slug, gatewayEndpointsMinimumRelease,
+	limit := 1
+	params := &openapi.ListGatewayEndpointsV1GatewayEndpointsGetParams{
+		Slug:  &slug,
+		Limit: &limit,
+	}
+	out, err := findOneOpenAPI(
+		ctx, c,
+		gatewayEndpointsPath, gatewayEndpointsMinimumRelease,
 		fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
-		func(p *GatewayEndpointsPage) []GatewayEndpointRead { return p.Endpoints })
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayEndpointsV1GatewayEndpointsGetRequest(server, params)
+		},
+		func(p *openapi.PublicGatewayEndpointsPage) []openapi.PublicGatewayEndpointRead { return p.Endpoints },
+	)
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // UpdateGatewayEndpoint changes the endpoint description.
 func (c *APIClient) UpdateGatewayEndpoint(ctx context.Context, id string, in GatewayEndpointUpdate) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](
-		ctx, c, http.MethodPatch, apiPath("gateway", "endpoints", id), in)
+	body := openapi.GatewayEndpointUpdate{
+		Description: nullableFromClearedPtr(in.Description, identity[string]),
+	}
+	out, err := callOpenAPI[openapi.PublicGatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGatewayEndpointV1GatewayEndpointsEndpointIdPatchRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // GatewayEndpointProvidersReplace is the request body for replacing an
@@ -219,17 +465,31 @@ type GatewayEndpointProvidersReplace struct {
 // ReplaceGatewayEndpointProviders atomically replaces the endpoint's provider
 // configuration.
 func (c *APIClient) ReplaceGatewayEndpointProviders(ctx context.Context, id string, providers []GatewayEndpointProvider) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](ctx, c, http.MethodPut,
-		apiPath("gateway", "endpoints", id, "providers"),
-		GatewayEndpointProvidersReplace{Providers: providers})
+	body := openapi.GatewayEndpointProvidersReplace{
+		Providers: gatewayEndpointProvidersToOpenAPI(providers),
+	}
+	out, err := callOpenAPI[openapi.PublicGatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewReplaceGatewayEndpointProvidersV1GatewayEndpointsEndpointIdProvidersPutRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // ReplaceGatewayEndpoint stores the description, the providers and the
 // routing policy in one transaction. An instance that predates the route
 // answers 405, because the item path serves other methods.
 func (c *APIClient) ReplaceGatewayEndpoint(ctx context.Context, id string, in GatewayEndpointReplace) (*GatewayEndpointRead, error) {
-	out, err := request[GatewayEndpointRead](ctx, c, http.MethodPut,
-		apiPath("gateway", "endpoints", id), in)
+	body := openapi.GatewayEndpointReplace{
+		Description: nullableFromClearedPtr(in.Description, identity[string]),
+		Providers:   gatewayEndpointProvidersToOpenAPI(in.Providers),
+		Routing:     nullableFromClearedPtr(in.Routing, gatewayRoutingToOpenAPI),
+	}
+	out, err := callOpenAPI[openapi.PublicGatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutRequest(server, id, body)
+	})
 	if hasStatus(err, http.StatusMethodNotAllowed) {
 		return nil, &EndpointUnavailableError{
 			Method:         http.MethodPut,
@@ -238,7 +498,11 @@ func (c *APIClient) ReplaceGatewayEndpoint(ctx context.Context, id string, in Ga
 			BackendVersion: BackendVersionFromError(err),
 		}
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	read := gatewayEndpointReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // IsRoutingChangedError reports whether err is the 409 of a replace whose
@@ -252,5 +516,7 @@ func IsRoutingChangedError(err error) bool {
 
 // DeleteGatewayEndpoint idempotently deletes an endpoint.
 func (c *APIClient) DeleteGatewayEndpoint(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "endpoints", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayEndpointV1GatewayEndpointsEndpointIdDeleteRequest(server, id)
+	})
 }

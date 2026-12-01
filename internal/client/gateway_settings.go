@@ -6,6 +6,8 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // GatewaySettings holds the organization-level AI Gateway settings.
@@ -21,7 +23,7 @@ const (
 // GetGatewaySettings reads whether the AI Gateway is enabled for the
 // authenticated organization from GET /api/v1/organization/.
 func (c *APIClient) GetGatewaySettings(ctx context.Context) (*GatewaySettings, error) {
-	org, err := request[OrganizationRead](ctx, c, http.MethodGet, organizationContextPath, nil)
+	org, err := c.getCurrentOrganization(ctx)
 	if err != nil {
 		if isMissingRouteNotFound(err) {
 			return nil, unavailableIfNotFound(err, http.MethodGet,
@@ -35,7 +37,10 @@ func (c *APIClient) GetGatewaySettings(ctx context.Context) (*GatewaySettings, e
 // UpdateGatewaySettings switches the AI Gateway on or off for the
 // authenticated organization.
 func (c *APIClient) UpdateGatewaySettings(ctx context.Context, in GatewaySettings) (*GatewaySettings, error) {
-	out, err := request[GatewaySettings](ctx, c, http.MethodPatch, gatewaySettingsPath, in)
+	out, err := callOpenAPI[openapi.GatewaySettingsReadV1](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGatewaySettingsV1GatewaySettingsPatchRequest(
+			server, openapi.GatewaySettingsPatchV1{Enabled: in.Enabled})
+	})
 	if err != nil {
 		if isMissingRouteNotFound(err) {
 			return nil, unavailableIfNotFound(err, http.MethodPatch,
@@ -43,5 +48,5 @@ func (c *APIClient) UpdateGatewaySettings(ctx context.Context, in GatewaySetting
 		}
 		return nil, err
 	}
-	return out, nil
+	return &GatewaySettings{Enabled: out.Enabled}, nil
 }

@@ -5,7 +5,12 @@ package client
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const gatewayPresidioGuardrailsPath = "/api/v1/gateway/guardrails/presidio/"
@@ -51,32 +56,177 @@ type GatewayPresidioGuardrailWrite struct {
 	SampleTexts    *[]string                `json:"sample_texts,omitempty"`
 }
 
-type gatewayPresidioGuardrailsPage struct {
-	Guardrails []GatewayPresidioGuardrailRead `json:"guardrails"`
+func presidioOperatorToOpenAPI(op *GatewayPresidioOperator) (nullable.Nullable[openapi.PresidioOperator], error) {
+	if op == nil {
+		return nullable.NewNullNullable[openapi.PresidioOperator](), nil
+	}
+	var out openapi.PresidioOperator
+	var err error
+	switch op.Type {
+	case "redact":
+		err = out.FromPresidioRedactOperator(openapi.PresidioRedactOperator{
+			Type: openapi.PresidioRedactOperatorType(op.Type),
+		})
+	case "replace":
+		err = out.FromPresidioReplaceOperator(openapi.PresidioReplaceOperator{
+			Type:     openapi.PresidioReplaceOperatorType(op.Type),
+			NewValue: derefString(op.NewValue),
+		})
+	default:
+		var raw []byte
+		raw, err = json.Marshal(op)
+		if err == nil {
+			err = out.UnmarshalJSON(raw)
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("encode Presidio operator: %w", err)
+	}
+	return nullable.NewNullableWithValue(out), nil
+}
+
+func presidioOperatorFromOpenAPI(n nullable.Nullable[openapi.PresidioOperator]) *GatewayPresidioOperator {
+	op, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	raw, err := op.MarshalJSON()
+	if err != nil {
+		return nil
+	}
+	var out GatewayPresidioOperator
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return &out
+}
+
+func presidioInactiveReasonFromOpenAPI(n nullable.Nullable[openapi.PublicPresidioGuardrailRead_InactiveReason]) *string {
+	reason, err := n.Get()
+	if err != nil {
+		return nil
+	}
+	if s, err := reason.AsGatewayGuardrailInactiveReason(); err == nil {
+		v := string(s)
+		return &v
+	}
+	if s, err := reason.AsPublicPresidioGuardrailReadInactiveReason1(); err == nil {
+		v := string(s)
+		return &v
+	}
+	return nil
+}
+
+func presidioGuardrailWriteToOpenAPI(in GatewayPresidioGuardrailWrite) (openapi.PresidioGuardrailInput, error) {
+	targets, err := guardrailTargetsToOpenAPI(in.Targets)
+	if err != nil {
+		return openapi.PresidioGuardrailInput{}, err
+	}
+	op, err := presidioOperatorToOpenAPI(in.Operator)
+	if err != nil {
+		return openapi.PresidioGuardrailInput{}, err
+	}
+	return openapi.PresidioGuardrailInput{
+		Name:           in.Name,
+		Description:    nullableFromClearedPtr(in.Description, identity[string]),
+		ConnectionId:   in.ConnectionID,
+		OnError:        openapi.GatewayGuardrailOnError(in.OnError),
+		EntityType:     in.EntityType,
+		Language:       in.Language,
+		Operator:       op,
+		ScoreThreshold: nullableFromClearedPtr(in.ScoreThreshold, identity[float64]),
+		Targets:        targets,
+		SampleTexts:    nullableFromOptionalPtr(in.SampleTexts),
+	}, nil
+}
+
+func presidioGuardrailReadFromOpenAPI(g openapi.PublicPresidioGuardrailRead) GatewayPresidioGuardrailRead {
+	return GatewayPresidioGuardrailRead{
+		ID:             g.Id,
+		Name:           g.Name,
+		Description:    nullablePtr(g.Description),
+		ConnectionID:   g.ConnectionId,
+		OnError:        string(g.OnError),
+		EntityType:     g.EntityType,
+		Language:       g.Language,
+		Operator:       presidioOperatorFromOpenAPI(g.Operator),
+		ScoreThreshold: nullablePtr(g.ScoreThreshold),
+		Targets:        guardrailTargetsFromOpenAPI(g.Targets),
+		SampleTexts:    g.SampleTexts,
+		Status:         string(g.Status),
+		InactiveReason: presidioInactiveReasonFromOpenAPI(g.InactiveReason),
+		CreatedAt:      g.CreatedAt,
+		UpdatedAt:      g.UpdatedAt,
+	}
 }
 
 // CreateGatewayPresidioGuardrail sends one create attempt because POST is not idempotent.
 func (c *APIClient) CreateGatewayPresidioGuardrail(ctx context.Context, in GatewayPresidioGuardrailWrite) (*GatewayPresidioGuardrailRead, error) {
-	out, err := create[GatewayPresidioGuardrailRead](ctx, c, gatewayPresidioGuardrailsPath, in, http.StatusCreated)
-	return out, unavailableIfNotFound(err, http.MethodPost, gatewayPresidioGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
+	body, err := presidioGuardrailWriteToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := createOpenAPI[openapi.PublicPresidioGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayPresidioGuardrailV1GatewayGuardrailsPresidioPostRequest(server, body)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, unavailableIfNotFound(err, http.MethodPost, gatewayPresidioGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
+	}
+	read := presidioGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 func (c *APIClient) GetGatewayPresidioGuardrail(ctx context.Context, id string) (*GatewayPresidioGuardrailRead, error) {
-	return request[GatewayPresidioGuardrailRead](ctx, c, http.MethodGet, apiPath("gateway", "guardrails", "presidio", id), nil)
+	out, err := callOpenAPI[openapi.PublicPresidioGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayPresidioGuardrailV1GatewayGuardrailsPresidioGuardrailIdGetRequest(server, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := presidioGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // FindGatewayPresidioGuardrailByName returns the organization's Presidio guardrail with the given name.
 func (c *APIClient) FindGatewayPresidioGuardrailByName(ctx context.Context, name string) (*GatewayPresidioGuardrailRead, error) {
-	return findGatewayGuardrailByName(ctx, c, gatewayPresidioGuardrailsPath, "Gateway Presidio guardrail", name,
-		func(p *gatewayPresidioGuardrailsPage) []GatewayPresidioGuardrailRead { return p.Guardrails })
+	limit := 1
+	params := &openapi.ListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGetParams{
+		Name:  &name,
+		Limit: &limit,
+	}
+	out, err := findGatewayGuardrailByName(ctx, c, gatewayPresidioGuardrailsPath, "Gateway Presidio guardrail", name,
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGetRequest(server, params)
+		},
+		func(p *openapi.PublicPresidioGuardrailsPage) []openapi.PublicPresidioGuardrailRead {
+			return p.Guardrails
+		})
+	if err != nil {
+		return nil, err
+	}
+	read := presidioGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // ReplaceGatewayPresidioGuardrail replaces the Presidio guardrail and its targets.
 func (c *APIClient) ReplaceGatewayPresidioGuardrail(ctx context.Context, id string, in GatewayPresidioGuardrailWrite) (*GatewayPresidioGuardrailRead, error) {
-	return request[GatewayPresidioGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "presidio", id), in)
+	body, err := presidioGuardrailWriteToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := callOpenAPI[openapi.PublicPresidioGuardrailRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewReplaceGatewayPresidioGuardrailV1GatewayGuardrailsPresidioGuardrailIdPutRequest(server, id, body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	read := presidioGuardrailReadFromOpenAPI(*out)
+	return &read, nil
 }
 
 // DeleteGatewayPresidioGuardrail idempotently deletes a Presidio guardrail.
 func (c *APIClient) DeleteGatewayPresidioGuardrail(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "guardrails", "presidio", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayPresidioGuardrailV1GatewayGuardrailsPresidioGuardrailIdDeleteRequest(server, id)
+	})
 }

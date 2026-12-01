@@ -109,7 +109,7 @@ func TestRetryingTransport_ReplaysBodyAndSetsHeaders(t *testing.T) {
 	}
 
 	var out map[string]bool
-	_, err = apiClient.doJSON(context.Background(), http.MethodPost, "/example", map[string]string{"hello": "world"}, &out, http.StatusOK)
+	err = apiClient.doJSON(context.Background(), http.MethodPost, "/example", map[string]string{"hello": "world"}, &out, http.StatusOK)
 	if err != nil {
 		t.Fatalf("doJSON: %v", err)
 	}

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const groupMappingsPath = "/api/v1/instance/group-mappings/"
@@ -59,6 +61,53 @@ type groupMappingsAnswer struct {
 	APIMappingStatus         string          `json:"api_mapping_status"`
 }
 
+func groupMappingsFromOpenAPI(in []openapi.GroupOrganizationMapping) []GroupMapping {
+	out := make([]GroupMapping, len(in))
+	for i, g := range in {
+		orgRoles := make([]GroupMappingOrganizationRole, len(g.OrganizationRoles))
+		for j, r := range g.OrganizationRoles {
+			var projRoles []GroupMappingProjectRole
+			if r.ProjectRoles != nil {
+				projRoles = make([]GroupMappingProjectRole, len(*r.ProjectRoles))
+				for k, p := range *r.ProjectRoles {
+					projRoles[k] = GroupMappingProjectRole{ProjectName: p.ProjectName, Role: p.Role}
+				}
+			}
+			orgRoles[j] = GroupMappingOrganizationRole{
+				OrganizationName: r.OrganizationName,
+				Role:             r.Role,
+				ProjectRoles:     projRoles,
+			}
+		}
+		out[i] = GroupMapping{GroupID: g.GroupId, OrganizationRoles: orgRoles}
+	}
+	return out
+}
+
+func groupMappingsToOpenAPI(in []GroupMapping) []openapi.GroupOrganizationMapping {
+	out := make([]openapi.GroupOrganizationMapping, len(in))
+	for i, g := range in {
+		orgRoles := make([]openapi.OrganizationRoleDefinition, len(g.OrganizationRoles))
+		for j, r := range g.OrganizationRoles {
+			var projRolesPtr *[]openapi.ProjectRoleDefinition
+			if r.ProjectRoles != nil {
+				projRoles := make([]openapi.ProjectRoleDefinition, len(r.ProjectRoles))
+				for k, p := range r.ProjectRoles {
+					projRoles[k] = openapi.ProjectRoleDefinition{ProjectName: p.ProjectName, Role: p.Role}
+				}
+				projRolesPtr = &projRoles
+			}
+			orgRoles[j] = openapi.OrganizationRoleDefinition{
+				OrganizationName: r.OrganizationName,
+				Role:             r.Role,
+				ProjectRoles:     projRolesPtr,
+			}
+		}
+		out[i] = openapi.GroupOrganizationMapping{GroupId: g.GroupID, OrganizationRoles: orgRoles}
+	}
+	return out
+}
+
 func errGroupMappingsMissing(method string) error {
 	return fmt.Errorf("the answer to %s %s has no group_organization_mapping, so it did not come from the Logfire API. Check that base_url reaches the instance without a proxy or redirect that rewrites it",
 		method, groupMappingsPath)
@@ -80,8 +129,8 @@ func (e *GroupMappingsInvalidError) Error() string { return e.Detail }
 // GetGroupMappings reads the stored mapping and whether the Helm value
 // overrides it.
 func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, error) {
-	out, err := request[groupMappingsAnswer](
-		ctx, c, http.MethodGet, groupMappingsPath, nil)
+	out, err := callOpenAPI[openapi.GroupOrganizationMappingStatusRead](
+		ctx, c, openapi.NewGetGroupMappingsV1InstanceGroupMappingsGetRequest)
 	if err != nil {
 		// The collection route has no item ID, so a 404 means that the route is
 		// missing.
@@ -89,7 +138,7 @@ func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, e
 			groupMappingsPath, groupMappingsMinimumRelease,
 			groupMappingsMinimumChart)
 	}
-	if out.APIMappingStatus == "" {
+	if out.ApiMappingStatus == "" {
 		return nil, fmt.Errorf("this Logfire instance does not report api_mapping_status, so the provider cannot tell whether the Helm value groupOrganizationMapping overrides the API. This requires Logfire %s or newer (Helm chart %s or newer). Upgrade the instance, or manage the group mapping with the Helm value until then",
 			groupMappingsMinimumRelease, groupMappingsMinimumChart)
 	}
@@ -97,8 +146,8 @@ func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, e
 		return nil, errGroupMappingsMissing(http.MethodGet)
 	}
 	return &GroupMappingsRead{
-		GroupOrganizationMapping: *out.GroupOrganizationMapping,
-		APIMappingStatus:         out.APIMappingStatus,
+		GroupOrganizationMapping: groupMappingsFromOpenAPI(out.GroupOrganizationMapping),
+		APIMappingStatus:         string(out.ApiMappingStatus),
 	}, nil
 }
 
@@ -114,9 +163,12 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 	if mapping == nil {
 		mapping = []GroupMapping{}
 	}
-	body := GroupMappingsUpdate{GroupOrganizationMapping: mapping}
-	out, err := request[groupMappingsAnswer](
-		ctx, c, http.MethodPut, groupMappingsPath, body)
+	body := openapi.GroupOrganizationMappingUpdate{
+		GroupOrganizationMapping: groupMappingsToOpenAPI(mapping),
+	}
+	out, err := callOpenAPI[openapi.GroupOrganizationMappingRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGroupMappingsV1InstanceGroupMappingsPutRequest(server, body)
+	})
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
@@ -137,5 +189,5 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 	if out.GroupOrganizationMapping == nil {
 		return nil, errGroupMappingsMissing(http.MethodPut)
 	}
-	return *out.GroupOrganizationMapping, nil
+	return groupMappingsFromOpenAPI(out.GroupOrganizationMapping), nil
 }
