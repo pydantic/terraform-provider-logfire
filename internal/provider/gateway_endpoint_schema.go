@@ -26,7 +26,7 @@ var lowercaseUUIDPattern = regexp.MustCompile(
 
 func (r *GatewayEndpointResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.",
+		MarkdownDescription: "Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` is in Early Access on Logfire Cloud (disabled on self-hosted instances) and requires the Gateway routing API on the plan and Smart routing enabled for the organization. Import accepts the endpoint UUID or its organization-unique slug.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,

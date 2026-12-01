@@ -141,7 +141,8 @@ func gatewayRoutingAttribute() schema.SingleNestedAttribute {
 		MarkdownDescription: "Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. " +
 			"An omitted `routing` removes a policy that was made in the Logfire UI. " +
 			"To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. " +
-			"Needs Logfire " + logclient.GatewayEndpointRoutingMinimumRelease + " or newer.",
+			"Needs Logfire " + logclient.GatewayEndpointRoutingMinimumRelease + " or newer. " +
+			"Currently in Early Access on Logfire Cloud (disabled on self-hosted instances).",
 		Attributes: map[string]schema.Attribute{
 			"strategy": schema.StringAttribute{
 				Required:            true,

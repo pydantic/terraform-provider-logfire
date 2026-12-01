@@ -3,12 +3,12 @@
 page_title: "logfire_gateway_endpoint Resource - logfire"
 subcategory: ""
 description: |-
-  Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting routing also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.
+  Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting routing is in Early Access on Logfire Cloud (disabled on self-hosted instances) and requires the Gateway routing API on the plan and Smart routing enabled for the organization. Import accepts the endpoint UUID or its organization-unique slug.
 ---
 
 # logfire_gateway_endpoint (Resource)
 
-Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` also needs the Gateway routing API on the plan and Smart routing for the organization. Import accepts the endpoint UUID or its organization-unique slug.
+Manages an organization-owned AI Gateway endpoint and the providers it routes to. Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). Endpoints that use built-in providers or more than 100 providers are not supported. Setting `routing` is in Early Access on Logfire Cloud (disabled on self-hosted instances) and requires the Gateway routing API on the plan and Smart routing enabled for the organization. Import accepts the endpoint UUID or its organization-unique slug.
 
 ## Example Usage
 
@@ -127,10 +127,13 @@ are optional. A group without an option uses the option in `group_defaults`,
 then the platform value. Logfire rejects the options for an organization that
 does not have live routing health.
 
-Smart routing is in Early Access. Setting `routing` needs the Gateway routing
-API on the plan: Growth, Enterprise Cloud, or self-hosted. An apply that changes
-`routing` also fails with a 403 error when the organization does not have Smart
-routing. The Gateway applies a
+Smart routing is in Early Access on Logfire Cloud (disabled on self-hosted
+instances, which currently reject `routing` with a `403` error). Live routing
+health options (`balance`, `health`, `circuit_breaker`, and `session_affinity`)
+also have a separate rollout gate on Logfire Cloud. Setting `routing` needs the
+Gateway routing API on the plan (Growth or Enterprise Cloud, or Logfire
+v2026-12-01.01 or newer once enabled). An apply that changes `routing` fails
+with a 403 error when the organization does not have Smart routing. The Gateway applies a
 stored policy only while the organization has Smart routing. It applies a
 change a short time after the apply ends. Older Logfire instances do not support `routing`:
 an apply that sets it fails with an error that names the minimum release. Such
@@ -186,7 +189,7 @@ conflict error. Manage those in the Logfire UI.
 ### Optional
 
 - `description` (String) Endpoint description.
-- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire v2026-12-01.01 or newer. (see [below for nested schema](#nestedatt--routing))
+- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire v2026-12-01.01 or newer. Currently in Early Access on Logfire Cloud (disabled on self-hosted instances). (see [below for nested schema](#nestedatt--routing))
 
 ### Read-Only
 

@@ -82,10 +82,13 @@ are optional. A group without an option uses the option in `group_defaults`,
 then the platform value. Logfire rejects the options for an organization that
 does not have live routing health.
 
-Smart routing is in Early Access. Setting `routing` needs the Gateway routing
-API on the plan: Growth, Enterprise Cloud, or self-hosted. An apply that changes
-`routing` also fails with a 403 error when the organization does not have Smart
-routing. The Gateway applies a
+Smart routing is in Early Access on Logfire Cloud (disabled on self-hosted
+instances, which currently reject `routing` with a `403` error). Live routing
+health options (`balance`, `health`, `circuit_breaker`, and `session_affinity`)
+also have a separate rollout gate on Logfire Cloud. Setting `routing` needs the
+Gateway routing API on the plan (Growth or Enterprise Cloud, or Logfire
+v2026-12-01.01 or newer once enabled). An apply that changes `routing` fails
+with a 403 error when the organization does not have Smart routing. The Gateway applies a
 stored policy only while the organization has Smart routing. It applies a
 change a short time after the apply ends. Older Logfire instances do not support `routing`:
 an apply that sets it fails with an error that names the minimum release. Such
