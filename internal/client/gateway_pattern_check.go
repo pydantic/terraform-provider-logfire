@@ -5,7 +5,6 @@ package client
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -45,8 +44,5 @@ func isGatewayPatternCheckResponse(resp *http.Response) bool {
 // isGatewayPatternCheckBody reports whether body is a JSON error whose detail
 // is the pattern-check text.
 func isGatewayPatternCheckBody(body []byte) bool {
-	var problem struct {
-		Detail string `json:"detail"`
-	}
-	return json.Unmarshal(body, &problem) == nil && problem.Detail == gatewayPatternCheckDetail
+	return apiErrorDetail(body) == gatewayPatternCheckDetail
 }

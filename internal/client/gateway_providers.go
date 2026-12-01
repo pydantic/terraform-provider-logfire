@@ -5,7 +5,6 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 )
@@ -17,8 +16,9 @@ type GatewayProviderCredentials struct {
 	Value string `json:"value"`
 }
 
-// GatewayProviderConfig contains credentials and the optional Bedrock, Azure,
-// or Vertex endpoint selection.
+// GatewayProviderConfig is the write form of vendor configuration, carrying
+// write-only credentials and the optional Bedrock, Azure, or Vertex endpoint
+// selection.
 type GatewayProviderConfig struct {
 	Credentials *GatewayProviderCredentials `json:"credentials,omitempty"`
 	API         string                      `json:"api,omitempty"`
@@ -26,10 +26,26 @@ type GatewayProviderConfig struct {
 	Endpoint    string                      `json:"endpoint,omitempty"`
 }
 
-// GatewayProviderVendor identifies the upstream vendor and its configuration.
+// GatewayProviderConfigRead is the credential-free read form of vendor
+// configuration returned by the API.
+type GatewayProviderConfigRead struct {
+	API      string `json:"api,omitempty"`
+	Region   string `json:"region,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+}
+
+// GatewayProviderVendor identifies the upstream vendor and its write-side
+// configuration.
 type GatewayProviderVendor struct {
 	Vendor string                 `json:"vendor"`
 	Config *GatewayProviderConfig `json:"config,omitempty"`
+}
+
+// GatewayProviderVendorRead identifies the upstream vendor and its
+// credential-free public configuration.
+type GatewayProviderVendorRead struct {
+	Vendor string                     `json:"vendor"`
+	Config *GatewayProviderConfigRead `json:"config,omitempty"`
 }
 
 // GatewayProviderPricing controls whether requests require known pricing.
@@ -39,11 +55,11 @@ type GatewayProviderPricing struct {
 
 // GatewayProviderRead is the credential-free public provider representation.
 type GatewayProviderRead struct {
-	ID        string                 `json:"id"`
-	Slug      string                 `json:"slug"`
-	Provider  GatewayProviderVendor  `json:"provider"`
-	Pricing   GatewayProviderPricing `json:"pricing"`
-	CreatedAt string                 `json:"created_at"`
+	ID        string                    `json:"id"`
+	Slug      string                    `json:"slug"`
+	Provider  GatewayProviderVendorRead `json:"provider"`
+	Pricing   GatewayProviderPricing    `json:"pricing"`
+	CreatedAt string                    `json:"created_at"`
 }
 
 // GatewayProviderCreate creates an organization-owned provider.
@@ -62,17 +78,17 @@ type GatewayProviderUpdate struct {
 const gatewayProvidersPath = "/api/v1/gateway/providers/"
 
 // CreateGatewayProvider sends one create attempt because POST is not
-// idempotent.
+// idempotent. Any echoed credential is redacted from error responses while
+// preserving the rest of the error detail.
 func (c *APIClient) CreateGatewayProvider(ctx context.Context, in GatewayProviderCreate) (*GatewayProviderRead, error) {
 	out, err := create[GatewayProviderRead](
 		ctx, c, gatewayProvidersPath, in, http.StatusCreated)
-	return out, gatewayProviderError(err)
+	return out, redactSecrets(err, gatewayProviderSecret(&in.Provider))
 }
 
 func (c *APIClient) GetGatewayProvider(ctx context.Context, id string) (*GatewayProviderRead, error) {
-	out, err := request[GatewayProviderRead](
+	return request[GatewayProviderRead](
 		ctx, c, http.MethodGet, apiPath("gateway", "providers", id), nil)
-	return out, gatewayProviderError(err)
 }
 
 // GatewayProvidersPage is one page of the slug-ordered keyset-paginated
@@ -88,23 +104,16 @@ type GatewayProvidersPage struct {
 // public API this route has no 404 of its own (unknown ids live under /{id}/).
 // It maps to an upgrade hint rather than a bare API error.
 func (c *APIClient) ListGatewayProviders(ctx context.Context) ([]GatewayProviderRead, error) {
-	var providers []GatewayProviderRead
-	cursor := ""
-	for {
-		var page GatewayProvidersPage
-		_, err := c.doJSON(ctx, http.MethodGet,
-			pagePath(gatewayProvidersPath, cursor), nil, &page, http.StatusOK)
-		if err != nil {
-			return nil, unavailableIfNotFound(gatewayProviderError(err),
-				http.MethodGet, gatewayProvidersPath,
-				"v2026-08-12.01", "logfire-0.13.40")
-		}
-		providers = append(providers, page.Providers...)
-		if page.NextCursor == nil || *page.NextCursor == "" {
-			return providers, nil
-		}
-		cursor = *page.NextCursor
+	providers, err := listCursorPages[GatewayProvidersPage](ctx, c, gatewayProvidersPath,
+		func(p *GatewayProvidersPage) ([]GatewayProviderRead, *string) {
+			return p.Providers, p.NextCursor
+		})
+	if err != nil {
+		return nil, unavailableIfNotFound(err,
+			http.MethodGet, gatewayProvidersPath,
+			"v2026-08-12.01", "logfire-0.13.40")
 	}
+	return providers, nil
 }
 
 // FindGatewayProviderBySlug lists the organization's providers and returns the
@@ -127,28 +136,27 @@ func (c *APIClient) FindGatewayProviderBySlug(ctx context.Context, slug string) 
 }
 
 // UpdateGatewayProvider patches a provider without changing its slug or vendor.
-func (c *APIClient) UpdateGatewayProvider(ctx context.Context, id string, in GatewayProviderUpdate) (*GatewayProviderRead, error) {
+// Any credential in the patch or in storedSecrets is redacted from error
+// responses while preserving the rest of the error detail.
+func (c *APIClient) UpdateGatewayProvider(ctx context.Context, id string, in GatewayProviderUpdate, storedSecrets ...*string) (*GatewayProviderRead, error) {
 	out, err := request[GatewayProviderRead](
 		ctx, c, http.MethodPatch, apiPath("gateway", "providers", id), in)
-	return out, gatewayProviderError(err)
+	if secret := gatewayProviderSecret(in.Provider); secret != nil {
+		storedSecrets = append(storedSecrets, secret)
+	}
+	return out, redactSecrets(err, storedSecrets...)
 }
 
 // DeleteGatewayProvider idempotently deletes a provider and refreshes Gateway
 // configuration.
 func (c *APIClient) DeleteGatewayProvider(ctx context.Context, id string) error {
-	return gatewayProviderError(
-		c.remove(ctx, apiPath("gateway", "providers", id)))
+	return c.remove(ctx, apiPath("gateway", "providers", id))
 }
 
-// gatewayProviderError drops the body of an upstream error, which may echo
-// credentials from the request.
-func gatewayProviderError(err error) error {
-	var apiError *APIError
-	if errors.As(err, &apiError) {
-		return &APIError{
-			StatusCode:     apiError.StatusCode,
-			BackendVersion: apiError.BackendVersion,
-		}
+func gatewayProviderSecret(v *GatewayProviderVendor) *string {
+	if v == nil || v.Config == nil || v.Config.Credentials == nil || v.Config.Credentials.Value == "" {
+		return nil
 	}
-	return err
+	value := v.Config.Credentials.Value
+	return &value
 }

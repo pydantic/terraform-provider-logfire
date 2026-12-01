@@ -151,20 +151,19 @@ func (r *ProjectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	getProject := func(client *logclient.APIClient) (*logclient.ProjectRead, int, error) {
-		out, status, err := client.GetProject(ctx, state.ID.ValueString())
+	getProject := func(client *logclient.APIClient) (*logclient.ProjectRead, bool, error) {
+		out, err := client.GetProject(ctx, state.ID.ValueString())
 		// An exchanged token has the scopes the provider asked for, so with one
 		// the 403 means the project is not in the organization.
-		if forbiddenProject(err) && (knownString(state.OrganizationID) ||
-			ownProjectGone(ctx, client, state.ID.ValueString(), state.Organization.ValueString())) {
-			status = http.StatusNotFound
-		}
-		return out, status, err
+		notFound := logclient.IsNotFoundError(err) ||
+			(forbiddenProject(err) && (knownString(state.OrganizationID) ||
+				ownProjectGone(ctx, client, state.ID.ValueString(), state.Organization.ValueString())))
+		return out, notFound, err
 	}
 	client := r.clientFor(state.Organization, state.OrganizationID)
-	out, status, err := getProject(client)
+	out, notFound, err := getProject(client)
 	if knownString(state.OrganizationID) &&
-		(logclient.IsInvalidTargetError(err) || status == http.StatusNotFound) {
+		(logclient.IsInvalidTargetError(err) || notFound) {
 		// The name may no longer belong to the project's organization: it was
 		// renamed, possibly with another organization taking the old name, or it
 		// was deleted with its projects. The ID tells which.
@@ -182,13 +181,13 @@ func (r *ProjectResource) Read(ctx context.Context, req resource.ReadRequest, re
 			return
 		case current.OrganizationName != state.Organization.ValueString():
 			client = r.client.ForOrganization(current.OrganizationName)
-			out, status, err = getProject(client)
+			out, notFound, err = getProject(client)
 		case logclient.IsInvalidTargetError(err):
 			resp.Diagnostics.AddError("Read project failed", exchangeCause(err).Error())
 			return
 		}
 	}
-	if status == http.StatusNotFound {
+	if notFound {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -337,7 +336,7 @@ func (r *ProjectResource) ImportState(ctx context.Context, req resource.ImportSt
 		}
 	}
 
-	project, _, err := client.GetProject(ctx, projectID)
+	project, err := client.GetProject(ctx, projectID)
 	if err != nil {
 		resp.Diagnostics.AddError("Import project failed",
 			fmt.Sprintf("fetching project %q: %v", projectID, err))

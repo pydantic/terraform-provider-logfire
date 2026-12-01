@@ -21,6 +21,6 @@ func projectMissing(ctx context.Context, c *logclient.APIClient, projectID strin
 	if projectID == "" || !errors.As(err, &apiErr) {
 		return false
 	}
-	_, status, err := c.GetProject(ctx, projectID)
-	return err != nil && (status == 404 || logclient.IsNotFoundError(err))
+	_, err = c.GetProject(ctx, projectID)
+	return logclient.IsNotFoundError(err)
 }

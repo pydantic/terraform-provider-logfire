@@ -6,8 +6,6 @@ package client
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"net/url"
 )
 
 // gatewayGuardrailsMinimumRelease is the first Logfire release with the public
@@ -37,17 +35,8 @@ type GatewayGuardrailSampleMessage struct {
 // filtered by an organization-unique name. The collection routes have no 404 of
 // their own, so a 404 means that the instance predates the guardrail APIs.
 func findGatewayGuardrailByName[P any, T any](ctx context.Context, c *APIClient, collection, noun, name string, items func(*P) []T) (*T, error) {
-	query := url.Values{"name": []string{name}, "limit": []string{"1"}}
-	page, err := request[P](ctx, c, http.MethodGet, collection+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, unavailableIfNotFound(err, http.MethodGet, collection, gatewayGuardrailsMinimumRelease, "")
-	}
-	found := items(page)
-	if len(found) == 0 {
-		return nil, &APIError{
-			StatusCode: http.StatusNotFound,
-			Message:    fmt.Sprintf("%s with name %q not found in the credential's organization", noun, name),
-		}
-	}
-	return &found[0], nil
+	return findByQuery[P](ctx, c,
+		collection, "name", name, gatewayGuardrailsMinimumRelease,
+		fmt.Sprintf("%s with name %q not found in the credential's organization", noun, name),
+		items)
 }

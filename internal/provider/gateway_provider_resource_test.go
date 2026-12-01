@@ -223,9 +223,9 @@ func TestGatewayProviderMutationRequests(t *testing.T) {
 }
 
 // gatewayFailure fails the one request that the test expects, with the given upstream status.
-func gatewayFailure(t *testing.T, method string, status int) gatewayFailingTransport {
+func gatewayFailure(t *testing.T, method string, status int, message string) gatewayFailingTransport {
 	return gatewayFailingTransport{
-		err: &client.APIError{StatusCode: status, Message: "synthetic-secret"},
+		err: &client.APIError{StatusCode: status, Message: message},
 		check: func(req *http.Request) {
 			if req.Method != method || req.URL.Path != gatewayProviderItemPath {
 				t.Fatalf("unexpected request: %s %s", req.Method, req.URL.Path)
@@ -234,11 +234,21 @@ func gatewayFailure(t *testing.T, method string, status int) gatewayFailingTrans
 	}
 }
 
-func requireNoUpstreamBody(t *testing.T, diagnostics diag.Diagnostics) {
+func requireDiagnosticContains(t *testing.T, diagnostics diag.Diagnostics, want string) {
 	t.Helper()
 	for _, diagnostic := range diagnostics {
-		if strings.Contains(diagnostic.Detail(), "synthetic-secret") {
-			t.Fatal("diagnostic exposed the upstream error body")
+		if strings.Contains(diagnostic.Detail(), want) {
+			return
+		}
+	}
+	t.Fatalf("diagnostics %v did not contain %q", diagnostics, want)
+}
+
+func requireNoSecret(t *testing.T, diagnostics diag.Diagnostics, secret string) {
+	t.Helper()
+	for _, diagnostic := range diagnostics {
+		if strings.Contains(diagnostic.Detail(), secret) {
+			t.Fatalf("diagnostic exposed secret %q: %s", secret, diagnostic.Detail())
 		}
 	}
 }
@@ -248,7 +258,7 @@ func TestGatewayProviderReadFailures(t *testing.T) {
 		http.StatusNotFound, http.StatusForbidden, http.StatusConflict, http.StatusServiceUnavailable,
 	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
-			r, s := gatewayResource(t, gatewayFailure(t, http.MethodGet, status))
+			r, s := gatewayResource(t, gatewayFailure(t, http.MethodGet, status, `{"detail":"missing scope organization:read"}`))
 			state := gatewayState(t, s, map[string]any{"id": "provider-id"})
 			response := resource.ReadResponse{State: state}
 			r.Read(t.Context(), resource.ReadRequest{State: state}, &response)
@@ -256,23 +266,72 @@ func TestGatewayProviderReadFailures(t *testing.T) {
 				if !response.State.Raw.IsNull() || response.Diagnostics.HasError() {
 					t.Fatal("missing provider must be removed from state without an error")
 				}
-			} else if !response.State.Raw.Equal(state.Raw) || !response.Diagnostics.HasError() {
-				t.Fatal("inaccessible provider must remain in state with an error")
+			} else {
+				if !response.State.Raw.Equal(state.Raw) || !response.Diagnostics.HasError() {
+					t.Fatal("inaccessible provider must remain in state with an error")
+				}
+				requireDiagnosticContains(t, response.Diagnostics, "missing scope organization:read")
 			}
-			requireNoUpstreamBody(t, response.Diagnostics)
 		})
 	}
 }
 
 func TestGatewayProviderDeleteFailure(t *testing.T) {
-	r, s := gatewayResource(t, gatewayFailure(t, http.MethodDelete, http.StatusServiceUnavailable))
+	r, s := gatewayResource(t, gatewayFailure(t, http.MethodDelete, http.StatusServiceUnavailable, `{"detail":"gateway refresh unavailable"}`))
 	state := gatewayState(t, s, map[string]any{"id": "provider-id"})
 	response := resource.DeleteResponse{State: state}
 	r.Delete(t.Context(), resource.DeleteRequest{State: state}, &response)
 	if !response.Diagnostics.HasError() || !response.State.Raw.Equal(state.Raw) {
 		t.Fatal("failed delete must preserve state and report an error")
 	}
-	requireNoUpstreamBody(t, response.Diagnostics)
+	requireDiagnosticContains(t, response.Diagnostics, "gateway refresh unavailable")
+}
+
+func TestGatewayProviderMutationRedactsCredentials(t *testing.T) {
+	t.Run("create redacts echoed credential and keeps detail", func(t *testing.T) {
+		r, s := gatewayResource(t, gatewayFailingTransport{
+			err: &client.APIError{
+				StatusCode: http.StatusUnprocessableEntity,
+				Message:    `{"detail":"rejected credential sk-create-secret for provider"}`,
+			},
+			check: func(req *http.Request) {
+				if req.Method != http.MethodPost || req.URL.Path != gatewayProvidersPath {
+					t.Fatalf("unexpected request: %s %s", req.Method, req.URL.Path)
+				}
+			},
+		})
+		plan := tfsdk.Plan{Schema: s, Raw: gatewayValue(t, s, map[string]any{
+			"slug": "primary", "vendor": "openai", "api_key": "sk-create-secret", "require_pricing": false,
+		})}
+		var response resource.CreateResponse
+		r.Create(t.Context(), resource.CreateRequest{Plan: plan}, &response)
+		if !response.Diagnostics.HasError() {
+			t.Fatal("expected error diagnostic")
+		}
+		requireNoSecret(t, response.Diagnostics, "sk-create-secret")
+		requireDiagnosticContains(t, response.Diagnostics, "rejected credential <redacted> for provider")
+	})
+
+	t.Run("update redacts both stored and new credentials", func(t *testing.T) {
+		r, s := gatewayResource(t, gatewayFailure(t, http.MethodPatch, http.StatusUnprocessableEntity,
+			`{"detail":"old=sk-old-secret new=sk-new-secret invalid"}`))
+		state := gatewayState(t, s, map[string]any{
+			"id": "provider-id", "slug": "primary", "vendor": "openai",
+			"api_key": "sk-old-secret", "require_pricing": false,
+		})
+		plan := tfsdk.Plan{Schema: s, Raw: gatewayValue(t, s, map[string]any{
+			"id": "provider-id", "slug": "primary", "vendor": "openai",
+			"api_key": "sk-new-secret", "require_pricing": false,
+		})}
+		response := resource.UpdateResponse{State: state}
+		r.Update(t.Context(), resource.UpdateRequest{Plan: plan, State: state}, &response)
+		if !response.Diagnostics.HasError() {
+			t.Fatal("expected error diagnostic")
+		}
+		requireNoSecret(t, response.Diagnostics, "sk-old-secret")
+		requireNoSecret(t, response.Diagnostics, "sk-new-secret")
+		requireDiagnosticContains(t, response.Diagnostics, "old=<redacted> new=<redacted> invalid")
+	})
 }
 
 type gatewayListTransport struct {

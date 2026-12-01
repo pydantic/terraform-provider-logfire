@@ -1,0 +1,155 @@
+// Copyright Pydantic, Inc. 2025, 2026
+// SPDX-License-Identifier: MPL-2.0
+
+package client
+
+import (
+	"context"
+	"net/http"
+)
+
+type SloRead struct {
+	ID                     string   `json:"id"`
+	ProjectID              string   `json:"project_id"`
+	ScopeKind              string   `json:"scope_kind"`
+	ScopeValue             string   `json:"scope_value"`
+	Name                   string   `json:"name"`
+	Description            *string  `json:"description"`
+	Source                 string   `json:"source"`
+	MetricAggregation      string   `json:"metric_aggregation"`
+	TotalQuery             string   `json:"total_query"`
+	BadQuery               string   `json:"bad_query"`
+	Threshold              *string  `json:"threshold"`
+	Comparison             *string  `json:"comparison"`
+	TargetPercent          string   `json:"target_percent"`
+	RollingWindow          string   `json:"rolling_window"`
+	Environments           []string `json:"environments"`
+	CreatedAt              string   `json:"created_at"`
+	UpdatedAt              *string  `json:"updated_at"`
+	CreatedByName          *string  `json:"created_by_name"`
+	UpdatedByName          *string  `json:"updated_by_name"`
+	CurrentSliPercent      *string  `json:"current_sli_percent"`
+	BudgetRemainingPercent *string  `json:"budget_remaining_percent"`
+	LastCheckedAt          *string  `json:"last_checked_at"`
+	PredicateVersion       int      `json:"predicate_version"`
+	// Alerts is the SLO's burn-rate alerts keyed by tier, with each alert's
+	// channels as stored on the alert. It is nil on a Logfire release that
+	// does not return it.
+	Alerts *SloTierAlerts `json:"alerts,omitempty"`
+}
+
+type SloTierAlerts struct {
+	Fast   SloTierAlert `json:"fast"`
+	Medium SloTierAlert `json:"medium"`
+	Slow   SloTierAlert `json:"slow"`
+}
+
+func (a *SloTierAlerts) Tier(name string) SloTierAlert {
+	switch name {
+	case "fast":
+		return a.Fast
+	case "medium":
+		return a.Medium
+	default:
+		return a.Slow
+	}
+}
+
+type SloTierAlert struct {
+	// AlertID is nil only for an SLO created before every SLO kept all three
+	// tier alerts; the SLO's next update creates the alert.
+	AlertID *string `json:"alert_id"`
+	// Severity is "page" for the fast and medium tiers, "ticket" for slow.
+	Severity string `json:"severity"`
+	// Viable is false when the tier cannot fire at the SLO's target. The
+	// alert keeps its channels but is not evaluated.
+	Viable             bool                `json:"viable"`
+	ChannelAssignments []ChannelAssignment `json:"channel_assignments"`
+}
+
+type SloCreate struct {
+	ScopeKind         string  `json:"scope_kind"`
+	ScopeValue        string  `json:"scope_value"`
+	Name              string  `json:"name"`
+	Description       *string `json:"description,omitempty"`
+	Source            *string `json:"source,omitempty"`
+	MetricAggregation *string `json:"metric_aggregation,omitempty"`
+	TotalQuery        string  `json:"total_query"`
+	// BadQuery is required for every mode except `histogram_threshold`, which
+	// uses Threshold/Comparison instead and omits it (the API rejects an empty
+	// string, so it must be absent, not "").
+	BadQuery             *string  `json:"bad_query,omitempty"`
+	Threshold            *string  `json:"threshold,omitempty"`
+	Comparison           *string  `json:"comparison,omitempty"`
+	TargetPercent        string   `json:"target_percent"`
+	RollingWindowSeconds int64    `json:"rolling_window_seconds"`
+	Environments         []string `json:"environments,omitempty"`
+	// Alerts sets the channels of the named tier alerts. A tier that is left
+	// out starts with no channels. The create-only `page_channel_ids` /
+	// `ticket_channel_ids` shorthand is not used.
+	Alerts *SloAlertsDelivery `json:"alerts,omitempty"`
+}
+
+type SloUpdate struct {
+	Name              *string `json:"name,omitempty"`
+	Description       *string `json:"description,omitempty"`
+	Source            *string `json:"source,omitempty"`
+	MetricAggregation *string `json:"metric_aggregation,omitempty"`
+	TotalQuery        *string `json:"total_query,omitempty"`
+	BadQuery          *string `json:"bad_query,omitempty"`
+	// Threshold and Comparison are tri-state on update: unset omits the field,
+	// explicit null clears them (when switching a histogram SLO to another
+	// mode), and a set value patches them.
+	Threshold            NullableField[string] `json:"threshold,omitzero"`
+	Comparison           NullableField[string] `json:"comparison,omitzero"`
+	TargetPercent        *string               `json:"target_percent,omitempty"`
+	RollingWindowSeconds *int64                `json:"rolling_window_seconds,omitempty"`
+	Environments         *[]string             `json:"environments,omitempty"`
+	// Alerts replaces the channels of each named tier alert. A tier that is
+	// left out, or an update without Alerts, keeps its channels.
+	Alerts *SloAlertsDelivery `json:"alerts,omitempty"`
+}
+
+// SloAlertsDelivery is the request's delivery per burn-rate tier alert. The
+// API rejects an unknown tier key.
+type SloAlertsDelivery struct {
+	Fast   *SloTierDelivery `json:"fast,omitempty"`
+	Medium *SloTierDelivery `json:"medium,omitempty"`
+	Slow   *SloTierDelivery `json:"slow,omitempty"`
+}
+
+func (d *SloAlertsDelivery) Tier(name string) **SloTierDelivery {
+	switch name {
+	case "fast":
+		return &d.Fast
+	case "medium":
+		return &d.Medium
+	default:
+		return &d.Slow
+	}
+}
+
+type SloTierDelivery struct {
+	ChannelAssignments []ChannelAssignment `json:"channel_assignments"`
+}
+
+func (c *APIClient) CreateSlo(ctx context.Context, projectID string, in SloCreate) (*SloRead, error) {
+	return create[SloRead](ctx, c, apiPath("projects", projectID, "slos"), in, http.StatusCreated)
+}
+
+func (c *APIClient) GetSlo(ctx context.Context, projectID, id string) (*SloRead, error) {
+	return request[SloRead](ctx, c, http.MethodGet, apiPath("projects", projectID, "slos", id), nil)
+}
+
+func (c *APIClient) UpdateSlo(ctx context.Context, projectID, id string, in SloUpdate) (*SloRead, error) {
+	path := apiPath("projects", projectID, "slos", id)
+	return request[SloRead](ctx, c, http.MethodPatch, path, in)
+}
+
+func (c *APIClient) DeleteSlo(ctx context.Context, projectID, id string) error {
+	return c.remove(ctx, apiPath("projects", projectID, "slos", id))
+}
+
+func (c *APIClient) ListSlos(ctx context.Context, projectID string) ([]SloRead, error) {
+	return list[SloRead](ctx, c, apiPath("projects", projectID, "slos"))
+}

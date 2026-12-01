@@ -217,14 +217,14 @@ func (r *FrontendApplicationResource) Read(ctx context.Context, req resource.Rea
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	application, status, err := r.client.GetFrontendApplication(ctx,
+	application, err := r.client.GetFrontendApplication(ctx,
 		state.ProjectID.ValueString(), state.ID.ValueString())
 	if err != nil {
+		if logclient.IsNotFoundError(err) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Read frontend application failed", err.Error())
-		return
-	}
-	if status == 404 {
-		resp.State.RemoveResource(ctx)
 		return
 	}
 	refreshed := frontendApplicationToModel(application)

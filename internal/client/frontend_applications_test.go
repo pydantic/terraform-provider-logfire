@@ -58,9 +58,9 @@ func TestFrontendApplicationLifecycleRequests(t *testing.T) {
 	if err != nil || created.Token != "secret-1" {
 		t.Fatalf("create: out=%+v err=%v", created, err)
 	}
-	application, status, err := client.GetFrontendApplication(context.Background(), "project-id", "app-id")
-	if err != nil || status != http.StatusOK || application.ID != "app-id" {
-		t.Fatalf("get: out=%+v status=%d err=%v", application, status, err)
+	application, err := client.GetFrontendApplication(context.Background(), "project-id", "app-id")
+	if err != nil || application.ID != "app-id" {
+		t.Fatalf("get: out=%+v err=%v", application, err)
 	}
 	token, err := client.CreateFrontendApplicationToken(context.Background(), "project-id", "app-id")
 	if err != nil || token.TokenID != "token-2" || token.Status != "active" || token.CreatedAt != "2026-01-02T00:00:00Z" {
@@ -80,10 +80,13 @@ func TestFrontendApplicationLifecycleRequests(t *testing.T) {
 
 func TestGetFrontendApplicationNotFound(t *testing.T) {
 	t.Parallel()
-	client := newServerClient(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNotFound) })
-	application, status, err := client.GetFrontendApplication(context.Background(), "project", "missing")
-	if err != nil || status != http.StatusNotFound || application != nil {
-		t.Fatalf("out=%+v status=%d err=%v", application, status, err)
+	client := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("<html>404 Not Found</html>"))
+	})
+	application, err := client.GetFrontendApplication(context.Background(), "project", "missing")
+	if !IsNotFoundError(err) || application != nil {
+		t.Fatalf("out=%+v err=%v, want 404 *APIError", application, err)
 	}
 }
 

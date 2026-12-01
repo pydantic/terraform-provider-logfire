@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -95,20 +94,10 @@ func (c *APIClient) GetGatewayOptimizationRule(ctx context.Context, id string) (
 // given name. The list filters by the exact name, and a name is unique in an
 // organization.
 func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name string) (*GatewayOptimizationRuleRead, error) {
-	query := url.Values{"name": []string{name}, "limit": []string{"1"}}
-	page, err := request[GatewayOptimizationRulesPage](ctx, c, http.MethodGet,
-		gatewayOptimizationRulesPath+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, unavailableIfNotFound(err, http.MethodGet,
-			gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease, "")
-	}
-	if len(page.Rules) == 0 {
-		return nil, &APIError{
-			StatusCode: http.StatusNotFound,
-			Message:    fmt.Sprintf("Gateway optimization rule named %q not found in the credential's organization", name),
-		}
-	}
-	return &page.Rules[0], nil
+	return findByQuery[GatewayOptimizationRulesPage](ctx, c,
+		gatewayOptimizationRulesPath, "name", name, gatewayOptimizationRulesMinimumRelease,
+		fmt.Sprintf("Gateway optimization rule named %q not found in the credential's organization", name),
+		func(p *GatewayOptimizationRulesPage) []GatewayOptimizationRuleRead { return p.Rules })
 }
 
 // ReplaceGatewayOptimizationRule stores the complete desired state of a rule,
@@ -118,6 +107,7 @@ func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name 
 // The other 409 answers carry no Retry-After header, and the client does not
 // retry them.
 func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
+	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
 	path := apiPath("gateway", "optimization-rules", id)
 	for attempt := 1; ; attempt++ {
 		out := new(GatewayOptimizationRuleRead)

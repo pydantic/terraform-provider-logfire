@@ -5,8 +5,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"net/http"
 )
 
@@ -19,21 +17,6 @@ const (
 	gatewaySettingsPath           = "/api/v1/gateway/settings/"
 	gatewaySettingsMinimumRelease = "v2026-11-27.01"
 )
-
-// isMissingRouteNotFound reports whether err is a 404 from an absent route
-// (FastAPI's default "Not Found" detail or a proxy body with no JSON detail),
-// rather than a domain 404 such as "Organization not found".
-func isMissingRouteNotFound(err error) bool {
-	var apiErr *APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound {
-		return false
-	}
-	var body struct {
-		Detail string `json:"detail"`
-	}
-	_ = json.Unmarshal([]byte(apiErr.Message), &body)
-	return body.Detail == "" || body.Detail == "Not Found"
-}
 
 // GetGatewaySettings reads whether the AI Gateway is enabled for the
 // authenticated organization from GET /api/v1/organization/.

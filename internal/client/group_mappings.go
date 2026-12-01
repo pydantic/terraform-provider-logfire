@@ -5,7 +5,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -103,6 +102,11 @@ func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, e
 	}, nil
 }
 
+// GroupMappingsUpdate is the request body for replacing the stored mapping.
+type GroupMappingsUpdate struct {
+	GroupOrganizationMapping []GroupMapping `json:"group_organization_mapping"`
+}
+
 // SetGroupMappings replaces the whole stored mapping and returns what the
 // instance stored. The write is idempotent, so the client's automatic retries
 // apply.
@@ -110,7 +114,7 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 	if mapping == nil {
 		mapping = []GroupMapping{}
 	}
-	body := map[string][]GroupMapping{"group_organization_mapping": mapping}
+	body := GroupMappingsUpdate{GroupOrganizationMapping: mapping}
 	out, err := request[groupMappingsAnswer](
 		ctx, c, http.MethodPut, groupMappingsPath, body)
 	var apiErr *APIError
@@ -120,13 +124,9 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 			return nil, ErrGroupMappingsOverridden
 		case http.StatusBadRequest:
 			// The detail is the FastAPI detail string, or else the raw body.
-			detail := apiErr.Message
-			var answer struct {
-				Detail string `json:"detail"`
-			}
-			if json.Unmarshal([]byte(detail), &answer) == nil &&
-				answer.Detail != "" {
-				detail = answer.Detail
+			detail := apiErrorDetail([]byte(apiErr.Message))
+			if detail == "" {
+				detail = apiErr.Message
 			}
 			return nil, &GroupMappingsInvalidError{Detail: detail}
 		}

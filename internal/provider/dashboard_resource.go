@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 
 	stringvalidator "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -194,9 +193,9 @@ func (r *DashboardResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	projectID := state.ProjectID.ValueString()
-	detail, status, err := r.client.GetDashboard(ctx, projectID, state.ID.ValueString())
+	detail, err := r.client.GetDashboard(ctx, projectID, state.ID.ValueString())
 	if err != nil {
-		if status == 404 || projectMissing(ctx, r.client, projectID, err) {
+		if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectID, err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -332,7 +331,7 @@ func (r *DashboardResource) ImportState(ctx context.Context, req resource.Import
 		)
 	}
 
-	detail, _, err := r.client.GetDashboard(ctx, projectID, summary.ID)
+	detail, err := r.client.GetDashboard(ctx, projectID, summary.ID)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Import dashboard failed",
@@ -357,9 +356,9 @@ func (r *DashboardResource) ImportState(ctx context.Context, req resource.Import
 }
 
 func (r *DashboardResource) projectNameForID(ctx context.Context, projectID string) (string, error) {
-	project, status, err := r.client.GetProject(ctx, projectID)
+	project, err := r.client.GetProject(ctx, projectID)
 	if err != nil {
-		if status == http.StatusNotFound {
+		if logclient.IsNotFoundError(err) {
 			return "", fmt.Errorf("project %q not found", projectID)
 		}
 		return "", fmt.Errorf("fetch project %q: %w", projectID, err)
