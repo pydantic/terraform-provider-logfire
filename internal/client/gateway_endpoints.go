@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 )
 
 // GatewayEndpointProvider assigns a provider to an endpoint with its routing
@@ -70,20 +69,10 @@ func (c *APIClient) GetGatewayEndpoint(ctx context.Context, id string) (*Gateway
 // FindGatewayEndpointBySlug returns the organization's endpoint with the given
 // slug.
 func (c *APIClient) FindGatewayEndpointBySlug(ctx context.Context, slug string) (*GatewayEndpointRead, error) {
-	query := url.Values{"slug": []string{slug}, "limit": []string{"1"}}
-	page, err := request[GatewayEndpointsPage](ctx, c, http.MethodGet,
-		gatewayEndpointsPath+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, unavailableIfNotFound(err, http.MethodGet,
-			gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
-	}
-	if len(page.Endpoints) == 0 {
-		return nil, &APIError{
-			StatusCode: http.StatusNotFound,
-			Message:    fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
-		}
-	}
-	return &page.Endpoints[0], nil
+	return findByQuery[GatewayEndpointsPage](ctx, c,
+		gatewayEndpointsPath, "slug", slug, gatewayEndpointsMinimumRelease,
+		fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
+		func(p *GatewayEndpointsPage) []GatewayEndpointRead { return p.Endpoints })
 }
 
 // UpdateGatewayEndpoint changes the endpoint description.

@@ -322,23 +322,21 @@ func changedString(plan, state types.String) *string {
 	return plan.ValueStringPointer()
 }
 
-// nullableStringUpdate builds the tri-state `**string` for a nullable field:
-// nil (omit) when the plan value is unchanged, an explicit null when it is
-// cleared, and the value when it changes. equal compares two set values.
-func nullableStringUpdate(plan, state types.String, equal func(a, b string) bool) **string {
+// nullableStringUpdate builds the tri-state NullableField for a nullable field:
+// zero (omit) when the plan value is unchanged, explicit null when cleared, and
+// the value when it changes. equal compares two set values.
+func nullableStringUpdate(plan, state types.String, equal func(a, b string) bool) logclient.NullableField[string] {
 	if plan.IsNull() {
 		if state.IsNull() {
-			return nil
+			return logclient.NullableField[string]{}
 		}
-		var null *string
-		return &null
+		return logclient.NullableFieldNull[string]()
 	}
 	v := plan.ValueString()
 	if !state.IsNull() && equal(state.ValueString(), v) {
-		return nil
+		return logclient.NullableField[string]{}
 	}
-	value := &v
-	return &value
+	return logclient.NullableFieldValue(v)
 }
 
 func sloModelToUpdate(ctx context.Context, plan, state *SloModel) (logclient.SloUpdate, diag.Diagnostics) {
@@ -534,9 +532,9 @@ func (r *SloResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	}
 
 	projectID := state.ProjectID.ValueString()
-	out, status, err := r.client.GetSlo(ctx, projectID, state.ID.ValueString())
+	out, err := r.client.GetSlo(ctx, projectID, state.ID.ValueString())
 	if err != nil {
-		if status == 404 || projectMissing(ctx, r.client, projectID, err) {
+		if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectID, err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}

@@ -5,8 +5,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"net/http"
 )
 
@@ -67,17 +65,8 @@ func (c *APIClient) GetGatewayPrebuiltGuardrail(ctx context.Context, templateSlu
 // prebuilt guardrail. The PUT is idempotent, so the client can retry it.
 func (c *APIClient) SaveGatewayPrebuiltGuardrail(ctx context.Context, templateSlug string, in GatewayPrebuiltGuardrailSave) (*GatewayPrebuiltGuardrailRead, error) {
 	out, err := request[GatewayPrebuiltGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "prebuilt", templateSlug), in)
-	// The route answers an unknown template with its own detail, while FastAPI
-	// answers a missing route with "Not Found" and a proxy may send no detail.
-	var apiErr *APIError
-	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-		var body struct {
-			Detail string `json:"detail"`
-		}
-		_ = json.Unmarshal([]byte(apiErr.Message), &body)
-		if body.Detail == "" || body.Detail == "Not Found" {
-			return nil, unavailableIfNotFound(err, http.MethodPut, "/api/v1/gateway/guardrails/prebuilt/{template_slug}/", gatewayGuardrailsMinimumRelease, "")
-		}
+	if isMissingRouteNotFound(err) {
+		return nil, unavailableIfNotFound(err, http.MethodPut, "/api/v1/gateway/guardrails/prebuilt/{template_slug}/", gatewayGuardrailsMinimumRelease, "")
 	}
 	return out, err
 }

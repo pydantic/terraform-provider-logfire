@@ -333,13 +333,15 @@ func (c *APIClient) withOrganizationContext(ctx context.Context, orgName, method
 
 // GetOrganizationContext reads the organization named orgName through the
 // org-context route, authenticating with a short-lived exchanged credential.
-// The status is 0 for exchange failures (an invalid_target error means the
-// organization no longer exists) and the HTTP status otherwise.
-func (c *APIClient) GetOrganizationContext(ctx context.Context, orgName string) (*OrganizationRead, int, error) {
+// An invalid_target error (IsInvalidTargetError) or a 404 (IsNotFoundError)
+// means the organization no longer exists.
+func (c *APIClient) GetOrganizationContext(ctx context.Context, orgName string) (*OrganizationRead, error) {
 	var out OrganizationRead
-	resp, err := c.withOrganizationContext(ctx, orgName, http.MethodGet,
-		organizationContextPath, nil, &out, http.StatusOK)
-	return withStatus(&out, resp, err)
+	if _, err := c.withOrganizationContext(ctx, orgName, http.MethodGet,
+		organizationContextPath, nil, &out, http.StatusOK); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // UpdateOrganizationContext updates the organization named orgName through the

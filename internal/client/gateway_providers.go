@@ -88,23 +88,16 @@ type GatewayProvidersPage struct {
 // public API this route has no 404 of its own (unknown ids live under /{id}/).
 // It maps to an upgrade hint rather than a bare API error.
 func (c *APIClient) ListGatewayProviders(ctx context.Context) ([]GatewayProviderRead, error) {
-	var providers []GatewayProviderRead
-	cursor := ""
-	for {
-		var page GatewayProvidersPage
-		_, err := c.doJSON(ctx, http.MethodGet,
-			pagePath(gatewayProvidersPath, cursor), nil, &page, http.StatusOK)
-		if err != nil {
-			return nil, unavailableIfNotFound(gatewayProviderError(err),
-				http.MethodGet, gatewayProvidersPath,
-				"v2026-08-12.01", "logfire-0.13.40")
-		}
-		providers = append(providers, page.Providers...)
-		if page.NextCursor == nil || *page.NextCursor == "" {
-			return providers, nil
-		}
-		cursor = *page.NextCursor
+	providers, err := listCursorPages[GatewayProvidersPage](ctx, c, gatewayProvidersPath,
+		func(p *GatewayProvidersPage) ([]GatewayProviderRead, *string) {
+			return p.Providers, p.NextCursor
+		})
+	if err != nil {
+		return nil, unavailableIfNotFound(gatewayProviderError(err),
+			http.MethodGet, gatewayProvidersPath,
+			"v2026-08-12.01", "logfire-0.13.40")
 	}
+	return providers, nil
 }
 
 // FindGatewayProviderBySlug lists the organization's providers and returns the

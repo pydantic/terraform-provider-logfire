@@ -5,7 +5,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -120,13 +119,9 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 			return nil, ErrGroupMappingsOverridden
 		case http.StatusBadRequest:
 			// The detail is the FastAPI detail string, or else the raw body.
-			detail := apiErr.Message
-			var answer struct {
-				Detail string `json:"detail"`
-			}
-			if json.Unmarshal([]byte(detail), &answer) == nil &&
-				answer.Detail != "" {
-				detail = answer.Detail
+			detail := apiErrorDetail([]byte(apiErr.Message))
+			if detail == "" {
+				detail = apiErr.Message
 			}
 			return nil, &GroupMappingsInvalidError{Detail: detail}
 		}

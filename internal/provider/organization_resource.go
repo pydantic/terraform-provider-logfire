@@ -281,7 +281,7 @@ func (r *OrganizationResource) Delete(ctx context.Context, req resource.DeleteRe
 		// Vanished between the identity check and the delete: already gone.
 	case logclient.IsInvalidTargetError(err):
 		r.appendOrganizationContextError(
-			ctx, &resp.Diagnostics, "Delete organization failed", err, 0, &state)
+			ctx, &resp.Diagnostics, "Delete organization failed", err, &state)
 	default:
 		resp.Diagnostics.AddError("Delete organization failed", err.Error())
 	}
@@ -353,9 +353,9 @@ const reimportHint = "re-import the intended organization to re-bind state."
 // no longer exists, and the caller decides what that means. With neither a result
 // nor gone, it has added a diagnostic. tail ends the message for a reused name.
 func (r *OrganizationResource) verifiedOrganization(ctx context.Context, diags *diag.Diagnostics, summary, tail string, state *OrganizationModel) (current *logclient.OrganizationRead, gone bool) {
-	current, status, err := r.client.GetOrganizationContext(ctx, state.Name.ValueString())
+	current, err := r.client.GetOrganizationContext(ctx, state.Name.ValueString())
 	if err != nil {
-		return nil, r.appendOrganizationContextError(ctx, diags, summary, err, status, state)
+		return nil, r.appendOrganizationContextError(ctx, diags, summary, err, state)
 	}
 	if current.ID != state.ID.ValueString() {
 		diags.AddError(summary, fmt.Sprintf(
@@ -375,8 +375,8 @@ func (r *OrganizationResource) verifiedOrganization(ctx context.Context, diags *
 // the state's organization verifiably no longer exists; the caller decides what
 // gone means (remove on read, succeed on delete). A 404 is the route's own gone
 // answer and appends nothing.
-func (r *OrganizationResource) appendOrganizationContextError(ctx context.Context, diags *diag.Diagnostics, summary string, err error, status int, state *OrganizationModel) (gone bool) {
-	if status == 404 {
+func (r *OrganizationResource) appendOrganizationContextError(ctx context.Context, diags *diag.Diagnostics, summary string, err error, state *OrganizationModel) (gone bool) {
+	if logclient.IsNotFoundError(err) {
 		return true
 	}
 	if !logclient.IsInvalidTargetError(err) {
