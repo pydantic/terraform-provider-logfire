@@ -363,6 +363,31 @@ func TestLifecycleGatewayEndpointRoutingUnknownProvider(t *testing.T) {
 	)
 }
 
+// A number on a disabled option that is unknown at plan time is not an error,
+// because it can resolve to null. A known number on a disabled option is.
+func TestLifecycleGatewayEndpointRoutingUnknownDisabledOption(t *testing.T) {
+	t.Parallel()
+	data := "resource \"terraform_data\" \"rate\" {\n  input = null\n}\n"
+	routing := func(health string) string {
+		return fmt.Sprintf("routing = {\nstrategy = \"smart\"\ngroups = { main = { targets = [{ provider_id = %q }], health = %s } }\n}",
+			endpointOpenAI, health)
+	}
+	runUnitTest(t,
+		resource.TestStep{
+			Config: data + endpointConfig("http://127.0.0.1:1", endpointProviders(""),
+				routing("{ enabled = false, degraded_error_rate = terraform_data.rate.output }")),
+			PlanOnly:           true,
+			ExpectNonEmptyPlan: true,
+		},
+		resource.TestStep{
+			Config: data + endpointConfig("http://127.0.0.1:1", endpointProviders(""),
+				routing("{ enabled = false, degraded_error_rate = 0.1 }")),
+			PlanOnly:    true,
+			ExpectError: wrappedText("must not set any other attribute"),
+		},
+	)
+}
+
 // Terraform drops an attribute that a rule object does not define, so a write
 // never sends a key that the API refuses.
 func TestLifecycleGatewayEndpointRoutingRuleKeys(t *testing.T) {

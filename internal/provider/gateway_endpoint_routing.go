@@ -391,13 +391,14 @@ func checkChangedGatewayRouting(routing *GatewayEndpointRoutingModel, diags *dia
 
 // validateGatewayRoutingOptions rejects numbers on a switched-off option.
 // Logfire stores such an option as `false` and drops the numbers, so the next
-// read would differ from the configuration.
+// read would differ from the configuration. It skips a number that is unknown,
+// because the number can resolve to null at apply time.
 func validateGatewayRoutingOptions(options *GatewayRoutingOptionsModel, at path.Path, diags *diag.Diagnostics) {
 	off := func(enabled types.Bool, name string, numbers ...attrValue) {
 		if enabled.IsUnknown() || enabled.IsNull() || enabled.ValueBool() {
 			return
 		}
-		if slices.ContainsFunc(numbers, func(v attrValue) bool { return !v.IsNull() }) {
+		if slices.ContainsFunc(numbers, func(v attrValue) bool { return !v.IsNull() && !v.IsUnknown() }) {
 			diags.AddAttributeError(at.AtName(name), "Settings on a disabled option",
 				name+" sets enabled = false, so it must not set any other attribute.")
 		}
@@ -410,7 +411,10 @@ func validateGatewayRoutingOptions(options *GatewayRoutingOptionsModel, at path.
 	}
 }
 
-type attrValue interface{ IsNull() bool }
+type attrValue interface {
+	IsNull() bool
+	IsUnknown() bool
+}
 
 // checkGatewayRoutingTargets reports each target whose provider is not an
 // active entry of providers. It skips a target with an unknown provider ID.
