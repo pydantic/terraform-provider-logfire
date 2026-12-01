@@ -6,6 +6,23 @@ BREAKING CHANGES:
 FEATURES:
 - `logfire_gateway_endpoint` takes an optional `routing` attribute for the Smart routing policy of the endpoint: target groups, CEL rules, a default group, and the group options `balance`, `health`, `circuit_breaker`, and `session_affinity`. Create sends the policy with the endpoint. An update that changes `routing` sends the description, the providers, and the policy in one `PUT` request, so a change of providers and policy has no order. So one apply can move the policy to a new provider and remove the old provider. An update that leaves `routing` unchanged does not send the policy, so it keeps a policy that someone changed in the Logfire UI after the plan. The plan fails when a target names a provider that is not an active entry of `providers`, or when a rule or `default` names an undefined group. For a changed policy, the plan also checks two limits of Logfire: at most 16 groups and at most 16 distinct providers. Logfire checks the 262,144-byte limit on the JSON of the Gateway check at apply time. A policy that an older Logfire editor saved can read as more than 16 groups. Terraform imports and keeps it with no diff while `routing` stays unchanged. If someone changes the policy during an apply, the apply fails, stores nothing, and asks you to apply again. Setting `routing` needs the Gateway routing API on the plan (Growth, Enterprise Cloud, or self-hosted). Smart routing is in Early Access, so an apply that changes `routing` fails for an organization without it. The provider manages only Smart routing. A refresh or import of an endpoint that uses AI routing fails with an error, so the plan does not remove that policy. Needs Logfire vTODO or newer. An older instance still manages an endpoint without `routing`.
 
+## 0.3.5
+
+FEATURES:
+- Added `shim.WithUserAgent` so Go embedders (such as the Pulumi bridge) can set a custom `User-Agent` header on Logfire API requests.
+
+## 0.3.4
+
+FEATURES:
+- Added `logfire_gateway_settings` resource to enable or disable the AI Gateway for an organization (`PATCH /api/v1/gateway/settings/`). Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting. Requires Logfire v2026-11-27.01 or newer on self-hosted instances, or a Growth/Enterprise Cloud plan.
+
+ENHANCEMENTS:
+- Scoped the client-side rate limiter per `(host, organization/credential)` instead of globally per host so multi-organization configurations no longer cross-throttle unrelated organizations.
+- Preserved upstream error details on `logfire_gateway_provider` requests while redacting write-only credentials from create and update errors.
+
+BUG FIXES:
+- Fixed `logfire_frontend_application` reads failing to decode non-JSON 404 responses and ensured keyset pagination stops cleanly on empty or repeated cursors.
+
 ## 0.3.3
 
 FEATURES:

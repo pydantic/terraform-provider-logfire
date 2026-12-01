@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Copyright Pydantic, Inc. 2025, 2026
+# SPDX-License-Identifier: MPL-2.0
+
+set -euo pipefail
+
+# Syncs openapi/api.json and openapi/source.json from a Logfire production release.
+#
+# Usage:
+#   scripts/sync-openapi.sh                       # Fetch from production Logfire US (/api/openapi.json)
+#   scripts/sync-openapi.sh --url <openapi-url>   # Fetch from a specific public OpenAPI URL
+#   scripts/sync-openapi.sh --tag vYYYY-MM-DD.NN  # Fetch from pydantic/platform at a production release tag (requires gh)
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_SPEC="$REPO_ROOT/openapi/api.json"
+OUT_SOURCE="$REPO_ROOT/openapi/source.json"
+DEFAULT_URL="https://logfire-us.pydantic.dev/api/openapi.json"
+SOURCE_URL=""
+PLATFORM_TAG=""
+PLATFORM_SPEC_PATH="src/services/logfire-backend/logfire_backend/tests/openapi/api.json"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --url)
+      [[ $# -ge 2 ]] || { echo "--url requires a value" >&2; exit 1; }
+      SOURCE_URL="$2"
+      shift 2
+      ;;
+    --tag)
+      [[ $# -ge 2 ]] || { echo "--tag requires a value" >&2; exit 1; }
+      PLATFORM_TAG="$2"
+      shift 2
+      ;;
+    -h|--help)
+      sed -n '6,12p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ -n "$SOURCE_URL" && -n "$PLATFORM_TAG" ]]; then
+  echo "Pass either --url or --tag, not both." >&2
+  exit 1
+fi
+if [[ -z "$SOURCE_URL" && -z "$PLATFORM_TAG" ]]; then
+  SOURCE_URL="$DEFAULT_URL"
+fi
+
+RELEASE_TAG_RE='^v[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$'
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+RAW_SPEC="$TMP_DIR/raw.json"
+HEADERS_FILE="$TMP_DIR/headers.txt"
+API_VERSION=""
+
+if [[ -n "$PLATFORM_TAG" ]]; then
+  if [[ ! "$PLATFORM_TAG" =~ $RELEASE_TAG_RE ]]; then
+    echo "Refusing non-production release tag: $PLATFORM_TAG (expected vYYYY-MM-DD.NN)" >&2
+    exit 1
+  fi
+  command -v gh >/dev/null || { echo "gh CLI is required for --tag" >&2; exit 1; }
+  gh api "repos/pydantic/platform/contents/${PLATFORM_SPEC_PATH}?ref=${PLATFORM_TAG}" \
+    -H "Accept: application/vnd.github.raw+json" > "$RAW_SPEC"
+  RELEASE_TAG="$PLATFORM_TAG"
+  SOURCE_LABEL="github://pydantic/platform/${PLATFORM_SPEC_PATH}@${PLATFORM_TAG}"
+else
+  curl -fsSL --connect-timeout 15 --max-time 60 --retry 3 --retry-delay 2 \
+    -D "$HEADERS_FILE" -o "$RAW_SPEC" "$SOURCE_URL"
+  # Keep the last matching header across any redirect hops, and handle optional whitespace or colons in values.
+  RELEASE_TAG="$(awk 'tolower($0) ~ /^logfire-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' "$HEADERS_FILE")"
+  API_VERSION="$(awk 'tolower($0) ~ /^x-api-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' "$HEADERS_FILE")"
+  if [[ ! "$RELEASE_TAG" =~ $RELEASE_TAG_RE ]]; then
+    echo "Refusing OpenAPI sync: Logfire-Version header '$RELEASE_TAG' is not a production release tag (expected vYYYY-MM-DD.NN)" >&2
+    exit 1
+  fi
+  SOURCE_LABEL="$SOURCE_URL"
+fi
+
+mkdir -p "$REPO_ROOT/openapi"
+python3 - "$RAW_SPEC" "$OUT_SPEC" "$OUT_SOURCE" "$SOURCE_LABEL" "$RELEASE_TAG" "$API_VERSION" <<'PY'
+import json
+import sys
+
+raw_path, out_spec, out_source, source_label, release_tag, api_version = sys.argv[1:7]
+with open(raw_path, "r", encoding="utf-8") as f:
+    spec = json.load(f)
+
+if not isinstance(spec, dict) or not spec.get("openapi") or not spec.get("paths"):
+    raise SystemExit("Downloaded file does not look like a valid OpenAPI specification")
+
+with open(out_spec, "w", encoding="utf-8") as f:
+    json.dump(spec, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+
+meta = {
+    "source_url": source_label,
+    "release_tag": release_tag,
+}
+if api_version:
+    meta["api_version"] = api_version
+
+with open(out_source, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PY
+
+echo "Synced openapi/api.json for Logfire release $RELEASE_TAG"

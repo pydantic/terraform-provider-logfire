@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 )
 
@@ -203,20 +202,10 @@ func (c *APIClient) GetGatewayEndpoint(ctx context.Context, id string) (*Gateway
 // FindGatewayEndpointBySlug returns the organization's endpoint with the given
 // slug.
 func (c *APIClient) FindGatewayEndpointBySlug(ctx context.Context, slug string) (*GatewayEndpointRead, error) {
-	query := url.Values{"slug": []string{slug}, "limit": []string{"1"}}
-	page, err := request[GatewayEndpointsPage](ctx, c, http.MethodGet,
-		gatewayEndpointsPath+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, unavailableIfNotFound(err, http.MethodGet,
-			gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
-	}
-	if len(page.Endpoints) == 0 {
-		return nil, &APIError{
-			StatusCode: http.StatusNotFound,
-			Message:    fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
-		}
-	}
-	return &page.Endpoints[0], nil
+	return findByQuery[GatewayEndpointsPage](ctx, c,
+		gatewayEndpointsPath, "slug", slug, gatewayEndpointsMinimumRelease,
+		fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
+		func(p *GatewayEndpointsPage) []GatewayEndpointRead { return p.Endpoints })
 }
 
 // UpdateGatewayEndpoint changes the endpoint description.
@@ -225,12 +214,18 @@ func (c *APIClient) UpdateGatewayEndpoint(ctx context.Context, id string, in Gat
 		ctx, c, http.MethodPatch, apiPath("gateway", "endpoints", id), in)
 }
 
+// GatewayEndpointProvidersReplace is the request body for replacing an
+// endpoint's provider configuration.
+type GatewayEndpointProvidersReplace struct {
+	Providers []GatewayEndpointProvider `json:"providers"`
+}
+
 // ReplaceGatewayEndpointProviders atomically replaces the endpoint's provider
 // configuration.
 func (c *APIClient) ReplaceGatewayEndpointProviders(ctx context.Context, id string, providers []GatewayEndpointProvider) (*GatewayEndpointRead, error) {
 	return request[GatewayEndpointRead](ctx, c, http.MethodPut,
 		apiPath("gateway", "endpoints", id, "providers"),
-		map[string][]GatewayEndpointProvider{"providers": providers})
+		GatewayEndpointProvidersReplace{Providers: providers})
 }
 
 // ReplaceGatewayEndpoint stores the description, the providers and the

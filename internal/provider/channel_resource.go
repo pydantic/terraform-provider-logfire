@@ -497,9 +497,9 @@ func (r *ChannelResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	out, status, err := r.client.GetChannel(ctx, state.ID.ValueString())
+	out, err := r.client.GetChannel(ctx, state.ID.ValueString())
 	if err != nil {
-		if status == 404 {
+		if logclient.IsNotFoundError(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -561,7 +561,7 @@ func (r *ChannelResource) Update(ctx context.Context, req resource.UpdateRequest
 		current, _ = channelConfigModelToAPI(state.Config)
 	}
 	if !reflect.DeepEqual(cfg, current) {
-		payload.Config = &cfg
+		payload.Config = cfg
 	}
 
 	out, err := r.client.UpdateChannel(ctx, state.ID.ValueString(), payload)

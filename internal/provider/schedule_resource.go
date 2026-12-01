@@ -237,9 +237,9 @@ func (r *ScheduleResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	out, status, err := r.client.GetSchedule(ctx, state.ID.ValueString())
+	out, err := r.client.GetSchedule(ctx, state.ID.ValueString())
 	if err != nil {
-		if status == 404 {
+		if logclient.IsNotFoundError(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -321,9 +321,9 @@ func (r *ScheduleResource) ImportState(ctx context.Context, req resource.ImportS
 		return
 	}
 
-	out, status, err := r.client.GetSchedule(ctx, id)
+	out, err := r.client.GetSchedule(ctx, id)
 	if err != nil {
-		if status == 404 {
+		if logclient.IsNotFoundError(err) {
 			resp.Diagnostics.AddError(
 				"Import schedule failed",
 				fmt.Sprintf(

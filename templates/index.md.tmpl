@@ -58,6 +58,7 @@ Self-hosted Logfire instances expose APIs as they are released, so a feature the
 | `logfire_gateway_provider` with the `google-vertex` vendor | v2026-10-29.02 | - |
 | `logfire_gateway_endpoint` | v2026-10-29.02 | - |
 | `logfire_gateway_optimization_rule` | v2026-11-27.01 | - |
+| `logfire_gateway_settings` | v2026-11-27.01 | - |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | v2026-11-27.01 | - |
 | `logfire_group_mappings` | v2026-07-22.02 | logfire-0.13.36 or newer |
 | `logfire_api_key`, `logfire_gateway_api_key` through provider `organization` | v2026-11-27.01 | logfire-0.16.0-rc.1 or newer |
@@ -83,6 +84,7 @@ Each resource states the scopes its calls need. The summary below is the single 
 | `logfire_gateway_provider` | `organization:read` / `organization:write` | Organization-wide key |
 | `logfire_gateway_endpoint` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_optimization_rule` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
+| `logfire_gateway_settings` | `organization:read` to read; `organization:write_gateway` (`organization:write` is also accepted) to write | Organization-wide key |
 | `logfire_gateway_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |
 | `logfire_gateway_project_spending_limits` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | A key that can reach the project |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | `organization:read_gateway` / `organization:write_gateway` (`organization:read` / `organization:write` are also accepted) | Organization-wide key |

@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -228,7 +229,7 @@ func TestEmptyResourceIDNeverReachesTheAPI(t *testing.T) {
 			return err
 		},
 		"get schedule": func() error {
-			_, _, err := c.GetSchedule(ctx, "")
+			_, err := c.GetSchedule(ctx, "")
 			return err
 		},
 		// An organization-scoped call refuses before it exchanges a token.
@@ -243,4 +244,82 @@ func TestEmptyResourceIDNeverReachesTheAPI(t *testing.T) {
 	if requests.Load() != 0 {
 		t.Fatalf("empty IDs sent %d requests", requests.Load())
 	}
+}
+
+func TestListPagesStopsOnEmptyAndRepeatedCursor(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		pages     []string
+		wantCount int
+		wantCalls int
+	}{
+		{
+			name:      "empty string cursor",
+			pages:     []string{`{"data":[{"id":"a"}],"next_cursor":""}`},
+			wantCount: 1,
+			wantCalls: 1,
+		},
+		{
+			name: "repeated cursor",
+			pages: []string{
+				`{"data":[{"id":"a"}],"next_cursor":"same"}`,
+				`{"data":[{"id":"b"}],"next_cursor":"same"}`,
+			},
+			wantCount: 2,
+			wantCalls: 2,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			calls := 0
+			c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				if calls >= len(tc.pages) {
+					t.Fatalf("pagination did not terminate after %d calls", calls)
+				}
+				_, _ = w.Write([]byte(tc.pages[calls]))
+				calls++
+			})
+			type item struct {
+				ID string `json:"id"`
+			}
+			got, err := listPages[item](t.Context(), c, "/api/v1/items/")
+			if err != nil {
+				t.Fatalf("listPages: %v", err)
+			}
+			if len(got) != tc.wantCount || calls != tc.wantCalls {
+				t.Fatalf("len=%d calls=%d, want len=%d calls=%d", len(got), calls, tc.wantCount, tc.wantCalls)
+			}
+		})
+	}
+}
+
+func TestNullableFieldTriStateUpdates(t *testing.T) {
+	t.Parallel()
+	checkJSON := func(t *testing.T, v any, want string) {
+		t.Helper()
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		if string(b) != want {
+			t.Fatalf("json = %s, want %s", b, want)
+		}
+	}
+
+	checkJSON(t, AlertUpdate{}, `{}`)
+	checkJSON(t, AlertUpdate{InstancePolicy: NullableFieldNull[AlertInstancePolicy]()}, `{"instance_policy":null}`)
+	checkJSON(t, AlertUpdate{InstancePolicy: NullableFieldValue(AlertInstancePolicy{
+		IdentityColumns: []string{"host"},
+		PendingRuns:     1,
+		MissingRuns:     2,
+		MissingBehavior: "resolve",
+		ContinuityRuns:  2,
+	})}, `{"instance_policy":{"identity_columns":["host"],"pending_runs":1,"missing_runs":2,"missing_behavior":"resolve","continuity_runs":2}}`)
+
+	checkJSON(t, SloUpdate{}, `{}`)
+	checkJSON(t, SloUpdate{
+		Threshold:  NullableFieldNull[string](),
+		Comparison: NullableFieldValue("gt"),
+	}, `{"threshold":null,"comparison":"gt"}`)
 }

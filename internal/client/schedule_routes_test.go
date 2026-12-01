@@ -78,7 +78,7 @@ func TestScheduleRoutes(t *testing.T) {
 			if _, err := c.CreateSchedule(ctx, ScheduleCreate{Label: "office hours", Timezone: "UTC"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := c.GetSchedule(ctx, "s1"); err != nil {
+			if _, err := c.GetSchedule(ctx, "s1"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := c.UpdateSchedule(ctx, "s1", ScheduleUpdate{}); err != nil {
@@ -102,8 +102,8 @@ func TestScheduleMissingIDIsNotFound(t *testing.T) {
 		{notificationWindowsRoute, legacySchedulesRoute},
 	} {
 		c, calls := scheduleRoutesClient(t, serves)
-		if _, status, err := c.GetSchedule(context.Background(), "missing"); !IsNotFoundError(err) || status != http.StatusNotFound {
-			t.Fatalf("serves %v: status %d, error %v; want a not-found error", serves, status, err)
+		if _, err := c.GetSchedule(context.Background(), "missing"); !IsNotFoundError(err) {
+			t.Fatalf("serves %v: error %v; want a not-found error", serves, err)
 		}
 		// The window's own 404 is final, so a failure on the old route cannot replace it.
 		if serves[0] == notificationWindowsRoute && len(*calls) != 1 {

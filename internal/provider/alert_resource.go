@@ -464,7 +464,7 @@ func (r *AlertResource) Create(ctx context.Context, req resource.CreateRequest, 
 	}
 
 	// Refetch alert to populate its channels.
-	if fresh, _, err := r.client.GetAlert(ctx, projectID, out.ID); err == nil {
+	if fresh, err := r.client.GetAlert(ctx, projectID, out.ID); err == nil {
 		out = fresh
 	}
 
@@ -493,9 +493,9 @@ func (r *AlertResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	}
 
 	projectID := state.ProjectID.ValueString()
-	out, status, err := r.client.GetAlert(ctx, projectID, state.ID.ValueString())
+	out, err := r.client.GetAlert(ctx, projectID, state.ID.ValueString())
 	if err != nil {
-		if status == 404 || projectMissing(ctx, r.client, projectID, err) {
+		if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectID, err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -571,7 +571,7 @@ func (r *AlertResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		// Logfire releases through v2026-11-05.01 use continuity_runs, so a change
 		// keeps the stored value. The API refuses one below missing_runs.
 		if want != nil && state.InstancePolicy != nil {
-			current, _, err := r.client.GetAlert(ctx, projectID, id)
+			current, err := r.client.GetAlert(ctx, projectID, id)
 			if err != nil {
 				resp.Diagnostics.AddError("Read alert failed", err.Error())
 				return
@@ -580,7 +580,11 @@ func (r *AlertResource) Update(ctx context.Context, req resource.UpdateRequest, 
 				want.ContinuityRuns = p.ContinuityRuns
 			}
 		}
-		payload.InstancePolicy = &want
+		if want == nil {
+			payload.InstancePolicy = logclient.NullableFieldNull[logclient.AlertInstancePolicy]()
+		} else {
+			payload.InstancePolicy = logclient.NullableFieldValue(*want)
+		}
 	}
 
 	out, err := r.client.UpdateAlert(ctx, projectID, id, payload)
@@ -630,7 +634,7 @@ func (r *AlertResource) ImportState(ctx context.Context, req resource.ImportStat
 		return
 	}
 
-	alert, _, err := r.client.GetAlert(ctx, projectID, match.ID)
+	alert, err := r.client.GetAlert(ctx, projectID, match.ID)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Import alert failed", fmt.Sprintf("fetching alert %q: %v", match.ID, err),

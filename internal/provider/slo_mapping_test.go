@@ -388,10 +388,10 @@ func TestSloModelToUpdate(t *testing.T) {
 		plan.Threshold = types.StringValue("60000")
 		plan.Comparison = types.StringValue("less_than")
 		payload := sloUpdate(t, plan, state)
-		if payload.Threshold == nil || *payload.Threshold == nil || **payload.Threshold != "60000" {
+		if payload.Threshold.IsZero() || payload.Threshold.Value == nil || *payload.Threshold.Value != "60000" {
 			t.Fatalf("expected threshold value in payload, got %#v", payload.Threshold)
 		}
-		if payload.Comparison == nil || *payload.Comparison == nil || **payload.Comparison != "less_than" {
+		if payload.Comparison.IsZero() || payload.Comparison.Value == nil || *payload.Comparison.Value != "less_than" {
 			t.Fatalf("expected comparison value in payload, got %#v", payload.Comparison)
 		}
 
@@ -401,7 +401,7 @@ func TestSloModelToUpdate(t *testing.T) {
 		state.Threshold = types.StringValue("60000")
 		state.Comparison = types.StringValue("less_than")
 		payload = sloUpdate(t, plan, state)
-		if payload.Threshold != nil || payload.Comparison != nil {
+		if !payload.Threshold.IsZero() || !payload.Comparison.IsZero() {
 			t.Fatalf("expected unchanged threshold/comparison omitted, got %#v", payload)
 		}
 
@@ -410,10 +410,10 @@ func TestSloModelToUpdate(t *testing.T) {
 		plan.Threshold = types.StringNull()
 		plan.Comparison = types.StringNull()
 		payload = sloUpdate(t, plan, state)
-		if payload.Threshold == nil || *payload.Threshold != nil {
+		if payload.Threshold.IsZero() || payload.Threshold.Value != nil {
 			t.Fatalf("expected explicit-null threshold, got %#v", payload.Threshold)
 		}
-		if payload.Comparison == nil || *payload.Comparison != nil {
+		if payload.Comparison.IsZero() || payload.Comparison.Value != nil {
 			t.Fatalf("expected explicit-null comparison, got %#v", payload.Comparison)
 		}
 		body := jsonBody(t, payload)

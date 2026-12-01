@@ -127,9 +127,9 @@ func TestOrganizationContextExchange(t *testing.T) {
 			return nil, nil
 		}
 	})
-	out, status, err := c.GetOrganizationContext(context.Background(), "acme")
-	if err != nil || status != http.StatusOK {
-		t.Fatalf("get failed: status=%d err=%v", status, err)
+	out, err := c.GetOrganizationContext(context.Background(), "acme")
+	if err != nil {
+		t.Fatalf("get failed: err=%v", err)
 	}
 	if out.OrganizationName != "acme" {
 		t.Fatalf("org = %+v", out)
@@ -196,7 +196,7 @@ func TestOrganizationContextTokenCaching(t *testing.T) {
 		return stubResponse(req, http.StatusOK, organizationReadBody), nil
 	})
 	for range 2 {
-		if _, _, err := c.GetOrganizationContext(context.Background(), "acme"); err != nil {
+		if _, err := c.GetOrganizationContext(context.Background(), "acme"); err != nil {
 			t.Fatalf("get failed: %v", err)
 		}
 	}
@@ -213,7 +213,7 @@ func TestOrganizationContextInvalidTarget(t *testing.T) {
 		return stubResponse(req, http.StatusBadRequest,
 			`{"error":"invalid_target","error_description":"unknown organization: 'acme'"}`), nil
 	})
-	_, _, err := c.GetOrganizationContext(context.Background(), "acme")
+	_, err := c.GetOrganizationContext(context.Background(), "acme")
 	if err == nil || !IsInvalidTargetError(err) {
 		t.Fatalf("expected invalid_target, got %v", err)
 	}
