@@ -314,6 +314,7 @@ func (c *APIClient) postTokenExchange(ctx context.Context, form url.Values, out 
 // retrying once with a fresh exchange when the server rejects the token with
 // 401.
 func (c *APIClient) withOrganizationContext(ctx context.Context, orgName, method, path string, in, out any, expectedStatus ...int) (*http.Response, error) {
+	ctx = withRateLimitScope(ctx, "org:"+strings.ToLower(orgName))
 	token, err := c.organizationContextToken(ctx, orgName, "")
 	if err != nil {
 		return nil, err

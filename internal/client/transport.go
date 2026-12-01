@@ -34,24 +34,37 @@ const (
 )
 
 var (
-	// Logfire limits API requests per organization on each backend. Every
-	// client in the process shares one limiter per host, so requests to one
-	// backend never spend another's.
+	// Logfire limits API requests per organization on each backend. Clients
+	// share one limiter per (host, organization/credential scope), so calls to
+	// one organization never spend another's quota while multiple clients
+	// acting on the same organization still coordinate.
 	hostLimiters   = map[string]*rateLimiter{}
 	hostLimitersMu sync.Mutex
 )
+
+type rateLimitScopeContextKey struct{}
+
+func withRateLimitScope(ctx context.Context, scope string) context.Context {
+	if scope == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, rateLimitScopeContextKey{}, scope)
+}
 
 type rateLimitedTransport struct {
 	next http.RoundTripper
 }
 
 func (t *rateLimitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	host := strings.ToLower(req.URL.Host)
+	key := strings.ToLower(req.URL.Host)
+	if scope, _ := req.Context().Value(rateLimitScopeContextKey{}).(string); scope != "" {
+		key += "\x00" + scope
+	}
 	hostLimitersMu.Lock()
-	limiter := hostLimiters[host]
+	limiter := hostLimiters[key]
 	if limiter == nil {
 		limiter = newRateLimiter(defaultRequestsPerMinute, defaultRequestsPerHour)
-		hostLimiters[host] = limiter
+		hostLimiters[key] = limiter
 	}
 	hostLimitersMu.Unlock()
 	if err := limiter.Wait(req.Context()); err != nil {
@@ -73,12 +86,26 @@ func disableAutomaticRetries(ctx context.Context) context.Context {
 	return context.WithValue(ctx, disableAutomaticRetriesContextKey{}, true)
 }
 
+// retrySkipFunc reports whether a 5xx response should be returned immediately
+// instead of retried by retryingTransport.
+type retrySkipFunc func(*http.Response) bool
+
+type retrySkipContextKey struct{}
+
+func withRetrySkip(ctx context.Context, skip retrySkipFunc) context.Context {
+	if skip == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, retrySkipContextKey{}, skip)
+}
+
 func (t *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	attempts := t.maxAttempts
 	if ctx.Value(disableAutomaticRetriesContextKey{}) == true {
 		attempts = 1
 	}
+	skipRetry, _ := ctx.Value(retrySkipContextKey{}).(retrySkipFunc)
 
 	start := time.Now()
 	for attempt, sent := 0, 0; ; sent++ {
@@ -130,7 +157,7 @@ func (t *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error)
 			default:
 				retry = resp.StatusCode == http.StatusTooManyRequests ||
 					resp.StatusCode == http.StatusRequestTimeout ||
-					resp.StatusCode >= 500 && resp.StatusCode < 600 && !isGatewayPatternCheckResponse(resp)
+					(resp.StatusCode >= 500 && resp.StatusCode < 600 && (skipRetry == nil || !skipRetry(resp)))
 			}
 			if !retry {
 				return resp, err

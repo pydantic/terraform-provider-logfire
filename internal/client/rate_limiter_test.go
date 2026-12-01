@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"net/http"
 	"runtime"
 	"testing"
@@ -54,6 +55,58 @@ func TestRateLimiterIsPerHost(t *testing.T) {
 	}
 	if hostLimiters["a.test"] == nil || hostLimiters["a.test"] == hostLimiters["b.test"] {
 		t.Fatalf("hosts must have separate limiters: %v", hostLimiters)
+	}
+}
+
+func TestRateLimiterSeparatesOrganizationsAndCredentials(t *testing.T) {
+	transport := &rateLimitedTransport{next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		return stubResponse(req, http.StatusOK, `[]`), nil
+	})}
+	newScopedClient := func(token string) *APIClient {
+		t.Helper()
+		c, err := NewAPIClient("https://shared-rl.test", token, &http.Client{Transport: transport})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	c1 := newScopedClient("key-org-1")
+	c1Copy := newScopedClient("key-org-1")
+	c2 := newScopedClient("key-org-2")
+	for _, c := range []*APIClient{c1, c1Copy, c2} {
+		if _, err := c.ListProjects(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	orgA := withRateLimitScope(t.Context(), "org:team-a")
+	orgB := withRateLimitScope(t.Context(), "org:team-b")
+	for _, ctx := range []context.Context{orgA, orgB} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://shared-rl.test/api/v1/projects/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := transport.RoundTrip(req); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	hostLimitersMu.Lock()
+	defer hostLimitersMu.Unlock()
+	lim1 := hostLimiters["shared-rl.test\x00"+c1.tokenScope]
+	lim1Copy := hostLimiters["shared-rl.test\x00"+c1Copy.tokenScope]
+	lim2 := hostLimiters["shared-rl.test\x00"+c2.tokenScope]
+	limOrgA := hostLimiters["shared-rl.test\x00org:team-a"]
+	limOrgB := hostLimiters["shared-rl.test\x00org:team-b"]
+	if lim1 == nil || lim1 != lim1Copy {
+		t.Fatalf("identical credentials must share a limiter: %p vs %p", lim1, lim1Copy)
+	}
+	if lim2 == nil || lim1 == lim2 {
+		t.Fatalf("distinct credentials must have separate limiters: %p vs %p", lim1, lim2)
+	}
+	if limOrgA == nil || limOrgB == nil || limOrgA == limOrgB {
+		t.Fatalf("distinct organizations must have separate limiters: %p vs %p", limOrgA, limOrgB)
 	}
 }
 

@@ -132,7 +132,7 @@ func (r *GatewayProviderResource) Update(ctx context.Context, req resource.Updat
 			Config: &config,
 		}
 	}
-	out, err := r.client.UpdateGatewayProvider(ctx, state.ID.ValueString(), input)
+	out, err := r.client.UpdateGatewayProvider(ctx, state.ID.ValueString(), input, state.APIKey.ValueStringPointer())
 	if err != nil {
 		resp.Diagnostics.AddError("Update Gateway provider failed", err.Error()+
 			". Retry the apply before revoking the previous credential; storage may have succeeded before Gateway confirmed the refresh.")

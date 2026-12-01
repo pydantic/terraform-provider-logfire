@@ -96,6 +96,7 @@ func (c *APIClient) FindGatewayRegexGuardrailByName(ctx context.Context, name st
 
 // ReplaceGatewayRegexGuardrail replaces the regex guardrail and its targets.
 func (c *APIClient) ReplaceGatewayRegexGuardrail(ctx context.Context, id string, in GatewayRegexGuardrailWrite) (*GatewayRegexGuardrailRead, error) {
+	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
 	return request[GatewayRegexGuardrailRead](ctx, c, http.MethodPut, apiPath("gateway", "guardrails", "regex", id), in)
 }
 

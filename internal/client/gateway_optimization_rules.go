@@ -107,6 +107,7 @@ func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name 
 // The other 409 answers carry no Retry-After header, and the client does not
 // retry them.
 func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
+	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
 	path := apiPath("gateway", "optimization-rules", id)
 	for attempt := 1; ; attempt++ {
 		out := new(GatewayOptimizationRuleRead)

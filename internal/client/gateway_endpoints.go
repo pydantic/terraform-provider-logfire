@@ -81,12 +81,18 @@ func (c *APIClient) UpdateGatewayEndpoint(ctx context.Context, id string, in Gat
 		ctx, c, http.MethodPatch, apiPath("gateway", "endpoints", id), in)
 }
 
+// GatewayEndpointProvidersReplace is the request body for replacing an
+// endpoint's provider configuration.
+type GatewayEndpointProvidersReplace struct {
+	Providers []GatewayEndpointProvider `json:"providers"`
+}
+
 // ReplaceGatewayEndpointProviders atomically replaces the endpoint's provider
 // configuration.
 func (c *APIClient) ReplaceGatewayEndpointProviders(ctx context.Context, id string, providers []GatewayEndpointProvider) (*GatewayEndpointRead, error) {
 	return request[GatewayEndpointRead](ctx, c, http.MethodPut,
 		apiPath("gateway", "endpoints", id, "providers"),
-		map[string][]GatewayEndpointProvider{"providers": providers})
+		GatewayEndpointProvidersReplace{Providers: providers})
 }
 
 // DeleteGatewayEndpoint idempotently deletes an endpoint.

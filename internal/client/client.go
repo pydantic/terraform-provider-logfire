@@ -7,6 +7,8 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +43,7 @@ type APIClient struct {
 	userAgent        string
 	headers          http.Header
 	dashboardManager string
+	tokenScope       string
 
 	// organization is the organization that ForOrganization selected. Empty
 	// means the organization of the API key.
@@ -143,10 +146,16 @@ func NewAPIClient(baseURL, token string, httpClient *http.Client, opts ...Option
 	if err != nil {
 		return nil, fmt.Errorf("invalid endpoint: %w", err)
 	}
+	tokenScope := ""
+	if token != "" {
+		sum := sha256.Sum256([]byte(token))
+		tokenScope = "tok:" + hex.EncodeToString(sum[:8])
+	}
 	apiClient := &APIClient{
 		BaseURL:          u,
 		HTTP:             httpClient,
 		token:            token,
+		tokenScope:       tokenScope,
 		userAgent:        defaultUserAgent,
 		headers:          make(http.Header),
 		shared:           &clientShared{tokens: make(map[string]orgTokenEntry)},
@@ -173,6 +182,7 @@ func (c *APIClient) doJSON(ctx context.Context, method, path string, in, out any
 		return nil, fmt.Errorf("%s %s: the resource ID is missing. Import the resource, or remove it from state if it cannot be imported", method, route)
 	}
 	if c.organization == "" || strings.HasPrefix(path, instanceRoutePrefix) {
+		ctx = withRateLimitScope(ctx, c.tokenScope)
 		return c.doJSONAuthorized(ctx, c.token, method, path, in, out, expectedStatus...)
 	}
 	return c.withOrganizationContext(ctx, c.organization, method, path, in, out, expectedStatus...)
