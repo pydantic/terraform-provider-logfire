@@ -1,9 +1,13 @@
 ## Unreleased
 
-## 0.3.4
+## 0.3.5
 
 FEATURES:
 - Added `shim.WithUserAgent` so Go embedders (such as the Pulumi bridge) can set a custom `User-Agent` header on Logfire API requests.
+
+## 0.3.4
+
+FEATURES:
 - Added `logfire_gateway_settings` resource to enable or disable the AI Gateway for an organization (`PATCH /api/v1/gateway/settings/`). Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting. Requires Logfire v2026-11-27.01 or newer on self-hosted instances, or a Growth/Enterprise Cloud plan.
 
 ENHANCEMENTS:
