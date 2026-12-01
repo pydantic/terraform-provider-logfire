@@ -1,7 +1,16 @@
 ## Unreleased
 
+## 0.3.4
+
 FEATURES:
 - Added `logfire_gateway_settings` resource to enable or disable the AI Gateway for an organization (`PATCH /api/v1/gateway/settings/`). Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting. Requires Logfire v2026-11-27.01 or newer on self-hosted instances, or a Growth/Enterprise Cloud plan.
+
+ENHANCEMENTS:
+- Scoped the client-side rate limiter per `(host, organization/credential)` instead of globally per host so multi-organization configurations no longer cross-throttle unrelated organizations.
+- Preserved upstream error details on `logfire_gateway_provider` requests while redacting write-only credentials from create and update errors.
+
+BUG FIXES:
+- Fixed `logfire_frontend_application` reads failing to decode non-JSON 404 responses and ensured keyset pagination stops cleanly on empty or repeated cursors.
 
 ## 0.3.3
 
