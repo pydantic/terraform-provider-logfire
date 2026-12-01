@@ -30,6 +30,7 @@ func TestScopesRequiringProject(t *testing.T) {
 		{name: "otlp write", scopes: []string{"project:write_otlp"}, want: 1},
 		{name: "otlp read", scopes: []string{"project:read_otlp"}, want: 1},
 		{name: "gateway", scopes: []string{"project:gateway_proxy"}, want: 1},
+		{name: "sourcemaps", scopes: []string{"project:write_sourcemaps"}, want: 1},
 		{name: "management", scopes: []string{"organization:read_api_key", "project:read"}, want: 0},
 		{name: "mixed", scopes: []string{"project:read", "project:write_otlp"}, want: 1},
 	}

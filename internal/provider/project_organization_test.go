@@ -14,7 +14,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -31,6 +30,14 @@ type testProject struct {
 	ID, Name, Description, Visibility, OrganizationID string
 }
 
+type testOrgAPIKey struct {
+	ID, OrganizationID, Name string
+	Description              *string
+	Scopes                   []string
+	ProjectID                *string
+	Claims                   logclient.ScopeClaims
+}
+
 // organizationInstance is a self-hosted instance with several organizations. The
 // API key belongs to the "admin" organization and can be exchanged for any other.
 type organizationInstance struct {
@@ -38,10 +45,13 @@ type organizationInstance struct {
 	sync.Mutex
 	organizations map[string]string // ID to name
 	projects      map[string]*testProject
+	apiKeys       map[string]*testOrgAPIKey
 	exchanges     int
 	creates       int
 	deletes       int
 	nextProject   int
+	nextAPIKey    int
+	exchangeScope string
 	// exchangeNeedsAdmin makes the token endpoint refuse the key as a non-admin key.
 	exchangeNeedsAdmin bool
 	// projectListRefused makes the project list answer 403.
@@ -55,7 +65,11 @@ type organizationInstance struct {
 
 func newOrganizationInstance(t *testing.T, names ...string) *organizationInstance {
 	t.Helper()
-	api := &organizationInstance{organizations: map[string]string{"org-admin": "admin"}, projects: map[string]*testProject{}}
+	api := &organizationInstance{
+		organizations: map[string]string{"org-admin": "admin"},
+		projects:      map[string]*testProject{},
+		apiKeys:       map[string]*testOrgAPIKey{},
+	}
 	for _, name := range names {
 		api.organizations["org-"+name] = name
 	}
@@ -128,6 +142,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/api/oauth/token" {
 		_ = r.ParseForm()
 		api.exchanges++
+		api.exchangeScope = r.PostForm.Get("scope")
 		if api.exchangeNeedsAdmin {
 			reply(http.StatusBadRequest, map[string]string{"error": "invalid_scope", "error_description": "subject_token must include instance:admin"})
 			return
@@ -187,6 +202,84 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		case http.MethodDelete:
 			delete(api.organizations, callerOrganization)
 			reply(http.StatusNoContent, nil)
+		}
+		return
+	}
+
+	if r.URL.Path == "/api/v1/api-keys/" || strings.HasPrefix(r.URL.Path, "/api/v1/api-keys/") {
+		apiKeyJSON := func(k *testOrgAPIKey) map[string]any {
+			return map[string]any{
+				"id": k.ID, "organization_id": k.OrganizationID, "name": k.Name,
+				"description": k.Description, "scopes": k.Scopes, "project_id": k.ProjectID,
+				"project_name": nil, "all_projects": k.ProjectID == nil,
+				"created_by": nil, "created_by_name": nil, "created_at": "2026-11-30T00:00:00Z",
+				"user_id": nil, "active": true, "claims": k.Claims,
+			}
+		}
+		keyID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/api-keys/"), "/")
+		switch {
+		case r.URL.Path == "/api/v1/api-keys/" && r.Method == http.MethodGet:
+			list := []map[string]any{}
+			for _, k := range api.apiKeys {
+				if k.OrganizationID == callerOrganization {
+					list = append(list, apiKeyJSON(k))
+				}
+			}
+			reply(http.StatusOK, list)
+		case r.URL.Path == "/api/v1/api-keys/" && r.Method == http.MethodPost:
+			var in logclient.APIKeyCreate
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			api.nextAPIKey++
+			key := &testOrgAPIKey{
+				ID:             fmt.Sprintf("11111111-1111-1111-1111-%012d", api.nextAPIKey),
+				OrganizationID: callerOrganization, Name: in.Name,
+				Description: in.Description, Scopes: in.Scopes, ProjectID: in.ProjectID,
+			}
+			if in.Claims != nil {
+				key.Claims = *in.Claims
+			}
+			api.apiKeys[key.ID] = key
+			reply(http.StatusCreated, map[string]any{"api_key": apiKeyJSON(key), "token": "pylf_v2_secret_" + key.ID})
+		case keyID != "" && r.Method == http.MethodPatch:
+			key := api.apiKeys[keyID]
+			if key == nil || key.OrganizationID != callerOrganization {
+				reply(http.StatusNotFound, map[string]string{"detail": "API key not found"})
+				return
+			}
+			var in struct {
+				Name        *string                `json:"name"`
+				Description *string                `json:"description"`
+				Claims      *logclient.ScopeClaims `json:"claims"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			if in.Name != nil {
+				key.Name = *in.Name
+			}
+			if in.Description != nil {
+				key.Description = in.Description
+			}
+			if in.Claims != nil && in.Claims.GatewayProxy != nil {
+				if key.Claims.GatewayProxy == nil {
+					key.Claims.GatewayProxy = &logclient.GatewayProxyClaims{}
+				}
+				if in.Claims.GatewayProxy.SpendingLimitDaily != nil {
+					key.Claims.GatewayProxy.SpendingLimitDaily = in.Claims.GatewayProxy.SpendingLimitDaily
+				}
+				if in.Claims.GatewayProxy.CacheEnabled != nil {
+					key.Claims.GatewayProxy.CacheEnabled = in.Claims.GatewayProxy.CacheEnabled
+				}
+			}
+			reply(http.StatusOK, apiKeyJSON(key))
+		case keyID != "" && r.Method == http.MethodDelete:
+			key := api.apiKeys[keyID]
+			if key == nil || key.OrganizationID != callerOrganization {
+				reply(http.StatusNotFound, map[string]string{"detail": "API key not found"})
+				return
+			}
+			delete(api.apiKeys, keyID)
+			reply(http.StatusNoContent, nil)
+		default:
+			reply(http.StatusNotFound, map[string]string{"detail": "Not Found"})
 		}
 		return
 	}
@@ -693,75 +786,84 @@ func TestLifecycleProjectKeepsStateOnAnotherForbiddenAnswer(t *testing.T) {
 	}
 }
 
-// The exchanged token has no user, so API key resources refuse to run through it
-// instead of creating nothing or dropping personal keys on refresh.
-func TestAPIKeysRefuseAnOrganization(t *testing.T) {
+// API key resources work through an organization's exchanged service token
+// (Logfire v2026-11-27.01+), including project-bound OTLP and gateway scopes.
+func TestLifecycleAPIKeysThroughOrganization(t *testing.T) {
 	api := newOrganizationInstance(t, "team-a")
-	for name, body := range map[string]string{
-		"logfire_api_key":         "name = \"k\"\nscopes = [\"project:read\"]\nproject_id = \"00000000-0000-0000-0000-000000000001\"",
-		"logfire_gateway_api_key": "name = \"k\"\nproject_id = \"00000000-0000-0000-0000-000000000001\"",
-	} {
-		t.Run(name, func(t *testing.T) {
-			runLifecycleSteps(t, []tfresource.TestStep{{
-				Config:      providerBlock(api, "team-a") + fmt.Sprintf("resource %q \"k\" {\n%s\n}\n", name, body),
-				ExpectError: regexp.MustCompile(`Not available through an organization`),
-			}})
-		})
-	}
+	const projectID = "00000000-0000-0000-0000-000000000001"
+	config := func(apiKeyName, gwName string, daily int) string {
+		return providerBlock(api, "team-a") + fmt.Sprintf(`
+resource "logfire_api_key" "otlp" {
+  name       = %q
+  scopes     = ["project:write_otlp"]
+  project_id = %q
 }
 
-// Every operation of the API key resources refuses an organization client. On
-// refresh the guard keeps a personal key in state instead of dropping it.
-func TestAPIKeyOperationsRefuseAnOrganization(t *testing.T) {
-	c, err := logclient.NewAPIClient("https://example.invalid", testAPIKey, nil)
-	if err != nil {
-		t.Fatal(err)
+resource "logfire_gateway_api_key" "gw" {
+  name                 = %q
+  project_id           = %q
+  spending_limit_daily = %d
+}
+`, apiKeyName, projectID, gwName, projectID, daily)
 	}
-	c = c.ForOrganization("team-a")
-	ctx := t.Context()
-	type keyResource interface {
-		resource.Resource
-		resource.ResourceWithImportState
+	checkOrgKeys := func(*terraform.State) error {
+		api.Lock()
+		defer api.Unlock()
+		if len(api.apiKeys) != 2 {
+			return fmt.Errorf("api keys = %d, want 2", len(api.apiKeys))
+		}
+		for _, k := range api.apiKeys {
+			if k.OrganizationID != "org-team-a" {
+				return fmt.Errorf("api key %q organization = %q, want org-team-a", k.Name, k.OrganizationID)
+			}
+		}
+		return nil
 	}
-	for name, r := range map[string]keyResource{
-		"logfire_api_key":         &APIKeyResource{configured{c}},
-		"logfire_gateway_api_key": &GatewayAPIKeyResource{configured{c}},
-	} {
-		ops := map[string]func() diag.Diagnostics{
-			"create": func() diag.Diagnostics {
-				resp := &resource.CreateResponse{}
-				r.Create(ctx, resource.CreateRequest{}, resp)
-				return resp.Diagnostics
-			},
-			"read": func() diag.Diagnostics {
-				resp := &resource.ReadResponse{}
-				r.Read(ctx, resource.ReadRequest{}, resp)
-				return resp.Diagnostics
-			},
-			"update": func() diag.Diagnostics {
-				resp := &resource.UpdateResponse{}
-				r.Update(ctx, resource.UpdateRequest{}, resp)
-				return resp.Diagnostics
-			},
-			"delete": func() diag.Diagnostics {
-				resp := &resource.DeleteResponse{}
-				r.Delete(ctx, resource.DeleteRequest{}, resp)
-				return resp.Diagnostics
-			},
-			"import": func() diag.Diagnostics {
-				resp := &resource.ImportStateResponse{}
-				r.ImportState(ctx, resource.ImportStateRequest{ID: "k"}, resp)
-				return resp.Diagnostics
-			},
+	runLifecycleSteps(t, []tfresource.TestStep{
+		{
+			Config: config("otlp-v1", "gw-v1", 10),
+			Check: tfresource.ComposeTestCheckFunc(
+				tfresource.TestCheckResourceAttr("logfire_api_key.otlp", "name", "otlp-v1"),
+				tfresource.TestCheckNoResourceAttr("logfire_api_key.otlp", "created_by_name"),
+				tfresource.TestCheckResourceAttrSet("logfire_api_key.otlp", "token"),
+				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "name", "gw-v1"),
+				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "spending_limit_daily", "10"),
+				tfresource.TestCheckResourceAttrSet("logfire_gateway_api_key.gw", "token"),
+				checkOrgKeys,
+			),
+		},
+		{Config: config("otlp-v1", "gw-v1", 10), ConfigPlanChecks: expectNoChange},
+		{
+			Config: config("otlp-v2", "gw-v2", 25),
+			Check: tfresource.ComposeTestCheckFunc(
+				tfresource.TestCheckResourceAttr("logfire_api_key.otlp", "name", "otlp-v2"),
+				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "name", "gw-v2"),
+				tfresource.TestCheckResourceAttr("logfire_gateway_api_key.gw", "spending_limit_daily", "25"),
+			),
+		},
+		{
+			ResourceName:            "logfire_api_key.otlp",
+			ImportState:             true,
+			ImportStateVerify:       true,
+			ImportStateVerifyIgnore: []string{"token"},
+		},
+		{
+			ResourceName:            "logfire_gateway_api_key.gw",
+			ImportState:             true,
+			ImportStateVerify:       true,
+			ImportStateVerifyIgnore: []string{"token"},
+		},
+	})
+	if api.exchanges == 0 {
+		t.Fatal("expected token exchange for organization team-a")
+	}
+	for _, scope := range []string{"project:gateway_proxy", "project:write_otlp", "project:read_otlp", "project:write_sourcemaps"} {
+		if !strings.Contains(api.exchangeScope, scope) {
+			t.Errorf("exchange scope %q missing %q", api.exchangeScope, scope)
 		}
-		for op, run := range ops {
-			t.Run(name+"/"+op, func(t *testing.T) {
-				diags := run()
-				if !diags.HasError() || diags.Errors()[0].Summary() != "Not available through an organization" {
-					t.Errorf("diagnostics = %v, want the organization refused", diags)
-				}
-			})
-		}
+	}
+	if len(api.apiKeys) != 0 {
+		t.Errorf("remaining api keys after destroy = %d, want 0", len(api.apiKeys))
 	}
 }
 

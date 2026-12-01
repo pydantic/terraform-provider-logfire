@@ -65,7 +65,7 @@ func (r *APIKeyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	nonEmpty := []validator.String{stringvalidator.LengthAtLeast(1)}
 	resp.Schema = rschema.Schema{
-		MarkdownDescription: "Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`project:read_otlp`), gateway keys (`project:gateway_proxy`), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider `api_key` scopes, so the provider key needs `organization:create_api_key` plus every scope it delegates.",
+		MarkdownDescription: "Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`project:read_otlp`), gateway keys (`project:gateway_proxy`), sourcemap keys (`project:write_sourcemaps`), and management keys are all API keys with different scopes. The new key can never exceed the provider credential's own grant: its scopes must be a subset of the provider `api_key` scopes, so the provider key needs `organization:create_api_key` plus every scope it delegates. When the provider sets `organization`, the exchanged token carries a fixed scope set (Logfire v2026-11-27.01 or newer).",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:            true,
@@ -86,7 +86,7 @@ func (r *APIKeyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"project_id": rschema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "UUID of the project the key is scoped to. Omit for an org-wide key. Changing the project replaces the key. Scopes `project:read_otlp`, `project:write_otlp`, and `project:gateway_proxy` require a project.",
+				MarkdownDescription: "UUID of the project the key is scoped to. Omit for an org-wide key. Changing the project replaces the key. Scopes `project:read_otlp`, `project:write_otlp`, `project:gateway_proxy`, and `project:write_sourcemaps` require a project.",
 				PlanModifiers:       replace,
 				Validators:          nonEmpty,
 			},
@@ -232,9 +232,6 @@ func apiKeyToModel(read *logclient.APIKeyRead, token types.String) APIKeyModel {
 }
 
 func (r *APIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan APIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -256,9 +253,6 @@ func (r *APIKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 }
 
 func (r *APIKeyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state APIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -278,9 +272,6 @@ func (r *APIKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 }
 
 func (r *APIKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var plan, state APIKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -300,9 +291,6 @@ func (r *APIKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 }
 
 func (r *APIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	var state APIKeyModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -320,9 +308,6 @@ func (r *APIKeyResource) Delete(ctx context.Context, req resource.DeleteRequest,
 }
 
 func (r *APIKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	if rejectOrganizationContext(r.client, &resp.Diagnostics) {
-		return
-	}
 	parts, err := splitImportParts(req.ID, 1)
 	if err != nil {
 		resp.Diagnostics.AddError(

@@ -256,6 +256,12 @@ type clientShared struct {
 	// legacySchedules is set once the instance has answered on the deprecated
 	// /schedules/ route, so later calls skip the notification windows route.
 	legacySchedules atomic.Bool
+
+	// baseExchangeScopes is set once the token endpoint has refused the
+	// project-bound delegation scopes (Logfire releases before v2026-11-27.01),
+	// so later exchanges skip straight to organizationContextScopes and do not
+	// spend extra rate-limit quota.
+	baseExchangeScopes atomic.Bool
 }
 
 // ForOrganization returns a client that acts in the named organization. Its
