@@ -30,7 +30,8 @@ type openAPIOperation struct {
 }
 
 type openAPIRequestBody struct {
-	Content map[string]struct {
+	Required bool `json:"required"`
+	Content  map[string]struct {
 		Schema *openAPISchema `json:"schema"`
 	} `json:"content"`
 }
@@ -44,6 +45,8 @@ type openAPIResponse struct {
 type openAPISchema struct {
 	Ref                  string                    `json:"$ref"`
 	Type                 any                       `json:"type"`
+	Const                any                       `json:"const"`
+	Enum                 []any                     `json:"enum"`
 	Properties           map[string]*openAPISchema `json:"properties"`
 	Required             []string                  `json:"required"`
 	Items                *openAPISchema            `json:"items"`
@@ -70,12 +73,15 @@ type openAPICoverageManifest struct {
 // clientContract binds a route in openapi/api.json to the Go request and
 // response DTO types sent and decoded by internal/client.
 type clientContract struct {
-	method   string
-	path     string
-	request  reflect.Type // nil when the call sends no JSON body (or form-encoded)
-	response reflect.Type // nil when the call expects 204 / no JSON body
-	// skipRequiredCheck allows routes whose Go client wraps the request body in
-	// an inline map or uses dynamic/custom marshaling.
+	method          string
+	path            string
+	request         reflect.Type // nil when the call sends no JSON body (or formEncoded is true)
+	response        reflect.Type // nil when the call expects 204 / no JSON body
+	formEncoded     bool         // true when requestBody uses application/x-www-form-urlencoded
+	allowDeprecated bool
+	// skipReqFields / skipRespFields accept dot-separated field paths (e.g.
+	// "last_run" or "config.url") for intentional shared-DTO or custom-marshal
+	// fields that do not appear on every operation sharing a Go struct.
 	skipReqFields  map[string]bool
 	skipRespFields map[string]bool
 }
@@ -84,12 +90,15 @@ func typeOf[T any]() reflect.Type {
 	return reflect.TypeOf((*T)(nil)).Elem()
 }
 
+var versionedAPIPathPattern = regexp.MustCompile(`^/v[0-9]+/`)
+
 // clientContracts enumerates every public OpenAPI operation called by
 // internal/client. Keeping this table in sync with openapi/api.json catches
-// renamed/removed fields, new required request parameters, and deleted routes.
+// renamed/removed fields (including nested structs), type mismatches, new
+// required request parameters, deprecated endpoints, and deleted routes.
 var clientContracts = []clientContract{
 	// OAuth token exchange (form-encoded request, JSON response).
-	{method: http.MethodPost, path: "/oauth/token", response: typeOf[tokenExchangeResponse]()},
+	{method: http.MethodPost, path: "/oauth/token", formEncoded: true, response: typeOf[tokenExchangeResponse]()},
 
 	// Instance & organization administration.
 	{method: http.MethodGet, path: "/v1/instance/organizations/", response: typeOf[[]OrganizationRead]()},
@@ -105,8 +114,8 @@ var clientContracts = []clientContract{
 			GroupOrganizationMapping []GroupMapping `json:"group_organization_mapping"`
 		}](),
 		response: typeOf[groupMappingsAnswer](),
-		// groupMappingsAnswer decodes api_mapping_status solely to detect a
-		// redirect that turns PUT into GET (see SetGroupMappings).
+		// SetGroupMappings reuses groupMappingsAnswer with GetGroupMappings;
+		// only GET includes api_mapping_status.
 		skipRespFields: map[string]bool{"api_mapping_status": true},
 	},
 
@@ -197,11 +206,34 @@ var clientContracts = []clientContract{
 	// Integrations.
 	{method: http.MethodGet, path: "/v1/integrations/pagerduty/services/{pagerduty_service_id}/", response: typeOf[PagerDutyService]()},
 
-	// Gateway providers.
-	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[GatewayProvidersPage]()},
-	{method: http.MethodPost, path: "/v1/gateway/providers/", request: typeOf[GatewayProviderCreate](), response: typeOf[GatewayProviderRead]()},
-	{method: http.MethodGet, path: "/v1/gateway/providers/{provider_id}/", response: typeOf[GatewayProviderRead]()},
-	{method: http.MethodPatch, path: "/v1/gateway/providers/{provider_id}/", request: typeOf[GatewayProviderUpdate](), response: typeOf[GatewayProviderRead]()},
+	// Gateway providers. GatewayProviderConfig is shared between requests and
+	// responses; responses never return write-only credentials.
+	{
+		method:         http.MethodGet,
+		path:           "/v1/gateway/providers/",
+		response:       typeOf[GatewayProvidersPage](),
+		skipRespFields: map[string]bool{"providers[].provider.config.credentials": true},
+	},
+	{
+		method:         http.MethodPost,
+		path:           "/v1/gateway/providers/",
+		request:        typeOf[GatewayProviderCreate](),
+		response:       typeOf[GatewayProviderRead](),
+		skipRespFields: map[string]bool{"provider.config.credentials": true},
+	},
+	{
+		method:         http.MethodGet,
+		path:           "/v1/gateway/providers/{provider_id}/",
+		response:       typeOf[GatewayProviderRead](),
+		skipRespFields: map[string]bool{"provider.config.credentials": true},
+	},
+	{
+		method:         http.MethodPatch,
+		path:           "/v1/gateway/providers/{provider_id}/",
+		request:        typeOf[GatewayProviderUpdate](),
+		response:       typeOf[GatewayProviderRead](),
+		skipRespFields: map[string]bool{"provider.config.credentials": true},
+	},
 	{method: http.MethodDelete, path: "/v1/gateway/providers/{provider_id}/"},
 
 	// Gateway endpoints.
@@ -311,8 +343,12 @@ func TestOpenAPIClientContract(t *testing.T) {
 			if !ok || op == nil {
 				t.Fatalf("operation %s not found in openapi/api.json", key)
 			}
+			if op.Deprecated && !c.allowDeprecated {
+				t.Errorf("operation %s is marked deprecated in openapi/api.json; migrate internal/client or explicitly opt in with allowDeprecated", key)
+			}
 
-			if c.request != nil {
+			switch {
+			case c.request != nil:
 				if op.RequestBody == nil {
 					t.Fatalf("%s has Go request type %s, but OpenAPI defines no requestBody", key, c.request.Name())
 				}
@@ -320,7 +356,15 @@ func TestOpenAPIClientContract(t *testing.T) {
 				if !ok || media.Schema == nil {
 					t.Fatalf("%s has Go request type %s, but OpenAPI defines no application/json request schema", key, c.request.Name())
 				}
-				validateStructAgainstSchema(t, doc, key+" request", c.request, media.Schema, true, c.skipReqFields)
+				validateGoTypeAgainstSchema(t, doc, key+" request", "", c.request, media.Schema, true, c.skipReqFields)
+			case c.formEncoded:
+				if op.RequestBody == nil || op.RequestBody.Content["application/x-www-form-urlencoded"].Schema == nil {
+					t.Fatalf("%s marked formEncoded, but OpenAPI defines no application/x-www-form-urlencoded requestBody", key)
+				}
+			default:
+				if op.RequestBody != nil && op.RequestBody.Required {
+					t.Errorf("%s has a required requestBody in OpenAPI, but clientContract.request is nil", key)
+				}
 			}
 
 			if c.response != nil {
@@ -336,7 +380,9 @@ func TestOpenAPIClientContract(t *testing.T) {
 				if respSchema == nil {
 					t.Fatalf("%s has Go response type %s, but OpenAPI defines no 200/201 application/json response schema", key, c.response)
 				}
-				validateStructAgainstSchema(t, doc, key+" response", c.response, respSchema, false, c.skipRespFields)
+				validateGoTypeAgainstSchema(t, doc, key+" response", "", c.response, respSchema, false, c.skipRespFields)
+			} else if _, has204 := op.Responses["204"]; !has204 {
+				t.Errorf("%s expects no response body (response is nil), but OpenAPI has no 204 response", key)
 			}
 		})
 	}
@@ -354,11 +400,11 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		covered[key] = true
 	}
 
-	// Verify every non-deprecated /v1/* operation in api.json is either covered or explicitly ignored.
-	allV1 := map[string]bool{}
+	// Verify every non-deprecated /vN/* operation in api.json is either covered or explicitly ignored.
+	activeVersioned := map[string]bool{}
 	var uncovered []string
 	for p, methods := range doc.Paths {
-		if !strings.HasPrefix(p, "/v1/") {
+		if !versionedAPIPathPattern.MatchString(p) {
 			continue
 		}
 		for m, op := range methods {
@@ -368,11 +414,11 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 			default:
 				continue
 			}
-			key := method + " " + p
-			allV1[key] = true
 			if op.Deprecated {
 				continue
 			}
+			key := method + " " + p
+			activeVersioned[key] = true
 			if covered[key] {
 				continue
 			}
@@ -387,14 +433,14 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 	}
 	sort.Strings(uncovered)
 	if len(uncovered) > 0 {
-		t.Errorf("uncovered non-deprecated /v1/* OpenAPI routes (implement in internal/client or add to openapi/coverage.json):\n  %s",
+		t.Errorf("uncovered non-deprecated versioned OpenAPI routes (implement in internal/client or add to openapi/coverage.json):\n  %s",
 			strings.Join(uncovered, "\n  "))
 	}
 
-	// Fail on stale or already-covered entries in openapi/coverage.json.
+	// Fail on stale, deprecated, or already-covered entries in openapi/coverage.json.
 	for key := range cov.Ignored {
-		if !allV1[key] {
-			t.Errorf("stale openapi/coverage.json ignored route %q: not present in openapi/api.json", key)
+		if !activeVersioned[key] {
+			t.Errorf("stale openapi/coverage.json ignored route %q: absent or deprecated in openapi/api.json", key)
 		}
 		if covered[key] {
 			t.Errorf("openapi/coverage.json lists %q as ignored, but it is covered in clientContracts; remove it from ignored", key)
@@ -403,55 +449,119 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 
 	// Flag any previously schema-excluded client route that has graduated into openapi/api.json.
 	for key := range cov.SchemaExcludedClientRoutes {
-		if allV1[key] {
+		if activeVersioned[key] {
 			t.Errorf("route %q graduated into openapi/api.json; move it from schema_excluded_client_routes into clientContracts", key)
 		}
 	}
 }
 
-func validateStructAgainstSchema(t *testing.T, doc *openAPIDoc, label string, goType reflect.Type, schema *openAPISchema, checkRequired bool, skip map[string]bool) {
+type jsonFieldInfo struct {
+	field    reflect.StructField
+	omitZero bool
+	omitEmp  bool
+}
+
+var rawMessageType = reflect.TypeOf(json.RawMessage(nil))
+
+func validateGoTypeAgainstSchema(
+	t *testing.T,
+	doc *openAPIDoc,
+	label string,
+	fieldPath string,
+	goType reflect.Type,
+	schema *openAPISchema,
+	checkRequired bool,
+	skip map[string]bool,
+) {
 	t.Helper()
+	if goType == nil || schema == nil {
+		return
+	}
 	for goType.Kind() == reflect.Pointer {
 		goType = goType.Elem()
 	}
-	resolved := resolveSchema(doc, schema)
-	if goType.Kind() == reflect.Slice {
-		if resolved == nil || resolved.Items == nil {
-			t.Errorf("%s: Go type is slice %s, but OpenAPI schema has no items", label, goType)
+	// Unwrap NullableField[T] to its inner Value type.
+	if goType.Kind() == reflect.Struct && strings.HasPrefix(goType.Name(), "NullableField[") {
+		if valueField, ok := goType.FieldByName("Value"); ok {
+			goType = valueField.Type
+			for goType.Kind() == reflect.Pointer {
+				goType = goType.Elem()
+			}
+		}
+	}
+	if goType == rawMessageType || goType.Kind() == reflect.Interface {
+		return
+	}
+
+	switch goType.Kind() {
+	case reflect.Slice:
+		elemSchema := extractArrayItemsSchema(doc, schema)
+		if elemSchema == nil {
+			if !schemaAllowsAny(doc, schema) {
+				t.Errorf("%s (%s): Go type is slice %s, but OpenAPI schema is not an array", label, fieldPath, goType)
+			}
 			return
 		}
-		validateStructAgainstSchema(t, doc, label+"[]", goType.Elem(), resolved.Items, checkRequired, skip)
-		return
-	}
-	if goType.Kind() != reflect.Struct {
-		return
-	}
-
-	props, required, allowsAny := collectObjectProperties(doc, resolved)
-	if allowsAny && len(props) == 0 {
-		return
-	}
-	fields := goStructJSONFields(goType)
-
-	for jsonName := range fields {
-		if skip[jsonName] {
-			continue
+		validateGoTypeAgainstSchema(t, doc, label, fieldPath+"[]", goType.Elem(), elemSchema, checkRequired, skip)
+	case reflect.Map:
+		if goType.Key().Kind() != reflect.String {
+			return
 		}
-		if _, ok := props[jsonName]; !ok && !allowsAny {
-			t.Errorf("%s: Go struct %s has json field %q, which is not in the OpenAPI schema (available: %s)",
-				label, goType.Name(), jsonName, sortedKeys(props))
+		valSchema := extractMapValueSchema(doc, schema)
+		if valSchema != nil {
+			validateGoTypeAgainstSchema(t, doc, label, fieldPath+".*", goType.Elem(), valSchema, checkRequired, skip)
 		}
-	}
-
-	if checkRequired {
-		for reqName := range required {
-			if skip[reqName] {
+	case reflect.Struct:
+		props, required, allowsAny := collectObjectProperties(doc, schema)
+		if allowsAny && len(props) == 0 {
+			return
+		}
+		fields := goStructJSONFields(goType)
+		for jsonName, info := range fields {
+			fullPath := jsonName
+			if fieldPath != "" {
+				fullPath = fieldPath + "." + jsonName
+			}
+			if skip[fullPath] || skip[jsonName] {
 				continue
 			}
-			if _, ok := fields[reqName]; !ok {
-				t.Errorf("%s: OpenAPI requires field %q, but Go struct %s does not define it",
-					label, reqName, goType.Name())
+			propSchema, ok := props[jsonName]
+			if !ok {
+				if !allowsAny {
+					t.Errorf("%s (%s): Go struct %s has json field %q, which is not in the OpenAPI schema (available: %s)",
+						label, fullPath, goType.Name(), jsonName, sortedKeys(props))
+				}
+				continue
 			}
+			if checkRequired && required[jsonName] && info.omitEmp && info.field.Type.Kind() != reflect.Pointer {
+				t.Errorf("%s (%s): OpenAPI requires %q, but Go field %s.%s is non-pointer with json omitempty (zero values would be omitted)",
+					label, fullPath, jsonName, goType.Name(), info.field.Name)
+			}
+			if strings.HasPrefix(info.field.Type.Name(), "NullableField[") && info.omitEmp && !info.omitZero {
+				t.Errorf("%s (%s): NullableField %s.%s uses omitempty instead of omitzero",
+					label, fullPath, goType.Name(), info.field.Name)
+			}
+			validateGoTypeAgainstSchema(t, doc, label, fullPath, info.field.Type, propSchema, checkRequired, skip)
+		}
+		if checkRequired {
+			for reqName := range required {
+				fullPath := reqName
+				if fieldPath != "" {
+					fullPath = fieldPath + "." + reqName
+				}
+				if skip[fullPath] || skip[reqName] {
+					continue
+				}
+				if _, ok := fields[reqName]; !ok {
+					t.Errorf("%s (%s): OpenAPI requires field %q, but Go struct %s does not define it",
+						label, fullPath, reqName, goType.Name())
+				}
+			}
+		}
+	default:
+		if !primitiveKindCompatible(doc, goType.Kind(), schema) {
+			t.Errorf("%s (%s): Go kind %s is incompatible with OpenAPI schema types %v",
+				label, fieldPath, goType.Kind(), collectSchemaTypes(doc, schema))
 		}
 	}
 }
@@ -473,6 +583,151 @@ func resolveSchema(doc *openAPIDoc, s *openAPISchema) *openAPISchema {
 	return s
 }
 
+func extractArrayItemsSchema(doc *openAPIDoc, s *openAPISchema) *openAPISchema {
+	s = resolveSchema(doc, s)
+	if s == nil {
+		return nil
+	}
+	if s.Items != nil {
+		return s.Items
+	}
+	for _, list := range [][]*openAPISchema{s.AnyOf, s.OneOf, s.AllOf} {
+		for _, sub := range list {
+			if items := extractArrayItemsSchema(doc, sub); items != nil {
+				return items
+			}
+		}
+	}
+	return nil
+}
+
+func extractMapValueSchema(doc *openAPIDoc, s *openAPISchema) *openAPISchema {
+	s = resolveSchema(doc, s)
+	if s == nil {
+		return nil
+	}
+	if ap, ok := s.AdditionalProperties.(map[string]any); ok {
+		raw, err := json.Marshal(ap)
+		if err == nil {
+			var sub openAPISchema
+			if json.Unmarshal(raw, &sub) == nil {
+				return &sub
+			}
+		}
+	}
+	for _, list := range [][]*openAPISchema{s.AnyOf, s.OneOf, s.AllOf} {
+		for _, sub := range list {
+			if val := extractMapValueSchema(doc, sub); val != nil {
+				return val
+			}
+		}
+	}
+	return nil
+}
+
+func schemaAllowsAny(doc *openAPIDoc, s *openAPISchema) bool {
+	s = resolveSchema(doc, s)
+	if s == nil {
+		return true
+	}
+	if s.Type == nil && s.Const == nil && len(s.Enum) == 0 && len(s.Properties) == 0 &&
+		s.Items == nil && len(s.AllOf) == 0 && len(s.AnyOf) == 0 && len(s.OneOf) == 0 {
+		return true
+	}
+	if ap, ok := s.AdditionalProperties.(bool); ok && ap {
+		return len(s.Properties) == 0
+	}
+	return false
+}
+
+func collectSchemaTypes(doc *openAPIDoc, s *openAPISchema) []string {
+	seen := map[string]bool{}
+	var walk func(*openAPISchema)
+	walk = func(cur *openAPISchema) {
+		cur = resolveSchema(doc, cur)
+		if cur == nil {
+			return
+		}
+		switch tv := cur.Type.(type) {
+		case string:
+			seen[tv] = true
+		case []any:
+			for _, item := range tv {
+				if str, ok := item.(string); ok {
+					seen[str] = true
+				}
+			}
+		}
+		if cur.Const != nil {
+			switch cur.Const.(type) {
+			case string:
+				seen["string"] = true
+			case bool:
+				seen["boolean"] = true
+			case float64:
+				seen["number"] = true
+			}
+		}
+		if len(cur.Enum) > 0 && cur.Type == nil {
+			for _, v := range cur.Enum {
+				switch v.(type) {
+				case string:
+					seen["string"] = true
+				case bool:
+					seen["boolean"] = true
+				case float64:
+					seen["number"] = true
+				}
+			}
+		}
+		for _, list := range [][]*openAPISchema{cur.AllOf, cur.AnyOf, cur.OneOf} {
+			for _, sub := range list {
+				walk(sub)
+			}
+		}
+	}
+	walk(s)
+	out := make([]string, 0, len(seen))
+	for k := range seen {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func primitiveKindCompatible(doc *openAPIDoc, kind reflect.Kind, s *openAPISchema) bool {
+	if schemaAllowsAny(doc, s) {
+		return true
+	}
+	types := collectSchemaTypes(doc, s)
+	if len(types) == 0 {
+		return true
+	}
+	has := func(want ...string) bool {
+		for _, w := range want {
+			for _, got := range types {
+				if got == w {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	switch kind {
+	case reflect.String:
+		return has("string")
+	case reflect.Bool:
+		return has("boolean")
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return has("integer", "number")
+	case reflect.Float32, reflect.Float64:
+		return has("number", "integer")
+	default:
+		return true
+	}
+}
+
 func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[string]*openAPISchema, required map[string]bool, allowsAny bool) {
 	props = map[string]*openAPISchema{}
 	required = map[string]bool{}
@@ -484,7 +739,6 @@ func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[strin
 		return props, required, false
 	}
 
-	// Direct properties on this object.
 	for k, v := range s.Properties {
 		props[k] = v
 	}
@@ -497,7 +751,6 @@ func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[strin
 		allowsAny = true
 	}
 
-	// Merge allOf branches (union of properties and required fields).
 	for _, sub := range s.AllOf {
 		sp, sr, sa := collectObjectProperties(doc, sub)
 		for k, v := range sp {
@@ -509,13 +762,13 @@ func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[strin
 		allowsAny = allowsAny || sa
 	}
 
-	// Merge anyOf/oneOf object branches: union of properties, intersection of required fields
-	// across non-null object variants.
 	for _, variants := range [][]*openAPISchema{s.AnyOf, s.OneOf} {
 		if len(variants) == 0 {
 			continue
 		}
 		var branchRequired []map[string]bool
+		allBranchesAllowAny := true
+		objectBranches := 0
 		for _, v := range variants {
 			rv := resolveSchema(doc, v)
 			if rv == nil || rv.Type == "null" {
@@ -525,11 +778,20 @@ func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[strin
 			if len(vp) == 0 && !va {
 				continue
 			}
+			objectBranches++
 			for k, val := range vp {
-				props[k] = val
+				if existing, exists := props[k]; exists {
+					// Keep both variant schemas so recursive validation accepts either branch.
+					props[k] = &openAPISchema{AnyOf: []*openAPISchema{existing, val}}
+				} else {
+					props[k] = val
+				}
 			}
 			branchRequired = append(branchRequired, vr)
-			allowsAny = allowsAny || va
+			allBranchesAllowAny = allBranchesAllowAny && va
+		}
+		if objectBranches > 0 && allBranchesAllowAny {
+			allowsAny = true
 		}
 		if len(branchRequired) > 0 {
 			for r := range branchRequired[0] {
@@ -550,11 +812,17 @@ func collectObjectProperties(doc *openAPIDoc, s *openAPISchema) (props map[strin
 	return props, required, allowsAny
 }
 
-func goStructJSONFields(t reflect.Type) map[string]reflect.StructField {
-	fields := map[string]reflect.StructField{}
+func goStructJSONFields(t reflect.Type) map[string]jsonFieldInfo {
+	fields := map[string]jsonFieldInfo{}
 	for i := range t.NumField() {
 		f := t.Field(i)
-		if f.Anonymous {
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, opts, _ := strings.Cut(tag, ",")
+		// Anonymous embedded structs are flattened only when they have no explicit JSON field name.
+		if f.Anonymous && name == "" {
 			ft := f.Type
 			for ft.Kind() == reflect.Pointer {
 				ft = ft.Elem()
@@ -569,15 +837,20 @@ func goStructJSONFields(t reflect.Type) map[string]reflect.StructField {
 		if !f.IsExported() {
 			continue
 		}
-		tag := f.Tag.Get("json")
-		if tag == "-" {
-			continue
-		}
-		name, _, _ := strings.Cut(tag, ",")
 		if name == "" {
 			name = f.Name
 		}
-		fields[name] = f
+		optList := strings.Split(opts, ",")
+		info := jsonFieldInfo{field: f}
+		for _, opt := range optList {
+			switch opt {
+			case "omitempty":
+				info.omitEmp = true
+			case "omitzero":
+				info.omitZero = true
+			}
+		}
+		fields[name] = info
 	}
 	return fields
 }

@@ -173,7 +173,7 @@
     "GET /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
     "POST /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
     "GET /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
-    "PUT /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
+    "PATCH /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
     "DELETE /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False)."
   }
 }

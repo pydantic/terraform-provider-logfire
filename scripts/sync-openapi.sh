@@ -14,17 +14,20 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_SPEC="$REPO_ROOT/openapi/api.json"
 OUT_SOURCE="$REPO_ROOT/openapi/source.json"
-SOURCE_URL="https://logfire-us.pydantic.dev/api/openapi.json"
+DEFAULT_URL="https://logfire-us.pydantic.dev/api/openapi.json"
+SOURCE_URL=""
 PLATFORM_TAG=""
 PLATFORM_SPEC_PATH="src/services/logfire-backend/logfire_backend/tests/openapi/api.json"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --url)
+      [[ $# -ge 2 ]] || { echo "--url requires a value" >&2; exit 1; }
       SOURCE_URL="$2"
       shift 2
       ;;
     --tag)
+      [[ $# -ge 2 ]] || { echo "--tag requires a value" >&2; exit 1; }
       PLATFORM_TAG="$2"
       shift 2
       ;;
@@ -38,6 +41,14 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$SOURCE_URL" && -n "$PLATFORM_TAG" ]]; then
+  echo "Pass either --url or --tag, not both." >&2
+  exit 1
+fi
+if [[ -z "$SOURCE_URL" && -z "$PLATFORM_TAG" ]]; then
+  SOURCE_URL="$DEFAULT_URL"
+fi
 
 RELEASE_TAG_RE='^v[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$'
 TMP_DIR="$(mktemp -d)"
@@ -58,9 +69,11 @@ if [[ -n "$PLATFORM_TAG" ]]; then
   RELEASE_TAG="$PLATFORM_TAG"
   SOURCE_LABEL="github://pydantic/platform/${PLATFORM_SPEC_PATH}@${PLATFORM_TAG}"
 else
-  curl -fsSL -D "$HEADERS_FILE" -o "$RAW_SPEC" "$SOURCE_URL"
-  RELEASE_TAG="$(awk -F': ' 'tolower($1)=="logfire-version"{gsub("\r","",$2); print $2; exit}' "$HEADERS_FILE")"
-  API_VERSION="$(awk -F': ' 'tolower($1)=="x-api-version"{gsub("\r","",$2); print $2; exit}' "$HEADERS_FILE")"
+  curl -fsSL --connect-timeout 15 --max-time 60 --retry 3 --retry-delay 2 \
+    -D "$HEADERS_FILE" -o "$RAW_SPEC" "$SOURCE_URL"
+  # Keep the last matching header across any redirect hops, and handle optional whitespace or colons in values.
+  RELEASE_TAG="$(awk 'tolower($0) ~ /^logfire-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' "$HEADERS_FILE")"
+  API_VERSION="$(awk 'tolower($0) ~ /^x-api-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' "$HEADERS_FILE")"
   if [[ ! "$RELEASE_TAG" =~ $RELEASE_TAG_RE ]]; then
     echo "Refusing OpenAPI sync: Logfire-Version header '$RELEASE_TAG' is not a production release tag (expected vYYYY-MM-DD.NN)" >&2
     exit 1
@@ -81,7 +94,7 @@ if not isinstance(spec, dict) or not spec.get("openapi") or not spec.get("paths"
     raise SystemExit("Downloaded file does not look like a valid OpenAPI specification")
 
 with open(out_spec, "w", encoding="utf-8") as f:
-    json.dump(spec, f, indent=2)
+    json.dump(spec, f, indent=2, ensure_ascii=False)
     f.write("\n")
 
 meta = {
@@ -92,7 +105,7 @@ if api_version:
     meta["api_version"] = api_version
 
 with open(out_source, "w", encoding="utf-8") as f:
-    json.dump(meta, f, indent=2)
+    json.dump(meta, f, indent=2, ensure_ascii=False)
     f.write("\n")
 PY
 
