@@ -22587,8 +22587,7 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu",
-              "localtime"
+              "Zulu"
             ],
             "minLength": 1,
             "title": "Timezone"
@@ -23227,8 +23226,7 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu",
-              "localtime"
+              "Zulu"
             ],
             "minLength": 1,
             "title": "Timezone"
@@ -23876,8 +23874,7 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu",
-              "localtime"
+              "Zulu"
             ],
             "minLength": 1,
             "title": "Timezone"
