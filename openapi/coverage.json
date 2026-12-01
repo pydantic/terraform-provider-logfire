@@ -37,10 +37,6 @@
       "category": "list_unused",
       "reason": "Provider addresses prebuilt guardrails directly by template_slug."
     },
-    "PATCH /v1/gateway/settings/": {
-      "category": "pending_issue",
-      "reason": "Tracked in issue #121 (logfire_gateway_settings); move to clientContracts once implemented."
-    },
     "GET /v1/instance/usage-report/": {
       "category": "read_only_reporting",
       "reason": "Read-only self-hosted instance usage report, not declarative infrastructure."

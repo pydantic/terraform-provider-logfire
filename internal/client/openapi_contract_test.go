@@ -108,11 +108,9 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/organization/"},
 	{method: http.MethodGet, path: "/v1/instance/group-mappings/", response: typeOf[GroupMappingsRead]()},
 	{
-		method: http.MethodPut,
-		path:   "/v1/instance/group-mappings/",
-		request: typeOf[struct {
-			GroupOrganizationMapping []GroupMapping `json:"group_organization_mapping"`
-		}](),
+		method:   http.MethodPut,
+		path:     "/v1/instance/group-mappings/",
+		request:  typeOf[GroupMappingsUpdate](),
 		response: typeOf[groupMappingsAnswer](),
 		// SetGroupMappings reuses groupMappingsAnswer with GetGroupMappings;
 		// only GET includes api_mapping_status.
@@ -206,34 +204,14 @@ var clientContracts = []clientContract{
 	// Integrations.
 	{method: http.MethodGet, path: "/v1/integrations/pagerduty/services/{pagerduty_service_id}/", response: typeOf[PagerDutyService]()},
 
-	// Gateway providers. GatewayProviderConfig is shared between requests and
-	// responses; responses never return write-only credentials.
-	{
-		method:         http.MethodGet,
-		path:           "/v1/gateway/providers/",
-		response:       typeOf[GatewayProvidersPage](),
-		skipRespFields: map[string]bool{"providers[].provider.config.credentials": true},
-	},
-	{
-		method:         http.MethodPost,
-		path:           "/v1/gateway/providers/",
-		request:        typeOf[GatewayProviderCreate](),
-		response:       typeOf[GatewayProviderRead](),
-		skipRespFields: map[string]bool{"provider.config.credentials": true},
-	},
-	{
-		method:         http.MethodGet,
-		path:           "/v1/gateway/providers/{provider_id}/",
-		response:       typeOf[GatewayProviderRead](),
-		skipRespFields: map[string]bool{"provider.config.credentials": true},
-	},
-	{
-		method:         http.MethodPatch,
-		path:           "/v1/gateway/providers/{provider_id}/",
-		request:        typeOf[GatewayProviderUpdate](),
-		response:       typeOf[GatewayProviderRead](),
-		skipRespFields: map[string]bool{"provider.config.credentials": true},
-	},
+	// Gateway settings.
+	{method: http.MethodPatch, path: "/v1/gateway/settings/", request: typeOf[GatewaySettings](), response: typeOf[GatewaySettings]()},
+
+	// Gateway providers.
+	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[GatewayProvidersPage]()},
+	{method: http.MethodPost, path: "/v1/gateway/providers/", request: typeOf[GatewayProviderCreate](), response: typeOf[GatewayProviderRead]()},
+	{method: http.MethodGet, path: "/v1/gateway/providers/{provider_id}/", response: typeOf[GatewayProviderRead]()},
+	{method: http.MethodPatch, path: "/v1/gateway/providers/{provider_id}/", request: typeOf[GatewayProviderUpdate](), response: typeOf[GatewayProviderRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/providers/{provider_id}/"},
 
 	// Gateway endpoints.
@@ -241,14 +219,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPost, path: "/v1/gateway/endpoints/", request: typeOf[GatewayEndpointCreate](), response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/endpoints/{endpoint_id}/", response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/endpoints/{endpoint_id}/", request: typeOf[GatewayEndpointUpdate](), response: typeOf[GatewayEndpointRead]()},
-	{
-		method: http.MethodPut,
-		path:   "/v1/gateway/endpoints/{endpoint_id}/providers/",
-		request: typeOf[struct {
-			Providers []GatewayEndpointProvider `json:"providers"`
-		}](),
-		response: typeOf[GatewayEndpointRead](),
-	},
+	{method: http.MethodPut, path: "/v1/gateway/endpoints/{endpoint_id}/providers/", request: typeOf[GatewayEndpointProvidersReplace](), response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/endpoints/{endpoint_id}/"},
 
 	// Gateway spending limits.
