@@ -110,9 +110,12 @@ resource "logfire_gateway_endpoint" "default" {
 }
 ```
 
-With `ignore_changes`, an update sends the stored policy back unchanged. So the
-plan fails if it removes a provider that the policy uses, or sets it to
-`active = false`. Change the policy in the UI first.
+With `ignore_changes`, an update does not send the policy, and Logfire keeps the
+stored policy. The plan still checks `providers` against the policy in the
+state. So the plan fails if it removes a provider that the policy uses, or sets
+it to `active = false`. If someone changed the policy in the UI after the plan,
+Logfire refuses such a provider change at apply time and stores nothing. Change
+the policy in the UI first.
 
 ## Failed creates
 

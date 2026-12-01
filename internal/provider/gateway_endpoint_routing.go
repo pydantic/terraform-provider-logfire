@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"unicode/utf16"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/float64validator"
@@ -405,6 +406,15 @@ func validateGatewayRoutingOptions(options *GatewayRoutingOptionsModel, at path.
 	}
 	if h := options.Health; h != nil {
 		off(h.Enabled, "health", h.DegradedErrorRate, h.UnhealthyErrorRate, h.SlowLatencyRatio)
+		known := func(v types.Float64) bool { return !v.IsNull() && !v.IsUnknown() }
+		// Logfire also compares a rate that the group sets with the rate that it
+		// inherits. The plan checks only two rates of the same block.
+		if known(h.DegradedErrorRate) && known(h.UnhealthyErrorRate) &&
+			h.DegradedErrorRate.ValueFloat64() >= h.UnhealthyErrorRate.ValueFloat64() {
+			diags.AddAttributeError(at.AtName("health").AtName("degraded_error_rate"), "Invalid health thresholds",
+				fmt.Sprintf("`health.degraded_error_rate` must be lower than `health.unhealthy_error_rate` (%s).",
+					strconv.FormatFloat(h.UnhealthyErrorRate.ValueFloat64(), 'g', -1, 64)))
+		}
 	}
 	if cb := options.CircuitBreaker; cb != nil {
 		off(cb.Enabled, "circuit_breaker", cb.ConsecutiveFailures, cb.CooldownSeconds)

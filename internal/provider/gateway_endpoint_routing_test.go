@@ -319,6 +319,7 @@ func TestLifecycleGatewayEndpointRoutingValidation(t *testing.T) {
 		routing(option(`balance = "weighted"`)):                                                                                            "value must be one of",
 		routing(option(`session_affinity = "sticky"`)):                                                                                     "value must be one of",
 		routing(option("health = { enabled = false, degraded_error_rate = 0.1 }")):                                                         "must not set any other attribute",
+		routing(option("health = { enabled = true, degraded_error_rate = 0.3, unhealthy_error_rate = 0.3 }")):                              `must be lower than\s+` + "`health.unhealthy_error_rate`" + ` \(0\.3\)`,
 		routing(one + "\ngroup_defaults = { circuit_breaker = { enabled = false, cooldown_seconds = 30 } }"):                               "must not set any other attribute",
 		routing(option("health = { enabled = true, degraded_error_rate = 0 }")):                                                            "must be greater than 0",
 		routing(option("health = { enabled = true, unhealthy_error_rate = 1.5 }")):                                                         "must be at most 1",
