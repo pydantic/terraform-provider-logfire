@@ -57,6 +57,7 @@ Self-hosted Logfire instances expose APIs as they are released, so a feature the
 | `logfire_gateway_provider` with the `azure` vendor | v2026-10-19.01 | - |
 | `logfire_gateway_provider` with the `google-vertex` vendor | v2026-10-29.02 | - |
 | `logfire_gateway_endpoint` | v2026-10-29.02 | - |
+| `routing` on `logfire_gateway_endpoint` (Cloud Early Access; disabled on self-hosted) | v2026-12-01.01 | - |
 | `logfire_gateway_optimization_rule` | v2026-11-27.01 | - |
 | `logfire_gateway_settings` | v2026-11-27.01 | - |
 | `logfire_gateway_guardrail_connection`, `logfire_gateway_prebuilt_guardrail`, `logfire_gateway_regex_guardrail`, `logfire_gateway_presidio_guardrail` | v2026-11-27.01 | - |

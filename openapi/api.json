@@ -1293,7 +1293,7 @@
           "Gateway"
         ],
         "summary": "List Gateway Endpoints",
-        "description": "List organization-owned Endpoints.",
+        "description": "List organization-owned Endpoints with their Providers and routing.\n\nThe list leaves out an Endpoint that this API cannot manage, such as an Endpoint that uses a built-in\nProvider or AI routing. `routing` is `null` for weighted routing over `providers`. The Gateway applies a\nSmart routing configuration only while Smart routing is available to the organization.",
         "operationId": "list_gateway_endpoints_v1_gateway_endpoints__get",
         "security": [
           {
@@ -1400,7 +1400,7 @@
           "Gateway"
         ],
         "summary": "Create Gateway Endpoint",
-        "description": "Create an Endpoint and its complete Provider configuration atomically.",
+        "description": "Create an Endpoint, its complete Provider configuration and its routing atomically.",
         "operationId": "create_gateway_endpoint_v1_gateway_endpoints__post",
         "security": [
           {
@@ -1449,13 +1449,16 @@
             }
           },
           "403": {
-            "description": "The organization plan does not include Gateway provider management"
+            "description": "The organization plan does not include Gateway provider management or the routing API, or Smart routing is not available"
+          },
+          "503": {
+            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds"
           },
           "409": {
             "description": "An Endpoint with the same slug already exists"
           },
           "422": {
-            "description": "A Provider is not owned by this organization"
+            "description": "A Provider is not owned by this organization, or the routing is not valid or too large for the Gateway to check"
           }
         }
       }
@@ -1466,7 +1469,7 @@
           "Gateway"
         ],
         "summary": "Get Gateway Endpoint",
-        "description": "Get an organization-owned Endpoint by UUID.",
+        "description": "Get an organization-owned Endpoint by UUID, with its Providers and routing.\n\n`routing` is `null` for weighted routing over `providers`. An Endpoint that this API cannot manage, such as\nan Endpoint that uses a built-in Provider or AI routing, answers 409.",
         "operationId": "get_gateway_endpoint_v1_gateway_endpoints__endpoint_id___get",
         "security": [
           {
@@ -1623,6 +1626,88 @@
           }
         }
       },
+      "put": {
+        "tags": [
+          "Gateway"
+        ],
+        "summary": "Replace Gateway Endpoint",
+        "description": "Replace the description, the Providers and the routing of an Endpoint atomically.\n\nA field with no value takes its default. So a body without `routing` removes the routing configuration,\nand the Endpoint then uses weighted routing over `providers`. A `routing` equal to the one that a read returns\nkeeps the stored configuration, and the replace does not check that routing again. One call can move the routing\nto a new Provider and remove the old Provider.",
+        "operationId": "replace_gateway_endpoint_v1_gateway_endpoints__endpoint_id___put",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_gateway"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "endpoint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Endpoint Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GatewayEndpointReplace"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGatewayEndpointRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organization plan does not include Gateway provider management or the routing API, or Smart routing is not available"
+          },
+          "503": {
+            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds"
+          },
+          "404": {
+            "description": "Mutable organization-owned Endpoint not found"
+          },
+          "409": {
+            "description": "Endpoint configuration is not supported by this API, or the routing changed during the request"
+          },
+          "422": {
+            "description": "A Provider is not owned by this organization, or the routing is not valid or too large for the Gateway to check"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Gateway"
@@ -1696,7 +1781,7 @@
           "Gateway"
         ],
         "summary": "Replace Gateway Endpoint Providers",
-        "description": "Atomically replace an Endpoint's complete Provider configuration.",
+        "description": "Atomically replace an Endpoint's complete Provider configuration. The routing configuration stays unchanged.",
         "operationId": "replace_gateway_endpoint_providers_v1_gateway_endpoints__endpoint_id__providers__put",
         "security": [
           {
@@ -16128,6 +16213,16 @@
               }
             ],
             "title": "Description"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicSmartRoutingInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -16187,6 +16282,48 @@
           "providers"
         ],
         "title": "GatewayEndpointProvidersReplace"
+      },
+      "GatewayEndpointReplace": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayEndpointProviderInput"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Providers"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicSmartRoutingInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providers"
+        ],
+        "title": "GatewayEndpointReplace",
+        "description": "The complete configuration of an Endpoint. A field with no value takes its default."
       },
       "GatewayEndpointUpdate": {
         "properties": {
@@ -19993,6 +20130,16 @@
             "type": "array",
             "title": "Providers"
           },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicSmartRouting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -20005,6 +20152,7 @@
           "slug",
           "description",
           "providers",
+          "routing",
           "created_at"
         ],
         "title": "PublicGatewayEndpointRead"
@@ -20417,6 +20565,299 @@
         ],
         "title": "PublicGatewayOptimizationTargetRead"
       },
+      "PublicGroupCircuitBreaker": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "consecutive_failures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consecutive Failures"
+          },
+          "cooldown_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "consecutive_failures",
+          "cooldown_seconds"
+        ],
+        "title": "PublicGroupCircuitBreaker",
+        "description": "The back-off of failing targets. `enabled: false` turns it off. A `null` number takes the inherited value."
+      },
+      "PublicGroupCircuitBreakerInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "consecutive_failures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consecutive Failures"
+          },
+          "cooldown_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "PublicGroupCircuitBreakerInput"
+      },
+      "PublicGroupHealth": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "degraded_error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Error Rate"
+          },
+          "unhealthy_error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unhealthy Error Rate"
+          },
+          "slow_latency_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow Latency Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "degraded_error_rate",
+          "unhealthy_error_rate",
+          "slow_latency_ratio"
+        ],
+        "title": "PublicGroupHealth",
+        "description": "The live health of a group. `enabled: false` turns it off. A `null` number takes the inherited value."
+      },
+      "PublicGroupHealthInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "degraded_error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Error Rate"
+          },
+          "unhealthy_error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unhealthy Error Rate"
+          },
+          "slow_latency_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow Latency Ratio"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "PublicGroupHealthInput"
+      },
+      "PublicGroupRoutingOptions": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ordered",
+                  "latency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupHealth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circuit_breaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupCircuitBreaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_affinity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "conversation",
+                  "end_user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Affinity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance",
+          "health",
+          "circuit_breaker",
+          "session_affinity"
+        ],
+        "title": "PublicGroupRoutingOptions",
+        "description": "The routing options of one group, or of every group through `group_defaults`. `null` means inherited."
+      },
+      "PublicGroupRoutingOptionsInput": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ordered",
+                  "latency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupHealthInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circuit_breaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupCircuitBreakerInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_affinity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "conversation",
+                  "end_user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Affinity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PublicGroupRoutingOptionsInput"
+      },
       "PublicGuardrailConnectionRead": {
         "properties": {
           "id": {
@@ -20661,6 +21102,393 @@
           "next_cursor"
         ],
         "title": "PublicPresidioGuardrailsPage"
+      },
+      "PublicRoutingTarget": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "model"
+        ],
+        "title": "PublicRoutingTarget",
+        "description": "One target of a group. A `null` model means the model that the caller requested."
+      },
+      "PublicRoutingTargetInput": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Provider Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider_id"
+        ],
+        "title": "PublicRoutingTargetInput"
+      },
+      "PublicSmartRouting": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "const": "smart",
+            "title": "Strategy"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicSmartRoutingGroup"
+            },
+            "type": "object",
+            "title": "Groups"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSmartRoutingRule"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "expose_decision": {
+            "type": "boolean",
+            "title": "Expose Decision"
+          },
+          "group_defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupRoutingOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "groups",
+          "rules",
+          "default",
+          "expose_decision",
+          "group_defaults"
+        ],
+        "title": "PublicSmartRouting",
+        "description": "The Smart routing of an Endpoint. The first rule that matches a request picks the group that serves it.\n\n`default` is the group of a request that no rule matches. `null` means that the Endpoint's\n`providers` serve it. `expose_decision` adds the `pydantic-ai-gateway-routing` header to each\nrouted response."
+      },
+      "PublicSmartRoutingGroup": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ordered",
+                  "latency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupHealth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circuit_breaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupCircuitBreaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_affinity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "conversation",
+                  "end_user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Affinity"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRoutingTarget"
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance",
+          "health",
+          "circuit_breaker",
+          "session_affinity",
+          "description",
+          "targets"
+        ],
+        "title": "PublicSmartRoutingGroup",
+        "description": "An ordered list of targets. The first target serves, and the next targets are the fallback chain."
+      },
+      "PublicSmartRoutingGroupInput": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ordered",
+                  "latency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupHealthInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circuit_breaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupCircuitBreakerInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_affinity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "conversation",
+                  "end_user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Affinity"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRoutingTargetInput"
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targets"
+        ],
+        "title": "PublicSmartRoutingGroupInput"
+      },
+      "PublicSmartRoutingInput": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "const": "smart",
+            "title": "Strategy"
+          },
+          "groups": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_-]{0,63}$": {
+                "$ref": "#/components/schemas/PublicSmartRoutingGroupInput"
+              }
+            },
+            "type": "object",
+            "title": "Groups"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSmartRoutingRuleInput"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "expose_decision": {
+            "type": "boolean",
+            "title": "Expose Decision"
+          },
+          "group_defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGroupRoutingOptionsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "strategy",
+          "groups"
+        ],
+        "title": "PublicSmartRoutingInput"
+      },
+      "PublicSmartRoutingRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "title": "Id"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "title": "Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "when",
+          "group"
+        ],
+        "title": "PublicSmartRoutingRule",
+        "description": "A rule sends each request that its CEL condition `when` matches to the group `group`."
+      },
+      "PublicSmartRoutingRuleInput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "title": "Id"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "title": "Group"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "when",
+          "group"
+        ],
+        "title": "PublicSmartRoutingRuleInput",
+        "description": "A rule in a write. The write refuses a key that a rule does not define."
       },
       "ReadTokenPublicAPIRead": {
         "properties": {
@@ -21759,7 +22587,8 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu"
+              "Zulu",
+              "localtime"
             ],
             "minLength": 1,
             "title": "Timezone"
@@ -22398,7 +23227,8 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu"
+              "Zulu",
+              "localtime"
             ],
             "minLength": 1,
             "title": "Timezone"
@@ -23046,7 +23876,8 @@
               "Universal",
               "W-SU",
               "WET",
-              "Zulu"
+              "Zulu",
+              "localtime"
             ],
             "minLength": 1,
             "title": "Timezone"
@@ -23264,7 +24095,7 @@
           "scope"
         ],
         "title": "TokenExchangeResponse",
-        "description": "RFC 8693 \u00a72.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 \u00a75.1):\n`issued_token_type` is mandatory per \u00a72.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the \u00a72.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthService.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by \u00a72.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
+        "description": "RFC 8693 §2.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 §5.1):\n`issued_token_type` is mandatory per §2.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the §2.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthService.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
       },
       "TokenResponse": {
         "properties": {

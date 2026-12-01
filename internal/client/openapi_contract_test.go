@@ -219,6 +219,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPost, path: "/v1/gateway/endpoints/", request: typeOf[GatewayEndpointCreate](), response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/endpoints/{endpoint_id}/", response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/endpoints/{endpoint_id}/", request: typeOf[GatewayEndpointUpdate](), response: typeOf[GatewayEndpointRead]()},
+	{method: http.MethodPut, path: "/v1/gateway/endpoints/{endpoint_id}/", request: typeOf[GatewayEndpointReplace](), response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodPut, path: "/v1/gateway/endpoints/{endpoint_id}/providers/", request: typeOf[GatewayEndpointProvidersReplace](), response: typeOf[GatewayEndpointRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/endpoints/{endpoint_id}/"},
 

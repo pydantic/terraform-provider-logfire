@@ -5,9 +5,12 @@ package provider
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -25,6 +28,7 @@ type GatewayEndpointModel struct {
 	Slug        types.String                   `tfsdk:"slug"`
 	Description types.String                   `tfsdk:"description"`
 	Providers   []GatewayEndpointProviderModel `tfsdk:"providers"`
+	Routing     *GatewayEndpointRoutingModel   `tfsdk:"routing"`
 	CreatedAt   types.String                   `tfsdk:"created_at"`
 }
 
@@ -51,13 +55,17 @@ func (r *GatewayEndpointResource) Create(ctx context.Context, req resource.Creat
 		Slug:        plan.Slug.ValueString(),
 		Description: plan.Description.ValueStringPointer(),
 		Providers:   plan.apiProviders(),
+		Routing:     plan.Routing.api(),
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Create Gateway endpoint failed", err.Error()+
 			". A failed request may have stored the endpoint. Check the endpoint list and import it by slug before retrying if the slug already exists.")
 		return
 	}
-	plan.refresh(out)
+	resp.Diagnostics.Append(plan.refresh(out)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -80,22 +88,35 @@ func (r *GatewayEndpointResource) Read(ctx context.Context, req resource.ReadReq
 		resp.Diagnostics.AddError("Read Gateway endpoint failed", err.Error())
 		return
 	}
-	state.refresh(out)
+	resp.Diagnostics.Append(state.refresh(out)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update patches the description and replaces the providers, each only when it
-// changed.
+// Update replaces the whole endpoint in one request when the routing changes,
+// so a change of providers and routing has no order. Otherwise it patches the
+// description and replaces the providers, each only when it changed. Those
+// requests leave the stored routing as it is, so an apply with an unchanged
+// routing does not restore a policy that someone edited after the plan. An
+// instance that predates the routing API supports them.
 func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state GatewayEndpointModel
 	var planProviders, stateProviders types.Set
+	var planRouting, stateRouting types.Object
 	providersPath := path.Root("providers")
+	routingPath := path.Root("routing")
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	resp.Diagnostics.Append(
 		req.Plan.GetAttribute(ctx, providersPath, &planProviders)...)
 	resp.Diagnostics.Append(
 		req.State.GetAttribute(ctx, providersPath, &stateProviders)...)
+	resp.Diagnostics.Append(
+		req.Plan.GetAttribute(ctx, routingPath, &planRouting)...)
+	resp.Diagnostics.Append(
+		req.State.GetAttribute(ctx, routingPath, &stateRouting)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -106,6 +127,32 @@ func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.Updat
 	id := state.ID.ValueString()
 	var out *logclient.GatewayEndpointRead
 	var err error
+	if !planRouting.Equal(stateRouting) {
+		out, err = r.client.ReplaceGatewayEndpoint(ctx, id,
+			logclient.GatewayEndpointReplace{
+				Description: plan.Description.ValueStringPointer(),
+				Providers:   plan.apiProviders(),
+				Routing:     plan.Routing.api(),
+			})
+		if logclient.IsRoutingChangedError(err) {
+			resp.Diagnostics.AddError("Gateway endpoint routing changed during the apply",
+				"Someone changed the routing of this endpoint, for example in the Logfire UI, while Logfire stored "+
+					"the update. Logfire stored nothing. Run terraform apply again. Its plan shows the current routing. "+
+					err.Error())
+			return
+		}
+		if err != nil {
+			resp.Diagnostics.AddError("Update Gateway endpoint failed",
+				err.Error())
+			return
+		}
+		resp.Diagnostics.Append(plan.refresh(out)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		return
+	}
 	if !plan.Description.Equal(state.Description) {
 		out, err = r.client.UpdateGatewayEndpoint(ctx, id,
 			logclient.GatewayEndpointUpdate{
@@ -133,8 +180,58 @@ func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.Updat
 			return
 		}
 	}
-	plan.refresh(out)
+	resp.Diagnostics.Append(plan.refresh(out)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// ModifyPlan checks that each routing target names an active entry of
+// providers. It skips a target whose provider ID is unknown, because a
+// provider that the same apply creates has no ID at plan time. Logfire then
+// checks the target at apply time. A changed routing also gets the limits that
+// Logfire checks only on a change.
+func (r *GatewayEndpointResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var routing, prior types.Object
+	var providers types.Set
+	resp.Diagnostics.Append(
+		req.Plan.GetAttribute(ctx, path.Root("routing"), &routing)...)
+	resp.Diagnostics.Append(
+		req.Plan.GetAttribute(ctx, path.Root("providers"), &providers)...)
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(
+			req.State.GetAttribute(ctx, path.Root("routing"), &prior)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	model := routingModel(ctx, routing)
+	if model == nil {
+		return
+	}
+	checkGatewayRoutingTargets(ctx, model, providers, &resp.Diagnostics)
+	if routingChanged(ctx, routing, prior) {
+		checkChangedGatewayRouting(model, &resp.Diagnostics)
+	}
+}
+
+// routingChanged reports whether the planned routing differs from the prior
+// routing. A new policy is a change. A routing with an unknown value can
+// resolve to the prior routing, so it is not a known change, and Logfire
+// applies its limits at apply time.
+func routingChanged(ctx context.Context, routing, prior types.Object) bool {
+	if prior.IsNull() {
+		return true
+	}
+	value, err := routing.ToTerraformValue(ctx)
+	if err != nil || !value.IsFullyKnown() {
+		return false
+	}
+	return !routing.Equal(prior)
 }
 
 func (r *GatewayEndpointResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -196,8 +293,19 @@ func (m *GatewayEndpointModel) apiProviders() []logclient.GatewayEndpointProvide
 
 // refresh keeps an omitted field null while the API reports its default.
 // Set-nested attributes cannot use schema defaults because Terraform matches
-// set elements by value.
-func (m *GatewayEndpointModel) refresh(out *logclient.GatewayEndpointRead) {
+// set elements by value. It returns an error for a routing strategy that this
+// provider does not manage, such as AI routing. Otherwise an omitted `routing`
+// would plan the removal of that policy.
+func (m *GatewayEndpointModel) refresh(out *logclient.GatewayEndpointRead) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if out.Routing != nil && !slices.Contains(gatewayRoutingStrategies, out.Routing.Strategy) {
+		diags.AddAttributeError(path.Root("routing"), "Unsupported Gateway endpoint routing",
+			fmt.Sprintf("The endpoint %q uses the routing strategy %q. This provider version manages only the %q "+
+				"strategy, so it cannot read or change this routing. Manage the endpoint in the Logfire UI, and "+
+				"remove it from Terraform with terraform state rm until a provider version supports the strategy.",
+				out.Slug, out.Routing.Strategy, strings.Join(gatewayRoutingStrategies, `", "`)))
+		return diags
+	}
 	prior := map[string]GatewayEndpointProviderModel{}
 	for _, p := range m.Providers {
 		prior[p.ProviderID.ValueString()] = p
@@ -206,6 +314,7 @@ func (m *GatewayEndpointModel) refresh(out *logclient.GatewayEndpointRead) {
 	m.Slug = types.StringValue(out.Slug)
 	m.Description = types.StringPointerValue(out.Description)
 	m.CreatedAt = types.StringValue(out.CreatedAt)
+	m.Routing = gatewayRoutingFromAPI(out.Routing, m.Routing)
 	m.Providers = make([]GatewayEndpointProviderModel, 0, len(out.Providers))
 	for _, p := range out.Providers {
 		// A provider that the prior model lacks gets the zero model, whose
@@ -237,4 +346,5 @@ func (m *GatewayEndpointModel) refresh(out *logclient.GatewayEndpointRead) {
 		}
 		m.Providers = append(m.Providers, provider)
 	}
+	return diags
 }

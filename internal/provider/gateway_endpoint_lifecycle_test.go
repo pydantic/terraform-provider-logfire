@@ -6,6 +6,7 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -33,12 +34,20 @@ type endpointAPI struct {
 	sync.Mutex
 	endpoint *logclient.GatewayEndpointRead
 	requests map[string]int
+	// bodies holds the last request body of each route.
+	bodies map[string]map[string]any
+	// legacy mimics an instance that predates the routing API. Its reads have no
+	// routing field, its create body forbids one, and it has no PUT item route.
+	legacy bool
+	// routingChanged answers the next PUT with the 409 of a concurrent routing
+	// change.
+	routingChanged bool
 }
 
 // newEndpointAPI mimics the public endpoint API, including float32 weight storage and priority ordering.
 func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 	t.Helper()
-	api := &endpointAPI{requests: map[string]int{}}
+	api := &endpointAPI{requests: map[string]int{}, bodies: map[string]map[string]any{}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
@@ -48,12 +57,23 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 		}
 		route := r.Method + " " + r.URL.Path
 		api.requests[route]++
+		// The create body holds every field of the other write bodies.
 		var payload logclient.GatewayEndpointCreate
 		if r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodPut {
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			raw, err := io.ReadAll(r.Body)
+			if err == nil {
+				err = json.Unmarshal(raw, &payload)
+			}
+			body := map[string]any{}
+			if err == nil {
+				err = json.Unmarshal(raw, &body)
+			}
+			if err != nil {
 				t.Errorf("%s body: %v", route, err)
 			}
+			api.bodies[route] = body
 		}
+		_, sentRouting := api.bodies[route]["routing"]
 		for i := range payload.Providers {
 			if payload.Providers[i].Weight == 0 {
 				t.Errorf("%s sent provider %s without a weight", route, payload.Providers[i].ProviderID)
@@ -65,15 +85,20 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 		})
 		switch route {
 		case "POST /api/v1/gateway/endpoints/":
+			if api.legacy && sentRouting {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(`{"detail":[{"type":"extra_forbidden","loc":["body","routing"],"msg":"Extra inputs are not permitted"}]}`))
+				return
+			}
 			api.endpoint = &logclient.GatewayEndpointRead{
 				ID: endpointTestID, Slug: payload.Slug, Description: payload.Description,
-				Providers: payload.Providers, CreatedAt: "2026-10-29T00:00:00Z",
+				Providers: payload.Providers, Routing: payload.Routing, CreatedAt: "2026-10-29T00:00:00Z",
 			}
 			w.WriteHeader(http.StatusCreated)
 		case "GET /api/v1/gateway/endpoints/":
-			page := logclient.GatewayEndpointsPage{Endpoints: []logclient.GatewayEndpointRead{}}
+			page := map[string]any{"endpoints": []any{}, "next_cursor": nil}
 			if api.endpoint != nil && api.endpoint.Slug == r.URL.Query().Get("slug") {
-				page.Endpoints = append(page.Endpoints, *api.endpoint)
+				page["endpoints"] = []any{api.read(t)}
 			}
 			_ = json.NewEncoder(w).Encode(page)
 			return
@@ -81,6 +106,21 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 			api.endpoint.Description = payload.Description
 		case "PUT " + endpointItemURL + "providers/":
 			api.endpoint.Providers = payload.Providers
+		case "PUT " + endpointItemURL:
+			if api.routingChanged {
+				api.routingChanged = false
+				w.WriteHeader(http.StatusConflict)
+				_, _ = w.Write([]byte(`{"detail":"The routing of this Endpoint changed during the request. Read the Endpoint, then retry the replace."}`))
+				return
+			}
+			if api.legacy {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				_, _ = w.Write([]byte(`{"detail":"Method Not Allowed"}`))
+				return
+			}
+			api.endpoint.Description = payload.Description
+			api.endpoint.Providers = payload.Providers
+			api.endpoint.Routing = payload.Routing
 		case "DELETE " + endpointItemURL:
 			api.endpoint = nil
 			w.WriteHeader(http.StatusNoContent)
@@ -96,10 +136,35 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(api.endpoint)
+		_ = json.NewEncoder(w).Encode(api.read(t))
 	}))
 	t.Cleanup(server.Close)
 	return server, api
+}
+
+// read returns the stored endpoint as the API reports it. A current instance
+// reports every routing default, and a legacy one has no routing field.
+func (api *endpointAPI) read(t *testing.T) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(api.endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]any{}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if api.legacy {
+		delete(out, "routing")
+	} else if routing, ok := out["routing"].(map[string]any); ok {
+		if _, ok := routing["rules"]; !ok {
+			routing["rules"] = []any{}
+		}
+		if _, ok := routing["default"]; !ok {
+			routing["default"] = nil
+		}
+	}
+	return out
 }
 
 func TestLifecycleGatewayEndpoint(t *testing.T) {
