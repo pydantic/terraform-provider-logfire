@@ -321,6 +321,7 @@ func (p *LogfireProvider) Resources(_ context.Context) []func() resource.Resourc
 		func() resource.Resource { return &GatewayProjectSpendingLimitsResource{} },
 		func() resource.Resource { return &GatewayProviderResource{} },
 		func() resource.Resource { return &GatewayRegexGuardrailResource{} },
+		func() resource.Resource { return &GatewaySettingsResource{} },
 		func() resource.Resource { return &GatewaySpendingLimitsResource{} },
 		func() resource.Resource { return &GroupMappingsResource{} },
 		func() resource.Resource { return &OrganizationResource{} },
