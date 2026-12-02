@@ -12,6 +12,9 @@ output-options:
   nullable-type: true
   skip-enum-validate: true
   type-mapping:
+    integer:
+      default:
+        type: int64
     number:
       default:
         type: float64

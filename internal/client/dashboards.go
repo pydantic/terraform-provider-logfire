@@ -52,16 +52,7 @@ func (c *APIClient) DashboardManager(allowEdits bool) DashboardManager {
 	return m
 }
 
-type DashboardSummary struct {
-	ID            string  `json:"id"`
-	ProjectID     string  `json:"project_id"`
-	CreatedAt     string  `json:"created_at"`
-	UpdatedAt     *string `json:"updated_at"`
-	CreatedByName *string `json:"created_by_name"`
-	UpdatedByName *string `json:"updated_by_name"`
-	DashboardName string  `json:"dashboard_name"`
-	DashboardSlug string  `json:"dashboard_slug"`
-}
+type DashboardSummary = openapi.DashboardSummary
 
 type Dashboard struct {
 	ID            string          `json:"id"`
@@ -132,24 +123,7 @@ func (c *APIClient) DeleteDashboard(ctx context.Context, projectID, dashboardID 
 }
 
 func (c *APIClient) ListDashboards(ctx context.Context, projectID string) ([]DashboardSummary, error) {
-	items, err := listOpenAPI[openapi.DashboardSummary](ctx, c, func(server string) (*http.Request, error) {
+	return listOpenAPI[DashboardSummary](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewListDashboardsV1ProjectsProjectIdDashboardsGetRequest(server, projectID)
 	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]DashboardSummary, len(items))
-	for i, d := range items {
-		out[i] = DashboardSummary{
-			ID:            d.Id,
-			ProjectID:     d.ProjectId,
-			CreatedAt:     d.CreatedAt,
-			UpdatedAt:     nullablePtr(d.UpdatedAt),
-			CreatedByName: nullablePtr(d.CreatedByName),
-			UpdatedByName: nullablePtr(d.UpdatedByName),
-			DashboardName: d.DashboardName,
-			DashboardSlug: d.DashboardSlug,
-		}
-	}
-	return out, nil
 }

@@ -14,8 +14,13 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
+
+type fakeSpendingLimits struct {
+	DailyUSD   *int64 `json:"daily_usd"`
+	WeeklyUSD  *int64 `json:"weekly_usd"`
+	MonthlyUSD *int64 `json:"monthly_usd"`
+}
 
 const (
 	spendingLimitsProjectID  = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed33"
@@ -25,7 +30,7 @@ const (
 
 type spendingLimitsAPI struct {
 	sync.Mutex
-	limits        map[string]logclient.GatewaySpendingLimits
+	limits        map[string]fakeSpendingLimits
 	requests      map[string]int
 	projectDenied bool
 	routesMissing bool
@@ -35,7 +40,7 @@ type spendingLimitsAPI struct {
 func newSpendingLimitsAPI(t *testing.T) (*httptest.Server, *spendingLimitsAPI) {
 	t.Helper()
 	api := &spendingLimitsAPI{
-		limits:   map[string]logclient.GatewaySpendingLimits{},
+		limits:   map[string]fakeSpendingLimits{},
 		requests: map[string]int{},
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +119,7 @@ func TestLifecycleGatewaySpendingLimits(t *testing.T) {
 	t.Parallel()
 	server, api := newSpendingLimitsAPI(t)
 	// Someone set a weekly limit in the UI before Terraform took over the organization.
-	api.limits[spendingLimitsOrgURL] = logclient.GatewaySpendingLimits{WeeklyUSD: new(int64(700))}
+	api.limits[spendingLimitsOrgURL] = fakeSpendingLimits{WeeklyUSD: new(int64(700))}
 	config := func(body string) string { return lifecycleConfig(server.URL, "gateway_spending_limits", body) }
 	const resourceName = "logfire_gateway_spending_limits.test"
 	runUnitTest(t,
@@ -139,7 +144,7 @@ func TestLifecycleGatewaySpendingLimits(t *testing.T) {
 	)
 	api.Lock()
 	defer api.Unlock()
-	if got := api.limits[spendingLimitsOrgURL]; got != (logclient.GatewaySpendingLimits{}) {
+	if got := api.limits[spendingLimitsOrgURL]; got != (fakeSpendingLimits{}) {
 		t.Fatalf("destroy left organization limits %+v", got)
 	}
 	if api.requests["PATCH "+spendingLimitsOrgURL] != 3 {
@@ -178,7 +183,7 @@ func TestLifecycleGatewayProjectSpendingLimits(t *testing.T) {
 	)
 	api.Lock()
 	defer api.Unlock()
-	if got := api.limits[spendingLimitsProjectURL]; got != (logclient.GatewaySpendingLimits{}) {
+	if got := api.limits[spendingLimitsProjectURL]; got != (fakeSpendingLimits{}) {
 		t.Fatalf("destroy left project limits %+v", got)
 	}
 }

@@ -188,7 +188,7 @@ func (c *APIClient) GetGatewayRegexGuardrail(ctx context.Context, id string) (*G
 
 // FindGatewayRegexGuardrailByName returns the organization's regex guardrail with the given name.
 func (c *APIClient) FindGatewayRegexGuardrailByName(ctx context.Context, name string) (*GatewayRegexGuardrailRead, error) {
-	limit := 1
+	limit := int64(1)
 	params := &openapi.ListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGetParams{
 		Name:  &name,
 		Limit: &limit,

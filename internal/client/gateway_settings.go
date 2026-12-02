@@ -11,9 +11,7 @@ import (
 )
 
 // GatewaySettings holds the organization-level AI Gateway settings.
-type GatewaySettings struct {
-	Enabled bool `json:"enabled"`
-}
+type GatewaySettings = openapi.GatewaySettingsReadV1
 
 const (
 	gatewaySettingsPath           = "/api/v1/gateway/settings/"
@@ -39,7 +37,7 @@ func (c *APIClient) GetGatewaySettings(ctx context.Context) (*GatewaySettings, e
 func (c *APIClient) UpdateGatewaySettings(ctx context.Context, in GatewaySettings) (*GatewaySettings, error) {
 	out, err := callOpenAPI[openapi.GatewaySettingsReadV1](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewUpdateGatewaySettingsV1GatewaySettingsPatchRequest(
-			server, openapi.GatewaySettingsPatchV1{Enabled: in.Enabled})
+			server, openapi.GatewaySettingsPatchV1(in))
 	})
 	if err != nil {
 		if isMissingRouteNotFound(err) {
@@ -48,5 +46,5 @@ func (c *APIClient) UpdateGatewaySettings(ctx context.Context, in GatewaySetting
 		}
 		return nil, err
 	}
-	return &GatewaySettings{Enabled: out.Enabled}, nil
+	return out, nil
 }

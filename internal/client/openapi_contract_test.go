@@ -110,15 +110,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPut, path: "/v1/organization/", request: typeOf[OrganizationUpdate](), response: typeOf[OrganizationRead]()},
 	{method: http.MethodDelete, path: "/v1/organization/"},
 	{method: http.MethodGet, path: "/v1/instance/group-mappings/", response: typeOf[GroupMappingsRead]()},
-	{
-		method:   http.MethodPut,
-		path:     "/v1/instance/group-mappings/",
-		request:  typeOf[GroupMappingsUpdate](),
-		response: typeOf[groupMappingsAnswer](),
-		// SetGroupMappings reuses groupMappingsAnswer with GetGroupMappings;
-		// only GET includes api_mapping_status.
-		skipRespFields: map[string]bool{"api_mapping_status": true},
-	},
+	{method: http.MethodPut, path: "/v1/instance/group-mappings/", request: typeOf[GroupMappingsUpdate](), response: typeOf[openapi.GroupOrganizationMappingRead]()},
 
 	// Projects.
 	{method: http.MethodGet, path: "/v1/projects/", response: typeOf[[]ProjectRead]()},
@@ -167,35 +159,12 @@ var clientContracts = []clientContract{
 	{method: http.MethodPut, path: "/v1/projects/{project_id}/dashboards/{dashboard_id}/", request: typeOf[DashboardUpdateRequest](), response: typeOf[Dashboard]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/dashboards/{dashboard_id}/"},
 
-	// Read & write tokens. POST returns the secret token once; GET lists
-	// metadata (token_prefix, created_by_name, project_name) without token.
-	{
-		method:         http.MethodGet,
-		path:           "/v1/projects/{project_id}/read-tokens/",
-		response:       typeOf[[]ReadToken](),
-		skipRespFields: map[string]bool{"token": true},
-	},
-	{
-		method:         http.MethodPost,
-		path:           "/v1/projects/{project_id}/read-tokens/",
-		request:        typeOf[CreateReadTokenInput](),
-		response:       typeOf[ReadToken](),
-		skipRespFields: map[string]bool{"created_by_name": true, "project_name": true, "token_prefix": true},
-	},
+	// Read & write tokens.
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/read-tokens/", response: typeOf[[]ReadToken]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/read-tokens/", request: typeOf[CreateReadTokenInput](), response: typeOf[ReadTokenCreateOutput]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/read-tokens/{token_id}/"},
-	{
-		method:         http.MethodGet,
-		path:           "/v1/projects/{project_id}/write-tokens/",
-		response:       typeOf[[]WriteToken](),
-		skipRespFields: map[string]bool{"token": true},
-	},
-	{
-		method:         http.MethodPost,
-		path:           "/v1/projects/{project_id}/write-tokens/",
-		request:        typeOf[CreateWriteTokenInput](),
-		response:       typeOf[WriteToken](),
-		skipRespFields: map[string]bool{"created_by_name": true, "project_name": true, "token_prefix": true},
-	},
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/write-tokens/", response: typeOf[[]WriteToken]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/write-tokens/", request: typeOf[CreateWriteTokenInput](), response: typeOf[WriteTokenCreateOutput]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/write-tokens/{token_id}/"},
 
 	// API keys.
@@ -227,16 +196,16 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/gateway/endpoints/{endpoint_id}/"},
 
 	// Gateway spending limits.
-	{method: http.MethodGet, path: "/v1/gateway/spending-limits/", response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/", request: typeOf[GatewaySpendingLimits](), response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodGet, path: "/v1/gateway/spending-limits/projects/{project_id}/", response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/projects/{project_id}/", request: typeOf[GatewaySpendingLimits](), response: typeOf[GatewaySpendingLimits]()},
+	{method: http.MethodGet, path: "/v1/gateway/spending-limits/", response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/", request: typeOf[GatewaySpendingLimitsPatch](), response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodGet, path: "/v1/gateway/spending-limits/projects/{project_id}/", response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/projects/{project_id}/", request: typeOf[GatewaySpendingLimitsPatch](), response: typeOf[GatewaySpendingLimitsRead]()},
 
 	// Gateway optimization rules.
 	{method: http.MethodGet, path: "/v1/gateway/optimization-rules/", response: typeOf[GatewayOptimizationRulesPage]()},
-	{method: http.MethodPost, path: "/v1/gateway/optimization-rules/", request: typeOf[GatewayOptimizationRuleWrite](), response: typeOf[GatewayOptimizationRuleRead]()},
+	{method: http.MethodPost, path: "/v1/gateway/optimization-rules/", request: typeOf[GatewayOptimizationRuleCreate](), response: typeOf[GatewayOptimizationRuleRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/optimization-rules/{rule_id}/", response: typeOf[GatewayOptimizationRuleRead]()},
-	{method: http.MethodPut, path: "/v1/gateway/optimization-rules/{rule_id}/", request: typeOf[GatewayOptimizationRuleWrite](), response: typeOf[GatewayOptimizationRuleRead]()},
+	{method: http.MethodPut, path: "/v1/gateway/optimization-rules/{rule_id}/", request: typeOf[GatewayOptimizationRuleReplace](), response: typeOf[GatewayOptimizationRuleRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/optimization-rules/{rule_id}/"},
 
 	// Gateway guardrail connections.

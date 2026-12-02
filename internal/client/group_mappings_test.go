@@ -44,11 +44,11 @@ func TestGetGroupMappings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.APIMappingStatus != GroupMappingsStatusOverriddenByEnvironment {
-		t.Errorf("status = %q", out.APIMappingStatus)
+	if out.ApiMappingStatus != GroupMappingsStatusOverriddenByEnvironment {
+		t.Errorf("status = %q", out.ApiMappingStatus)
 	}
 	role := out.GroupOrganizationMapping[0].OrganizationRoles[0]
-	if role.OrganizationName != "team-a" || role.ProjectRoles[0].ProjectName != "api" {
+	if role.OrganizationName != "team-a" || role.ProjectRoles == nil || (*role.ProjectRoles)[0].ProjectName != "api" {
 		t.Errorf("decoded %+v", role)
 	}
 }

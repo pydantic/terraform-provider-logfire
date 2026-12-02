@@ -2595,7 +2595,7 @@ type AlertCreateNotifyWhen string
 // Identity column names are unique. `continuity_runs` is deprecated and ignored by settlement, and at least `missing_runs`.
 type AlertInstancePolicy struct {
 	// ContinuityRuns Deprecated and ignored by settlement: runs that fail or are skipped never close an occurrence. Still required and stored for compatibility, and changing it still counts as a configuration change. At least `missing_runs`.
-	ContinuityRuns int `json:"continuity_runs"`
+	ContinuityRuns int64 `json:"continuity_runs"`
 
 	// IdentityColumns Result columns whose values identify an occurrence. Names must be unique.
 	IdentityColumns []string `json:"identity_columns"`
@@ -2604,10 +2604,10 @@ type AlertInstancePolicy struct {
 	MissingBehavior AlertInstancePolicyMissingBehavior `json:"missing_behavior"`
 
 	// MissingRuns Consecutive runs without the occurrence before it closes.
-	MissingRuns int `json:"missing_runs"`
+	MissingRuns int64 `json:"missing_runs"`
 
 	// PendingRuns Consecutive matching runs before a new occurrence fires.
-	PendingRuns int `json:"pending_runs"`
+	PendingRuns int64 `json:"pending_runs"`
 }
 
 // AlertInstancePolicyMissingBehavior The close reason of an occurrence that is missing for `missing_runs` runs.
@@ -2615,10 +2615,10 @@ type AlertInstancePolicyMissingBehavior string
 
 // AlertQueryCheck The result of one save check of an alert query.
 type AlertQueryCheck struct {
-	DurationMs nullable.Nullable[int] `json:"duration_ms"`
-	Message    string                 `json:"message"`
-	Status     AlertQueryCheckStatus  `json:"status"`
-	TimedOut   bool                   `json:"timed_out"`
+	DurationMs nullable.Nullable[int64] `json:"duration_ms"`
+	Message    string                   `json:"message"`
+	Status     AlertQueryCheckStatus    `json:"status"`
+	TimedOut   bool                     `json:"timed_out"`
 }
 
 // AlertQueryCheckStatus defines model for AlertQueryCheck.Status.
@@ -2672,7 +2672,7 @@ type AlertRouteRead struct {
 	Match              AlertRouteReadMatch     `json:"match"`
 
 	// Position The 0-based order of the route. The first matching route wins.
-	Position int `json:"position"`
+	Position int64 `json:"position"`
 }
 
 // AlertRouteReadMatch defines model for AlertRouteRead.Match.
@@ -2704,9 +2704,9 @@ type AlertSaveResult struct {
 	QueryCheck         nullable.Nullable[AlertQueryCheck]     `json:"query_check"`
 	Routes             *[]AlertRouteRead                      `json:"routes,omitempty"`
 	ScheduleWarning    nullable.Nullable[string]              `json:"schedule_warning,omitempty"`
-	SloBucketTier      nullable.Nullable[int]                 `json:"slo_bucket_tier,omitempty"`
+	SloBucketTier      nullable.Nullable[int64]               `json:"slo_bucket_tier,omitempty"`
 	SloId              nullable.Nullable[string]              `json:"slo_id,omitempty"`
-	SloTier            nullable.Nullable[int]                 `json:"slo_tier,omitempty"`
+	SloTier            nullable.Nullable[int64]               `json:"slo_tier,omitempty"`
 	SloTierViable      nullable.Nullable[bool]                `json:"slo_tier_viable,omitempty"`
 	SnoozedUntil       nullable.Nullable[string]              `json:"snoozed_until"`
 	Suppression        nullable.Nullable[AlertSuppression]    `json:"suppression"`
@@ -2782,12 +2782,12 @@ type AlertWithLastRun struct {
 	ProjectId          string                                 `json:"project_id"`
 	Query              string                                 `json:"query"`
 	Result             nullable.Nullable[JSONBData]           `json:"result"`
-	ResultLength       nullable.Nullable[int]                 `json:"result_length"`
+	ResultLength       nullable.Nullable[int64]               `json:"result_length"`
 	Routes             *[]AlertRouteRead                      `json:"routes,omitempty"`
 	ScheduleWarning    nullable.Nullable[string]              `json:"schedule_warning,omitempty"`
-	SloBucketTier      nullable.Nullable[int]                 `json:"slo_bucket_tier,omitempty"`
+	SloBucketTier      nullable.Nullable[int64]               `json:"slo_bucket_tier,omitempty"`
 	SloId              nullable.Nullable[string]              `json:"slo_id,omitempty"`
-	SloTier            nullable.Nullable[int]                 `json:"slo_tier,omitempty"`
+	SloTier            nullable.Nullable[int64]               `json:"slo_tier,omitempty"`
 	SloTierViable      nullable.Nullable[bool]                `json:"slo_tier_viable,omitempty"`
 	SnoozedUntil       nullable.Nullable[string]              `json:"snoozed_until"`
 	Suppression        nullable.Nullable[AlertSuppression]    `json:"suppression"`
@@ -3034,7 +3034,7 @@ type Dashboard struct {
 	ProjectId         string                                `json:"project_id"`
 	UpdatedAt         nullable.Nullable[string]             `json:"updated_at"`
 	UpdatedByName     nullable.Nullable[string]             `json:"updated_by_name"`
-	Version           int                                   `json:"version"`
+	Version           int64                                 `json:"version"`
 }
 
 // DashboardManagedBy defines model for Dashboard.ManagedBy.
@@ -3098,10 +3098,10 @@ type DashboardGridDisplay struct {
 // DashboardGridItem defines model for DashboardGridItem.
 type DashboardGridItem struct {
 	Content PanelRef `json:"content"`
-	Height  int      `json:"height"`
-	Width   int      `json:"width"`
-	X       int      `json:"x"`
-	Y       int      `json:"y"`
+	Height  int64    `json:"height"`
+	Width   int64    `json:"width"`
+	X       int64    `json:"x"`
+	Y       int64    `json:"y"`
 }
 
 // DashboardGridSpec defines model for DashboardGridSpec.
@@ -3207,7 +3207,7 @@ type DashboardProjectMetadataRead struct {
 	Name              string                                 `json:"name"`
 	Project           string                                 `json:"project"`
 	UpdatedAt         *string                                `json:"updatedAt,omitempty"`
-	Version           *int                                   `json:"version,omitempty"`
+	Version           *int64                                 `json:"version,omitempty"`
 }
 
 // DashboardProjectMetadataReadManagedBy defines model for DashboardProjectMetadataRead.ManagedBy.
@@ -3243,7 +3243,7 @@ type DashboardSummary struct {
 	ProjectId         string                                       `json:"project_id"`
 	UpdatedAt         nullable.Nullable[string]                    `json:"updated_at"`
 	UpdatedByName     nullable.Nullable[string]                    `json:"updated_by_name"`
-	Version           int                                          `json:"version"`
+	Version           int64                                        `json:"version"`
 }
 
 // DashboardSummaryManagedBy defines model for DashboardSummary.ManagedBy.
@@ -3345,7 +3345,7 @@ type GatewayEndpointProviderInput struct {
 	Active *bool `json:"active,omitempty"`
 
 	// Priority The Gateway tries Providers with a higher priority first. Providers with the same priority are tried in a random order that follows their weights.
-	Priority   *int     `json:"priority,omitempty"`
+	Priority   *int64   `json:"priority,omitempty"`
 	ProviderId string   `json:"provider_id"`
 	Weight     *float64 `json:"weight,omitempty"`
 }
@@ -3381,11 +3381,11 @@ type GatewayGuardrailOnError string
 // All fields are optional: an omitted or `null` spending limit means no limit
 // for that window, and `cache_enabled=null` inherits the project default.
 type GatewayKeySettings struct {
-	CacheEnabled         nullable.Nullable[bool] `json:"cache_enabled,omitempty"`
-	SpendingLimitDaily   nullable.Nullable[int]  `json:"spending_limit_daily,omitempty"`
-	SpendingLimitMonthly nullable.Nullable[int]  `json:"spending_limit_monthly,omitempty"`
-	SpendingLimitTotal   nullable.Nullable[int]  `json:"spending_limit_total,omitempty"`
-	SpendingLimitWeekly  nullable.Nullable[int]  `json:"spending_limit_weekly,omitempty"`
+	CacheEnabled         nullable.Nullable[bool]  `json:"cache_enabled,omitempty"`
+	SpendingLimitDaily   nullable.Nullable[int64] `json:"spending_limit_daily,omitempty"`
+	SpendingLimitMonthly nullable.Nullable[int64] `json:"spending_limit_monthly,omitempty"`
+	SpendingLimitTotal   nullable.Nullable[int64] `json:"spending_limit_total,omitempty"`
+	SpendingLimitWeekly  nullable.Nullable[int64] `json:"spending_limit_weekly,omitempty"`
 }
 
 // GatewayOptimizationAction defines model for GatewayOptimizationAction.
@@ -3469,11 +3469,11 @@ type GatewayProvidersPage struct {
 
 // GatewayProxyClaims Settings carried by the `project:gateway_proxy` scope.
 type GatewayProxyClaims struct {
-	CacheEnabled         nullable.Nullable[bool] `json:"cache_enabled,omitempty"`
-	SpendingLimitDaily   nullable.Nullable[int]  `json:"spending_limit_daily,omitempty"`
-	SpendingLimitMonthly nullable.Nullable[int]  `json:"spending_limit_monthly,omitempty"`
-	SpendingLimitTotal   nullable.Nullable[int]  `json:"spending_limit_total,omitempty"`
-	SpendingLimitWeekly  nullable.Nullable[int]  `json:"spending_limit_weekly,omitempty"`
+	CacheEnabled         nullable.Nullable[bool]  `json:"cache_enabled,omitempty"`
+	SpendingLimitDaily   nullable.Nullable[int64] `json:"spending_limit_daily,omitempty"`
+	SpendingLimitMonthly nullable.Nullable[int64] `json:"spending_limit_monthly,omitempty"`
+	SpendingLimitTotal   nullable.Nullable[int64] `json:"spending_limit_total,omitempty"`
+	SpendingLimitWeekly  nullable.Nullable[int64] `json:"spending_limit_weekly,omitempty"`
 }
 
 // GatewayRegexMessageRole defines model for GatewayRegexMessageRole.
@@ -3491,16 +3491,16 @@ type GatewaySettingsReadV1 struct {
 
 // GatewaySpendingLimitsPatch defines model for GatewaySpendingLimitsPatch.
 type GatewaySpendingLimitsPatch struct {
-	DailyUsd   nullable.Nullable[int] `json:"daily_usd,omitempty"`
-	MonthlyUsd nullable.Nullable[int] `json:"monthly_usd,omitempty"`
-	WeeklyUsd  nullable.Nullable[int] `json:"weekly_usd,omitempty"`
+	DailyUsd   nullable.Nullable[int64] `json:"daily_usd,omitempty"`
+	MonthlyUsd nullable.Nullable[int64] `json:"monthly_usd,omitempty"`
+	WeeklyUsd  nullable.Nullable[int64] `json:"weekly_usd,omitempty"`
 }
 
 // GatewaySpendingLimitsRead defines model for GatewaySpendingLimitsRead.
 type GatewaySpendingLimitsRead struct {
-	DailyUsd   nullable.Nullable[int] `json:"daily_usd"`
-	MonthlyUsd nullable.Nullable[int] `json:"monthly_usd"`
-	WeeklyUsd  nullable.Nullable[int] `json:"weekly_usd"`
+	DailyUsd   nullable.Nullable[int64] `json:"daily_usd"`
+	MonthlyUsd nullable.Nullable[int64] `json:"monthly_usd"`
+	WeeklyUsd  nullable.Nullable[int64] `json:"weekly_usd"`
 }
 
 // GetDashboardResponse defines model for GetDashboardResponse.
@@ -3619,7 +3619,7 @@ type GuardrailConnectionCreate struct {
 	Enabled   *bool                             `json:"enabled,omitempty"`
 	Name      string                            `json:"name"`
 	Provider  GuardrailConnectionCreateProvider `json:"provider"`
-	TimeoutMs *int                              `json:"timeout_ms,omitempty"`
+	TimeoutMs *int64                            `json:"timeout_ms,omitempty"`
 }
 
 // GuardrailConnectionCreate_Auth defines model for GuardrailConnectionCreate.Auth.
@@ -3644,7 +3644,7 @@ type GuardrailConnectionUpdate struct {
 	BaseUrl   *string                         `json:"base_url,omitempty"`
 	Enabled   *bool                           `json:"enabled,omitempty"`
 	Name      *string                         `json:"name,omitempty"`
-	TimeoutMs *int                            `json:"timeout_ms,omitempty"`
+	TimeoutMs *int64                          `json:"timeout_ms,omitempty"`
 }
 
 // GuardrailConnectionUpdate_Auth defines model for GuardrailConnectionUpdate.Auth.
@@ -3717,7 +3717,7 @@ type JSONBData1 = []nullable.Nullable[JSONBData]
 type JSONBData2 = string
 
 // JSONBData3 defines model for JSONBData.3.
-type JSONBData3 = int
+type JSONBData3 = int64
 
 // JSONBData4 defines model for JSONBData.4.
 type JSONBData4 = bool
@@ -3757,7 +3757,7 @@ type ManagedDashboardUpdateRequest struct {
 	// ManagedByName The display name of the tool when `managed_by` is `other`.
 	ManagedByName nullable.Nullable[string] `json:"managed_by_name,omitempty"`
 	Name          nullable.Nullable[string] `json:"name,omitempty"`
-	Version       nullable.Nullable[int]    `json:"version,omitempty"`
+	Version       nullable.Nullable[int64]  `json:"version,omitempty"`
 }
 
 // ManagedDashboardUpdateRequestManagedBy defines model for ManagedDashboardUpdateRequest.ManagedBy.
@@ -3823,7 +3823,7 @@ type OrganizationReadV1 struct {
 	OrganizationDisplayName   nullable.Nullable[string]             `json:"organization_display_name"`
 	OrganizationName          string                                `json:"organization_name"`
 	PlanlessGracePeriodEndsAt nullable.Nullable[string]             `json:"planless_grace_period_ends_at"`
-	SpendingCap               nullable.Nullable[int]                `json:"spending_cap"`
+	SpendingCap               nullable.Nullable[int64]              `json:"spending_cap"`
 	SpendingCapReachedAt      nullable.Nullable[string]             `json:"spending_cap_reached_at"`
 	SubscriptionPlan          nullable.Nullable[SubscriptionPlanId] `json:"subscription_plan"`
 	UpdatedAt                 string                                `json:"updated_at"`
@@ -4006,7 +4006,7 @@ type ProjectUpdateVisibility string
 // PublicGatewayEndpointProviderRead defines model for PublicGatewayEndpointProviderRead.
 type PublicGatewayEndpointProviderRead struct {
 	Active     bool    `json:"active"`
-	Priority   int     `json:"priority"`
+	Priority   int64   `json:"priority"`
 	ProviderId string  `json:"provider_id"`
 	Weight     float64 `json:"weight"`
 }
@@ -4037,7 +4037,7 @@ type PublicGatewayOptimizationRuleCreate struct {
 	Instruction    string                                  `json:"instruction"`
 	MessageRole    *GatewayOptimizationMessageRole         `json:"message_role,omitempty"`
 	Name           string                                  `json:"name"`
-	Priority       *int                                    `json:"priority,omitempty"`
+	Priority       *int64                                  `json:"priority,omitempty"`
 	Targets        *[]PublicGatewayOptimizationTargetInput `json:"targets,omitempty"`
 	TriggerPattern nullable.Nullable[string]               `json:"trigger_pattern,omitempty"`
 }
@@ -4054,7 +4054,7 @@ type PublicGatewayOptimizationRuleRead struct {
 	Instruction    string                                `json:"instruction"`
 	MessageRole    GatewayOptimizationMessageRole        `json:"message_role"`
 	Name           string                                `json:"name"`
-	Priority       int                                   `json:"priority"`
+	Priority       int64                                 `json:"priority"`
 	Source         GatewayOptimizationSource             `json:"source"`
 	Targets        []PublicGatewayOptimizationTargetRead `json:"targets"`
 	TemplateSlug   nullable.Nullable[string]             `json:"template_slug"`
@@ -4072,7 +4072,7 @@ type PublicGatewayOptimizationRuleReplace struct {
 	Instruction    string                                 `json:"instruction"`
 	MessageRole    *GatewayOptimizationMessageRole        `json:"message_role,omitempty"`
 	Name           string                                 `json:"name"`
-	Priority       *int                                   `json:"priority,omitempty"`
+	Priority       *int64                                 `json:"priority,omitempty"`
 	Targets        []PublicGatewayOptimizationTargetInput `json:"targets"`
 	TriggerPattern nullable.Nullable[string]              `json:"trigger_pattern,omitempty"`
 }
@@ -4101,16 +4101,16 @@ type PublicGatewayOptimizationTargetRead struct {
 
 // PublicGroupCircuitBreaker The back-off of failing targets. `enabled: false` turns it off. A `null` number takes the inherited value.
 type PublicGroupCircuitBreaker struct {
-	ConsecutiveFailures nullable.Nullable[int] `json:"consecutive_failures"`
-	CooldownSeconds     nullable.Nullable[int] `json:"cooldown_seconds"`
-	Enabled             bool                   `json:"enabled"`
+	ConsecutiveFailures nullable.Nullable[int64] `json:"consecutive_failures"`
+	CooldownSeconds     nullable.Nullable[int64] `json:"cooldown_seconds"`
+	Enabled             bool                     `json:"enabled"`
 }
 
 // PublicGroupCircuitBreakerInput defines model for PublicGroupCircuitBreakerInput.
 type PublicGroupCircuitBreakerInput struct {
-	ConsecutiveFailures nullable.Nullable[int] `json:"consecutive_failures,omitempty"`
-	CooldownSeconds     nullable.Nullable[int] `json:"cooldown_seconds,omitempty"`
-	Enabled             bool                   `json:"enabled"`
+	ConsecutiveFailures nullable.Nullable[int64] `json:"consecutive_failures,omitempty"`
+	CooldownSeconds     nullable.Nullable[int64] `json:"cooldown_seconds,omitempty"`
+	Enabled             bool                     `json:"enabled"`
 }
 
 // PublicGroupHealth The live health of a group. `enabled: false` turns it off. A `null` number takes the inherited value.
@@ -4163,11 +4163,11 @@ type PublicGuardrailConnectionRead struct {
 	BaseUrl        string                                `json:"base_url"`
 	CreatedAt      string                                `json:"created_at"`
 	Enabled        bool                                  `json:"enabled"`
-	GuardrailCount int                                   `json:"guardrail_count"`
+	GuardrailCount int64                                 `json:"guardrail_count"`
 	Id             string                                `json:"id"`
 	Name           string                                `json:"name"`
 	Provider       PublicGuardrailConnectionReadProvider `json:"provider"`
-	TimeoutMs      int                                   `json:"timeout_ms"`
+	TimeoutMs      int64                                 `json:"timeout_ms"`
 	UpdatedAt      string                                `json:"updated_at"`
 }
 
@@ -4395,16 +4395,16 @@ type ScheduleUpdateRequestTimezone string
 // Windows define when alerts should be sent. Times use HH:MM format (24-hour).
 // Days use ISO weekday numbers: 1=Monday through 7=Sunday.
 type ScheduleWindow struct {
-	Days      []int  `json:"days"`
-	EndTime   string `json:"end_time"`
-	StartTime string `json:"start_time"`
+	Days      []int64 `json:"days"`
+	EndTime   string  `json:"end_time"`
+	StartTime string  `json:"start_time"`
 }
 
 // ScheduleWindowRequest A request's `ScheduleWindow`, validated: ISO weekdays 1 (Monday) to 7, at least one day.
 type ScheduleWindowRequest struct {
-	Days      []int  `json:"days"`
-	EndTime   string `json:"end_time"`
-	StartTime string `json:"start_time"`
+	Days      []int64 `json:"days"`
+	EndTime   string  `json:"end_time"`
+	StartTime string  `json:"start_time"`
 }
 
 // ScopeClaims defines model for ScopeClaims.
@@ -4450,7 +4450,7 @@ type SubscriptionPlanId string
 // always carries an expiry (see `api_key_token_exchange`).
 type TokenExchangeResponse struct {
 	AccessToken     string  `json:"access_token"`
-	ExpiresIn       *int    `json:"expires_in,omitempty"`
+	ExpiresIn       *int64  `json:"expires_in,omitempty"`
 	IssuedTokenType string  `json:"issued_token_type"`
 	RefreshToken    *string `json:"refresh_token,omitempty"`
 	Scope           string  `json:"scope"`
@@ -4460,7 +4460,7 @@ type TokenExchangeResponse struct {
 // TokenResponse defines model for TokenResponse.
 type TokenResponse struct {
 	AccessToken  string                 `json:"access_token"`
-	ExpiresIn    int                    `json:"expires_in"`
+	ExpiresIn    int64                  `json:"expires_in"`
 	RefreshToken string                 `json:"refresh_token"`
 	Scope        string                 `json:"scope"`
 	TokenType    TokenResponseTokenType `json:"token_type"`
@@ -4482,7 +4482,7 @@ type ValidationError struct {
 type ValidationErrorLoc0 = string
 
 // ValidationErrorLoc1 defines model for ValidationError.Loc.1.
-type ValidationErrorLoc1 = int
+type ValidationErrorLoc1 = int64
 
 // ValidationError_Loc_Item defines model for ValidationError.loc.Item.
 type ValidationError_Loc_Item struct {
@@ -4555,42 +4555,42 @@ type OauthTokenOauthTokenPost200JSONResponseBody struct {
 
 // ListGatewayEndpointsV1GatewayEndpointsGetParams defines parameters for ListGatewayEndpointsV1GatewayEndpointsGet.
 type ListGatewayEndpointsV1GatewayEndpointsGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Slug   *string `form:"slug,omitempty" json:"slug,omitempty"`
 }
 
 // ListGatewayGuardrailConnectionsV1GatewayGuardrailConnectionsGetParams defines parameters for ListGatewayGuardrailConnectionsV1GatewayGuardrailConnectionsGet.
 type ListGatewayGuardrailConnectionsV1GatewayGuardrailConnectionsGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Name   *string `form:"name,omitempty" json:"name,omitempty"`
 }
 
 // ListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGetParams defines parameters for ListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGet.
 type ListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Name   *string `form:"name,omitempty" json:"name,omitempty"`
 }
 
 // ListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGetParams defines parameters for ListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGet.
 type ListGatewayRegexGuardrailsV1GatewayGuardrailsRegexGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Name   *string `form:"name,omitempty" json:"name,omitempty"`
 }
 
 // ListGatewayOptimizationRulesV1GatewayOptimizationRulesGetParams defines parameters for ListGatewayOptimizationRulesV1GatewayOptimizationRulesGet.
 type ListGatewayOptimizationRulesV1GatewayOptimizationRulesGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Name   *string `form:"name,omitempty" json:"name,omitempty"`
 }
 
 // ListGatewayProvidersV1GatewayProvidersGetParams defines parameters for ListGatewayProvidersV1GatewayProvidersGet.
 type ListGatewayProvidersV1GatewayProvidersGetParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 

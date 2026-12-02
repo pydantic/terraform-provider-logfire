@@ -313,7 +313,7 @@ type GatewayProvidersPage struct {
 func (c *APIClient) ListGatewayProviders(ctx context.Context) ([]GatewayProviderRead, error) {
 	var all []GatewayProviderRead
 	cursor := ""
-	limit := 100
+	limit := int64(100)
 	for {
 		params := &openapi.ListGatewayProvidersV1GatewayProvidersGetParams{Limit: &limit}
 		if cursor != "" {

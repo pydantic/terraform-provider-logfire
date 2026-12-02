@@ -151,7 +151,7 @@ func (r *GroupMappingsResource) Create(ctx context.Context, req resource.CreateR
 		resp.Diagnostics.AddError("Read group mappings failed", err.Error())
 		return
 	}
-	if current.APIMappingStatus == logclient.GroupMappingsStatusOverriddenByEnvironment {
+	if current.ApiMappingStatus == logclient.GroupMappingsStatusOverriddenByEnvironment {
 		appendGroupMappingsOverriddenError(&resp.Diagnostics,
 			"Create group mappings failed")
 		return
@@ -177,14 +177,14 @@ func (r *GroupMappingsResource) Read(ctx context.Context, req resource.ReadReque
 		resp.Diagnostics.AddError("Read group mappings failed", err.Error())
 		return
 	}
-	if out.APIMappingStatus == logclient.GroupMappingsStatusOverriddenByEnvironment {
+	if out.ApiMappingStatus == logclient.GroupMappingsStatusOverriddenByEnvironment {
 		resp.Diagnostics.AddWarning(
 			"Group mappings are overridden by the environment",
 			"The Helm value "+groupMappingsHelmValue+" is set, so sign-in ignores the mapping that the API stores. Terraform keeps the stored mapping in state. Remove the Helm value for this resource to take effect.")
 	}
 	state.ID = types.StringValue(groupMappingsID)
 	state.Mapping = groupMappingsFromAPI(out.GroupOrganizationMapping)
-	state.APIMappingStatus = types.StringValue(out.APIMappingStatus)
+	state.APIMappingStatus = types.StringValue(string(out.ApiMappingStatus))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -249,11 +249,11 @@ func (r *GroupMappingsResource) apply(ctx context.Context, plan GroupMappingsMod
 			roles = append(roles, logclient.GroupMappingOrganizationRole{
 				OrganizationName: role.Organization.ValueString(),
 				Role:             role.Role.ValueString(),
-				ProjectRoles:     projects,
+				ProjectRoles:     &projects,
 			})
 		}
 		groups = append(groups, logclient.GroupMapping{
-			GroupID:           group.GroupID.ValueString(),
+			GroupId:           group.GroupID.ValueString(),
 			OrganizationRoles: roles,
 		})
 	}
@@ -276,7 +276,7 @@ func (r *GroupMappingsResource) apply(ctx context.Context, plan GroupMappingsMod
 	diags.Append(state.Set(ctx, &GroupMappingsModel{
 		ID:               types.StringValue(groupMappingsID),
 		Mapping:          groupMappingsFromAPI(stored),
-		APIMappingStatus: types.StringValue(logclient.GroupMappingsStatusActive),
+		APIMappingStatus: types.StringValue(string(logclient.GroupMappingsStatusActive)),
 	})...)
 }
 
@@ -293,9 +293,12 @@ func groupMappingsFromAPI(in []logclient.GroupMapping) []groupMappingModel {
 		roles := make([]groupMappingOrganizationRoleModel, 0,
 			len(group.OrganizationRoles))
 		for _, role := range group.OrganizationRoles {
-			projects := make([]groupMappingProjectRoleModel, 0,
-				len(role.ProjectRoles))
-			for _, project := range role.ProjectRoles {
+			var projectRoles []logclient.GroupMappingProjectRole
+			if role.ProjectRoles != nil {
+				projectRoles = *role.ProjectRoles
+			}
+			projects := make([]groupMappingProjectRoleModel, 0, len(projectRoles))
+			for _, project := range projectRoles {
 				projects = append(projects, groupMappingProjectRoleModel{
 					Project: types.StringValue(project.ProjectName),
 					Role:    types.StringValue(project.Role),
@@ -308,7 +311,7 @@ func groupMappingsFromAPI(in []logclient.GroupMapping) []groupMappingModel {
 			})
 		}
 		out = append(out, groupMappingModel{
-			GroupID:           types.StringValue(group.GroupID),
+			GroupID:           types.StringValue(group.GroupId),
 			OrganizationRoles: roles,
 		})
 	}

@@ -99,7 +99,7 @@ func newGroupMappingsAPI(t *testing.T) (*httptest.Server, *groupMappingsAPI) {
 				status = logclient.GroupMappingsStatusOverriddenByEnvironment
 			}
 			_ = json.NewEncoder(w).Encode(logclient.GroupMappingsRead{
-				GroupOrganizationMapping: api.stored, APIMappingStatus: status,
+				GroupOrganizationMapping: api.stored, ApiMappingStatus: status,
 			})
 		case http.MethodPut:
 			var raw json.RawMessage
@@ -142,18 +142,20 @@ func newGroupMappingsAPI(t *testing.T) (*httptest.Server, *groupMappingsAPI) {
 func (api *groupMappingsAPI) validate(mapping []logclient.GroupMapping) string {
 	seen := map[string]bool{}
 	for _, group := range mapping {
-		if seen[group.GroupID] {
+		if seen[group.GroupId] {
 			return "Group IDs must be unique"
 		}
-		seen[group.GroupID] = true
+		seen[group.GroupId] = true
 		for _, role := range group.OrganizationRoles {
 			projects, ok := api.projects[role.OrganizationName]
 			if !ok {
 				return fmt.Sprintf("Organization '%s' does not exist", role.OrganizationName)
 			}
-			for _, project := range role.ProjectRoles {
-				if !slices.Contains(projects, project.ProjectName) {
-					return fmt.Sprintf("Project '%s' does not exist in organization '%s'", project.ProjectName, role.OrganizationName)
+			if role.ProjectRoles != nil {
+				for _, project := range *role.ProjectRoles {
+					if !slices.Contains(projects, project.ProjectName) {
+						return fmt.Sprintf("Project '%s' does not exist in organization '%s'", project.ProjectName, role.OrganizationName)
+					}
 				}
 			}
 		}
@@ -172,11 +174,12 @@ func (api *groupMappingsAPI) preConfig(change func()) func() {
 
 // storedOpsMapping is the mapping of groupMappingsOpsGroup with the given organization role.
 func storedOpsMapping(role string) []logclient.GroupMapping {
+	projRoles := []logclient.GroupMappingProjectRole{{ProjectName: "api", Role: "read"}, {ProjectName: "worker", Role: "write"}}
 	return []logclient.GroupMapping{{
-		GroupID: "platform-ops",
+		GroupId: "platform-ops",
 		OrganizationRoles: []logclient.GroupMappingOrganizationRole{{
 			OrganizationName: "team-a", Role: role,
-			ProjectRoles: []logclient.GroupMappingProjectRole{{ProjectName: "api", Role: "read"}, {ProjectName: "worker", Role: "write"}},
+			ProjectRoles: &projRoles,
 		}},
 	}}
 }
@@ -309,7 +312,7 @@ func TestLifecycleGroupMappingsCreateRefusals(t *testing.T) {
 	}{
 		"stored mapping": {
 			setup: func(api *groupMappingsAPI) {
-				api.stored = []logclient.GroupMapping{{GroupID: "other", OrganizationRoles: []logclient.GroupMappingOrganizationRole{}}}
+				api.stored = []logclient.GroupMapping{{GroupId: "other", OrganizationRoles: []logclient.GroupMappingOrganizationRole{}}}
 			},
 			error: `terraform\s+import\s+logfire_group_mappings\.<name>\s+instance`,
 		},

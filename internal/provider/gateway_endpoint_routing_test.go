@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -85,19 +86,25 @@ func TestLifecycleGatewayEndpointRouting(t *testing.T) {
 		return func() {
 			api.Lock()
 			defer api.Unlock()
-			api.endpoint.Routing = routing
+			if routing == nil {
+				api.endpoint.Routing = nullable.NewNullNullable[logclient.GatewayEndpointRouting]()
+			} else {
+				api.endpoint.Routing = nullable.NewNullableWithValue(*routing)
+			}
 		}
 	}
 	uiPolicy := &logclient.GatewayEndpointRouting{
 		Strategy: "smart",
 		Groups: map[string]logclient.GatewayRoutingGroup{
-			"ui": {Targets: []logclient.GatewayRoutingTarget{{ProviderID: endpointAzureOpenAI}}},
+			"ui": {Targets: []logclient.GatewayRoutingTarget{{ProviderId: endpointAzureOpenAI}}},
 		},
 	}
 	editedDefault := func() {
 		api.Lock()
 		defer api.Unlock()
-		api.endpoint.Routing.Default = new("premium")
+		r := api.endpoint.Routing.MustGet()
+		r.Default = nullable.NewNullableWithValue("premium")
+		api.endpoint.Routing = nullable.NewNullableWithValue(r)
 	}
 	runUnitTest(t,
 		resource.TestStep{
@@ -190,22 +197,22 @@ func TestLifecycleGatewayEndpointRoutingImportNoDiff(t *testing.T) {
 	t.Parallel()
 	server, api := newEndpointAPI(t)
 	api.endpoint = &logclient.GatewayEndpointRead{
-		ID: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
-		Providers: []logclient.GatewayEndpointProvider{
-			{ProviderID: endpointOpenAI, Weight: 1, Active: true},
-			{ProviderID: endpointAzureOpenAI, Weight: 1, Active: true},
+		Id: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
+		Providers: []logclient.GatewayEndpointProviderRead{
+			{ProviderId: endpointOpenAI, Weight: 1, Active: true},
+			{ProviderId: endpointAzureOpenAI, Weight: 1, Active: true},
 		},
-		Routing: &logclient.GatewayEndpointRouting{
+		Routing: nullable.NewNullableWithValue(logclient.GatewayEndpointRouting{
 			Strategy: "smart",
 			Groups: map[string]logclient.GatewayRoutingGroup{
-				"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderID: endpointOpenAI}}},
+				"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderId: endpointOpenAI}}},
 				"default": {Targets: []logclient.GatewayRoutingTarget{
-					{ProviderID: endpointAzureOpenAI}, {ProviderID: endpointOpenAI},
+					{ProviderId: endpointAzureOpenAI}, {ProviderId: endpointOpenAI},
 				}},
 			},
-			Rules:   []logclient.GatewayRoutingRule{{ID: "short", When: "!request.stream", Group: "fast"}},
-			Default: new("default"),
-		},
+			Rules:   []logclient.GatewayRoutingRule{{Id: "short", When: "!request.stream", Group: "fast"}},
+			Default: nullable.NewNullableWithValue("default"),
+		}),
 	}
 	config := endpointConfig(server.URL, endpointProviders(""), fmt.Sprintf(`routing = {
   strategy = "smart"
@@ -420,17 +427,17 @@ func TestLifecycleGatewayEndpointRoutingLegacyGroupCount(t *testing.T) {
 	for i := range 17 {
 		id := fmt.Sprintf("rule_%d", i)
 		groups[id] = logclient.GatewayRoutingGroup{Targets: []logclient.GatewayRoutingTarget{
-			{ProviderID: endpointOpenAI, Model: new(fmt.Sprintf("m%d", i))},
+			{ProviderId: endpointOpenAI, Model: nullable.NewNullableWithValue(fmt.Sprintf("m%d", i))},
 		}}
 		hclGroups = append(hclGroups, fmt.Sprintf("%s = { targets = [{ provider_id = %q, model = \"m%d\" }] }", id, endpointOpenAI, i))
 	}
 	api.endpoint = &logclient.GatewayEndpointRead{
-		ID: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
-		Providers: []logclient.GatewayEndpointProvider{
-			{ProviderID: endpointOpenAI, Weight: 1, Active: true},
-			{ProviderID: endpointAzureOpenAI, Weight: 1, Active: true},
+		Id: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
+		Providers: []logclient.GatewayEndpointProviderRead{
+			{ProviderId: endpointOpenAI, Weight: 1, Active: true},
+			{ProviderId: endpointAzureOpenAI, Weight: 1, Active: true},
 		},
-		Routing: &logclient.GatewayEndpointRouting{Strategy: "smart", Groups: groups, Default: new("rule_0")},
+		Routing: nullable.NewNullableWithValue(logclient.GatewayEndpointRouting{Strategy: "smart", Groups: groups, Default: nullable.NewNullableWithValue("rule_0")}),
 	}
 	config := func(description, defaultGroup string) string {
 		return endpointConfig(server.URL, description, endpointProviders(""), fmt.Sprintf(
@@ -542,12 +549,12 @@ func TestLifecycleGatewayEndpointRoutingUnsupportedStrategy(t *testing.T) {
 			PreConfig: func() {
 				api.Lock()
 				defer api.Unlock()
-				api.endpoint.Routing = &logclient.GatewayEndpointRouting{
+				api.endpoint.Routing = nullable.NewNullableWithValue(logclient.GatewayEndpointRouting{
 					Strategy: "ai",
 					Groups: map[string]logclient.GatewayRoutingGroup{
-						"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderID: endpointOpenAI}}},
+						"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderId: endpointOpenAI}}},
 					},
-				}
+				})
 			},
 			Config:      endpointConfig(server.URL, endpointProviders("")),
 			ExpectError: unsupported,
@@ -565,17 +572,17 @@ func TestLifecycleGatewayEndpointRoutingUnsupportedStrategyImport(t *testing.T) 
 	t.Parallel()
 	server, api := newEndpointAPI(t)
 	api.endpoint = &logclient.GatewayEndpointRead{
-		ID: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
-		Providers: []logclient.GatewayEndpointProvider{
-			{ProviderID: endpointOpenAI, Weight: 1, Active: true},
-			{ProviderID: endpointAzureOpenAI, Weight: 1, Active: true},
+		Id: endpointTestID, Slug: "default", CreatedAt: "2026-10-29T00:00:00Z",
+		Providers: []logclient.GatewayEndpointProviderRead{
+			{ProviderId: endpointOpenAI, Weight: 1, Active: true},
+			{ProviderId: endpointAzureOpenAI, Weight: 1, Active: true},
 		},
-		Routing: &logclient.GatewayEndpointRouting{
+		Routing: nullable.NewNullableWithValue(logclient.GatewayEndpointRouting{
 			Strategy: "ai",
 			Groups: map[string]logclient.GatewayRoutingGroup{
-				"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderID: endpointOpenAI}}},
+				"fast": {Targets: []logclient.GatewayRoutingTarget{{ProviderId: endpointOpenAI}}},
 			},
-		},
+		}),
 	}
 	runUnitTest(t, resource.TestStep{
 		Config: endpointConfig(server.URL, endpointProviders("")) +

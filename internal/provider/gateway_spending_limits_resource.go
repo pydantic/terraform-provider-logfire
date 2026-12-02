@@ -57,18 +57,18 @@ func gatewaySpendingLimitsWindowAttributes() map[string]schema.Attribute {
 	}
 }
 
-func (m *GatewaySpendingLimitsWindows) apiLimits() logclient.GatewaySpendingLimits {
-	return logclient.GatewaySpendingLimits{
-		DailyUSD:   m.DailyUSD.ValueInt64Pointer(),
-		WeeklyUSD:  m.WeeklyUSD.ValueInt64Pointer(),
-		MonthlyUSD: m.MonthlyUSD.ValueInt64Pointer(),
+func (m *GatewaySpendingLimitsWindows) apiLimits() logclient.GatewaySpendingLimitsPatch {
+	return logclient.GatewaySpendingLimitsPatch{
+		DailyUsd:   clearedNullableInt64(m.DailyUSD),
+		WeeklyUsd:  clearedNullableInt64(m.WeeklyUSD),
+		MonthlyUsd: clearedNullableInt64(m.MonthlyUSD),
 	}
 }
 
-func (m *GatewaySpendingLimitsWindows) refresh(out *logclient.GatewaySpendingLimits) {
-	m.DailyUSD = types.Int64PointerValue(out.DailyUSD)
-	m.WeeklyUSD = types.Int64PointerValue(out.WeeklyUSD)
-	m.MonthlyUSD = types.Int64PointerValue(out.MonthlyUSD)
+func (m *GatewaySpendingLimitsWindows) refresh(out *logclient.GatewaySpendingLimitsRead) {
+	m.DailyUSD = nullableInt64Value(out.DailyUsd)
+	m.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
+	m.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
 }
 
 // GatewaySpendingLimitsResource manages the Gateway spending limits of the
@@ -130,7 +130,7 @@ func (r *GatewaySpendingLimitsResource) Update(ctx context.Context, req resource
 // Delete removes every organization limit.
 func (r *GatewaySpendingLimitsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	_, err := r.client.SetGatewayOrganizationSpendingLimits(ctx,
-		logclient.GatewaySpendingLimits{})
+		(&GatewaySpendingLimitsWindows{}).apiLimits())
 	if err != nil {
 		resp.Diagnostics.AddError("Delete Gateway spending limits failed",
 			err.Error())
@@ -246,7 +246,7 @@ func (r *GatewayProjectSpendingLimitsResource) Delete(ctx context.Context, req r
 	}
 	projectID := state.ProjectID.ValueString()
 	_, err := r.client.SetGatewayProjectSpendingLimits(ctx, projectID,
-		logclient.GatewaySpendingLimits{})
+		(&GatewaySpendingLimitsWindows{}).apiLimits())
 	err = r.classify(ctx, projectID, http.MethodPatch, err)
 	if err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway project spending limits failed",

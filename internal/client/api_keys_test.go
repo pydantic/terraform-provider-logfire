@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/oapi-codegen/nullable"
 )
 
 func decodeBody(t *testing.T, req *http.Request) map[string]any {
@@ -69,16 +71,19 @@ func TestCreateAPIKeyRequest(t *testing.T) {
 	projectID := "33333333-3333-3333-3333-333333333333"
 	out, err := c.CreateAPIKey(context.Background(), APIKeyCreate{
 		Name:        "otel",
-		Scopes:      []string{"project:write_otlp"},
-		Description: &description,
-		Claims:      &ScopeClaims{GatewayProxy: &GatewayProxyClaims{SpendingLimitDaily: &daily, CacheEnabled: &cache}},
-		ProjectID:   &projectID,
-		ExpiresAt:   &expires,
+		Scopes:      []OAuthScopeID{"project:write_otlp"},
+		Description: nullable.NewNullableWithValue(description),
+		Claims: &ScopeClaims{ProjectGatewayProxy: &GatewayProxyClaims{
+			SpendingLimitDaily: nullable.NewNullableWithValue(int64(daily)),
+			CacheEnabled:       nullable.NewNullableWithValue(cache),
+		}},
+		ProjectId: nullable.NewNullableWithValue(projectID),
+		ExpiresAt: nullable.NewNullableWithValue(expires),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Token != "secret" || out.APIKey.ID != "11111111-1111-1111-1111-111111111111" {
+	if out.Token != "secret" || out.ApiKey.Id != "11111111-1111-1111-1111-111111111111" {
 		t.Fatalf("unexpected output: %+v", out)
 	}
 }
@@ -94,7 +99,7 @@ func TestCreateAPIKeyOmitsEmptyOptionals(t *testing.T) {
 		}
 		return stubResponse(req, http.StatusCreated, `{"api_key": {"id":"id","organization_id":"org","name":"mgmt","scopes":["organization:read"],"all_projects":true,"active":true,"created_at":"2026-01-01T00:00:00Z","claims":{}}, "token":"secret"}`), nil
 	})
-	if _, err := c.CreateAPIKey(context.Background(), APIKeyCreate{Name: "mgmt", Scopes: []string{"organization:read"}}); err != nil {
+	if _, err := c.CreateAPIKey(context.Background(), APIKeyCreate{Name: "mgmt", Scopes: []OAuthScopeID{"organization:read"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -109,7 +114,7 @@ func TestGetAPIKeyFromList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found.Name != "gateway" || found.Claims.GatewayProxy == nil || *found.Claims.GatewayProxy.SpendingLimitDaily != 10 {
+	if found.Name != "gateway" || found.Claims == nil || found.Claims.ProjectGatewayProxy == nil || found.Claims.ProjectGatewayProxy.SpendingLimitDaily.MustGet() != 10 {
 		t.Fatalf("unexpected key: %+v", found)
 	}
 	if _, err := c.GetAPIKey(context.Background(), "missing"); !IsNotFoundError(err) {
@@ -139,10 +144,14 @@ func TestUpdateAPIKeyRequest(t *testing.T) {
 		return stubResponse(req, http.StatusOK, `{"id":"11111111-1111-1111-1111-111111111111","organization_id":"org","name":"renamed",
 			"scopes":["project:write_otlp"],"all_projects":false,"active":true,"created_at":"2026-01-01T00:00:00Z","claims":{}}`), nil
 	})
-	claims := map[string]any{"project:gateway_proxy": map[string]any{"spending_limit_daily": nil, "cache_enabled": false}}
+	renamed := "renamed"
+	claims := ScopeClaims{ProjectGatewayProxy: &GatewayProxyClaims{
+		SpendingLimitDaily: nullable.NewNullNullable[int64](),
+		CacheEnabled:       nullable.NewNullableWithValue(false),
+	}}
 	out, err := c.UpdateAPIKey(context.Background(), "11111111-1111-1111-1111-111111111111", APIKeyUpdate{
-		Name:        NullableFieldValue("renamed"),
-		Description: NullableFieldNull[string](),
+		Name:        &renamed,
+		Description: nullable.NewNullNullable[string](),
 		Claims:      &claims,
 	})
 	if err != nil {
@@ -179,7 +188,9 @@ func TestAPIKeyUpdateOmitsUnsetFields(t *testing.T) {
 	}
 	// A claims-only update must not send name/description at all: the backend
 	// rejects explicit nulls there with 422.
-	claims := map[string]any{"project:gateway_proxy": map[string]any{"cache_enabled": true}}
+	claims := ScopeClaims{ProjectGatewayProxy: &GatewayProxyClaims{
+		CacheEnabled: nullable.NewNullableWithValue(true),
+	}}
 	decoded, body := marshal(APIKeyUpdate{Claims: &claims})
 	if _, present := decoded["name"]; present {
 		t.Fatalf("unset name must be omitted, got %s", body)
@@ -188,7 +199,7 @@ func TestAPIKeyUpdateOmitsUnsetFields(t *testing.T) {
 		t.Fatalf("unset description must be omitted, got %s", body)
 	}
 	// An explicit null description must still serialize as null (clear).
-	decoded, body = marshal(APIKeyUpdate{Description: NullableFieldNull[string]()})
+	decoded, body = marshal(APIKeyUpdate{Description: nullable.NewNullNullable[string]()})
 	if v, present := decoded["description"]; !present || v != nil {
 		t.Fatalf("cleared description must be explicit null, got %s", body)
 	}

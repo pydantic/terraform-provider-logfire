@@ -260,7 +260,7 @@ func saveUISchema1Policy(t *testing.T, token, organization, slug string) uiPolic
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpointID := endpoint.ID
+	endpointID := endpoint.Id
 	providerFor := map[string]string{}
 	for _, name := range []string{"a", "b"} {
 		provider, err := api.FindGatewayProviderBySlug(t.Context(), "acc-routing-"+name+"-"+strings.TrimPrefix(slug, "acc-routing-"))

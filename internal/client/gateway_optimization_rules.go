@@ -25,177 +25,57 @@ const gatewayOptimizationRulesMinimumRelease = "v2026-11-27.01"
 // rule changed while it saved the request.
 const replaceBusyAttempts = 3
 
-// GatewayOptimizationTarget selects the Gateway requests that an optimization
-// rule applies to. A nil pattern or agent name matches every request on the
-// endpoint.
-type GatewayOptimizationTarget struct {
-	EndpointSlug        string  `json:"endpoint_slug"`
-	ModelPattern        *string `json:"model_pattern"`
-	AgentName           *string `json:"agent_name"`
-	SystemPromptPattern *string `json:"system_prompt_pattern"`
-}
-
-// GatewayOptimizationRuleWrite is the complete desired state of a rule. Create
-// and replace send the same body.
-type GatewayOptimizationRuleWrite struct {
-	Name           string                      `json:"name"`
-	Description    *string                     `json:"description"`
-	Category       string                      `json:"category"`
-	Instruction    string                      `json:"instruction"`
-	MessageRole    string                      `json:"message_role"`
-	TriggerPattern *string                     `json:"trigger_pattern"`
-	Priority       int64                       `json:"priority"`
-	FailureMode    string                      `json:"failure_mode"`
-	Action         string                      `json:"action"`
-	Enabled        bool                        `json:"enabled"`
-	Targets        []GatewayOptimizationTarget `json:"targets"`
-}
-
-// GatewayOptimizationRuleRead is the public optimization rule representation.
-type GatewayOptimizationRuleRead struct {
-	ID             string                      `json:"id"`
-	Name           string                      `json:"name"`
-	Description    *string                     `json:"description"`
-	Category       string                      `json:"category"`
-	Instruction    string                      `json:"instruction"`
-	MessageRole    string                      `json:"message_role"`
-	TriggerPattern *string                     `json:"trigger_pattern"`
-	Priority       int64                       `json:"priority"`
-	FailureMode    string                      `json:"failure_mode"`
-	Action         string                      `json:"action"`
-	Enabled        bool                        `json:"enabled"`
-	Source         string                      `json:"source"`
-	TemplateSlug   *string                     `json:"template_slug"`
-	Targets        []GatewayOptimizationTarget `json:"targets"`
-	CreatedAt      string                      `json:"created_at"`
-	UpdatedAt      string                      `json:"updated_at"`
-}
-
-// GatewayOptimizationRulesPage is one page of the keyset-paginated rule list.
-type GatewayOptimizationRulesPage struct {
-	Rules      []GatewayOptimizationRuleRead `json:"rules"`
-	NextCursor *string                       `json:"next_cursor"`
-}
-
-func gatewayOptimizationTargetsToOpenAPI(targets []GatewayOptimizationTarget) []openapi.PublicGatewayOptimizationTargetInput {
-	if targets == nil {
-		return nil
-	}
-	out := make([]openapi.PublicGatewayOptimizationTargetInput, len(targets))
-	for i, t := range targets {
-		out[i] = openapi.PublicGatewayOptimizationTargetInput{
-			EndpointSlug:        t.EndpointSlug,
-			ModelPattern:        nullableFromClearedPtr(t.ModelPattern, identity[string]),
-			AgentName:           nullableFromClearedPtr(t.AgentName, identity[string]),
-			SystemPromptPattern: nullableFromClearedPtr(t.SystemPromptPattern, identity[string]),
-		}
-	}
-	return out
-}
-
-func gatewayOptimizationRuleReadFromOpenAPI(r openapi.PublicGatewayOptimizationRuleRead) GatewayOptimizationRuleRead {
-	var targets []GatewayOptimizationTarget
-	if r.Targets != nil {
-		targets = make([]GatewayOptimizationTarget, len(r.Targets))
-		for i, t := range r.Targets {
-			targets[i] = GatewayOptimizationTarget{
-				EndpointSlug:        t.EndpointSlug,
-				ModelPattern:        nullablePtr(t.ModelPattern),
-				AgentName:           nullablePtr(t.AgentName),
-				SystemPromptPattern: nullablePtr(t.SystemPromptPattern),
-			}
-		}
-	}
-	return GatewayOptimizationRuleRead{
-		ID:             r.Id,
-		Name:           r.Name,
-		Description:    nullablePtr(r.Description),
-		Category:       string(r.Category),
-		Instruction:    r.Instruction,
-		MessageRole:    string(r.MessageRole),
-		TriggerPattern: nullablePtr(r.TriggerPattern),
-		Priority:       int64(r.Priority),
-		FailureMode:    string(r.FailureMode),
-		Action:         string(r.Action),
-		Enabled:        r.Enabled,
-		Source:         string(r.Source),
-		TemplateSlug:   nullablePtr(r.TemplateSlug),
-		Targets:        targets,
-		CreatedAt:      r.CreatedAt,
-		UpdatedAt:      r.UpdatedAt,
-	}
-}
+type (
+	GatewayOptimizationAction      = openapi.GatewayOptimizationAction
+	GatewayOptimizationCategory    = openapi.GatewayOptimizationCategory
+	GatewayOptimizationFailureMode = openapi.GatewayOptimizationFailureMode
+	GatewayOptimizationMessageRole = openapi.GatewayOptimizationMessageRole
+	GatewayOptimizationTargetInput = openapi.PublicGatewayOptimizationTargetInput
+	GatewayOptimizationTargetRead  = openapi.PublicGatewayOptimizationTargetRead
+	GatewayOptimizationRuleCreate  = openapi.PublicGatewayOptimizationRuleCreate
+	GatewayOptimizationRuleReplace = openapi.PublicGatewayOptimizationRuleReplace
+	GatewayOptimizationRuleRead    = openapi.PublicGatewayOptimizationRuleRead
+	GatewayOptimizationRulesPage   = openapi.PublicGatewayOptimizationRulesPage
+)
 
 // CreateGatewayOptimizationRule sends one create attempt because POST is not
 // idempotent.
-func (c *APIClient) CreateGatewayOptimizationRule(ctx context.Context, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
-	action := openapi.GatewayOptimizationAction(in.Action)
-	enabled := in.Enabled
-	failureMode := openapi.GatewayOptimizationFailureMode(in.FailureMode)
-	messageRole := openapi.GatewayOptimizationMessageRole(in.MessageRole)
-	priority := int(in.Priority)
-	targets := gatewayOptimizationTargetsToOpenAPI(in.Targets)
-	body := openapi.PublicGatewayOptimizationRuleCreate{
-		Name:           in.Name,
-		Description:    nullableFromClearedPtr(in.Description, identity[string]),
-		Category:       openapi.GatewayOptimizationCategory(in.Category),
-		Instruction:    in.Instruction,
-		MessageRole:    &messageRole,
-		TriggerPattern: nullableFromClearedPtr(in.TriggerPattern, identity[string]),
-		Priority:       &priority,
-		FailureMode:    &failureMode,
-		Action:         &action,
-		Enabled:        &enabled,
-		Targets:        &targets,
-	}
-	out, err := createOpenAPI[openapi.PublicGatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
-		return openapi.NewCreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostRequest(server, body)
+func (c *APIClient) CreateGatewayOptimizationRule(ctx context.Context, in GatewayOptimizationRuleCreate) (*GatewayOptimizationRuleRead, error) {
+	out, err := createOpenAPI[GatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostRequest(server, in)
 	}, http.StatusCreated)
 	if err != nil {
 		return nil, unavailableIfNotFound(err, http.MethodPost,
 			gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease, "")
 	}
-	read := gatewayOptimizationRuleReadFromOpenAPI(*out)
-	return &read, nil
+	return out, nil
 }
 
 // GetGatewayOptimizationRule reads a rule of the authenticated organization.
 func (c *APIClient) GetGatewayOptimizationRule(ctx context.Context, id string) (*GatewayOptimizationRuleRead, error) {
-	out, err := callOpenAPI[openapi.PublicGatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
+	return callOpenAPI[GatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewGetGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdGetRequest(server, id)
 	})
-	if err != nil {
-		return nil, err
-	}
-	read := gatewayOptimizationRuleReadFromOpenAPI(*out)
-	return &read, nil
 }
 
 // FindGatewayOptimizationRuleByName returns the organization's rule with the
 // given name. The list filters by the exact name, and a name is unique in an
 // organization.
 func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name string) (*GatewayOptimizationRuleRead, error) {
-	limit := 1
+	limit := int64(1)
 	params := &openapi.ListGatewayOptimizationRulesV1GatewayOptimizationRulesGetParams{
 		Name:  &name,
 		Limit: &limit,
 	}
-	out, err := findOneOpenAPI(
+	return findOneOpenAPI(
 		ctx, c,
 		gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease,
 		fmt.Sprintf("Gateway optimization rule named %q not found in the credential's organization", name),
 		func(server string) (*http.Request, error) {
 			return openapi.NewListGatewayOptimizationRulesV1GatewayOptimizationRulesGetRequest(server, params)
 		},
-		func(p *openapi.PublicGatewayOptimizationRulesPage) []openapi.PublicGatewayOptimizationRuleRead {
-			return p.Rules
-		},
+		func(p *GatewayOptimizationRulesPage) []GatewayOptimizationRuleRead { return p.Rules },
 	)
-	if err != nil {
-		return nil, err
-	}
-	read := gatewayOptimizationRuleReadFromOpenAPI(*out)
-	return &read, nil
 }
 
 // ReplaceGatewayOptimizationRule stores the complete desired state of a rule,
@@ -204,34 +84,15 @@ func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name 
 // succeeds, so the client waits and sends it again, a bounded number of times.
 // The other 409 answers carry no Retry-After header, and the client does not
 // retry them.
-func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
+func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleReplace) (*GatewayOptimizationRuleRead, error) {
 	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
-	action := openapi.GatewayOptimizationAction(in.Action)
-	enabled := in.Enabled
-	failureMode := openapi.GatewayOptimizationFailureMode(in.FailureMode)
-	messageRole := openapi.GatewayOptimizationMessageRole(in.MessageRole)
-	priority := int(in.Priority)
-	body := openapi.PublicGatewayOptimizationRuleReplace{
-		Name:           in.Name,
-		Description:    nullableFromClearedPtr(in.Description, identity[string]),
-		Category:       openapi.GatewayOptimizationCategory(in.Category),
-		Instruction:    in.Instruction,
-		MessageRole:    &messageRole,
-		TriggerPattern: nullableFromClearedPtr(in.TriggerPattern, identity[string]),
-		Priority:       &priority,
-		FailureMode:    &failureMode,
-		Action:         &action,
-		Enabled:        &enabled,
-		Targets:        gatewayOptimizationTargetsToOpenAPI(in.Targets),
-	}
 	for attempt := 1; ; attempt++ {
-		var out openapi.PublicGatewayOptimizationRuleRead
+		var out GatewayOptimizationRuleRead
 		resp, err := c.runOpenAPI(ctx, func(server string) (*http.Request, error) {
-			return openapi.NewReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutRequest(server, id, body)
+			return openapi.NewReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutRequest(server, id, in)
 		}, &out, http.StatusOK)
 		if err == nil {
-			read := gatewayOptimizationRuleReadFromOpenAPI(out)
-			return &read, nil
+			return &out, nil
 		}
 		delay, busy := busyRetryAfter(resp, err)
 		if !busy || attempt >= replaceBusyAttempts {

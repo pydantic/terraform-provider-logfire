@@ -126,7 +126,7 @@ func TestRetryingTransportPatternCheck(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_, err = c.ReplaceGatewayOptimizationRule(ctx, "id", GatewayOptimizationRuleWrite{})
+		_, err = c.ReplaceGatewayOptimizationRule(ctx, "id", GatewayOptimizationRuleReplace{})
 		if calls != 1 || !IsGatewayPatternCheckUnavailable(err) {
 			t.Fatalf("calls=%d err=%v, want 1 call and pattern-check unavailable", calls, err)
 		}

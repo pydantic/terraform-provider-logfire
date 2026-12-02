@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -16,19 +17,26 @@ func NewWriteTokenResource() resource.Resource {
 	return &tokenResource{
 		kind: "write",
 		create: func(ctx context.Context, c *logclient.APIClient,
-			projectID string, expiresAt *string) (*logclient.ReadToken, error) {
+			projectID string, expiresAt nullable.Nullable[string], prior tokenModel) (tokenModel, error) {
 			out, err := c.CreateWriteToken(ctx, projectID,
 				logclient.CreateWriteTokenInput{ExpiresAt: expiresAt})
 			if err != nil {
-				return nil, err
+				return tokenModel{}, err
 			}
-			token := logclient.ReadToken(*out)
-			return &token, nil
+			return createdTokenToModel(out.Id, out.ProjectId, out.CreatedAt, out.Token, out.Description, out.ExpiresAt, prior), nil
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
-			projectID, tokenID string) (*logclient.ReadToken, error) {
+			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
 			items, err := c.ListWriteTokens(ctx, projectID)
-			return findToken(items, tokenID), err
+			if err != nil {
+				return tokenModel{}, false, err
+			}
+			for _, t := range items {
+				if t.Id == tokenID {
+					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
+				}
+			}
+			return tokenModel{}, false, nil
 		},
 		remove: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string) error {

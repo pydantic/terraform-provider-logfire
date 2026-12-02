@@ -56,38 +56,34 @@ func TestGatewayClaimsForCreate(t *testing.T) {
 	block.SpendingLimitDaily = types.Int64Value(25)
 	block.CacheEnabled = types.BoolValue(false)
 	claims := gatewayClaimsForCreate(block)
-	if claims == nil || claims.GatewayProxy == nil {
+	if claims == nil || claims.ProjectGatewayProxy == nil {
 		t.Fatal("expected gateway claims")
 	}
-	if claims.GatewayProxy.SpendingLimitDaily == nil || *claims.GatewayProxy.SpendingLimitDaily != 25 {
-		t.Fatalf("daily = %+v", claims.GatewayProxy.SpendingLimitDaily)
+	if v, err := claims.ProjectGatewayProxy.SpendingLimitDaily.Get(); err != nil || v != 25 {
+		t.Fatalf("daily = %+v", claims.ProjectGatewayProxy.SpendingLimitDaily)
 	}
-	if claims.GatewayProxy.SpendingLimitWeekly != nil {
-		t.Fatalf("weekly should be omitted, got %+v", claims.GatewayProxy.SpendingLimitWeekly)
+	if claims.ProjectGatewayProxy.SpendingLimitWeekly.IsSpecified() {
+		t.Fatalf("weekly should be omitted, got %+v", claims.ProjectGatewayProxy.SpendingLimitWeekly)
 	}
-	if claims.GatewayProxy.CacheEnabled == nil || *claims.GatewayProxy.CacheEnabled {
-		t.Fatalf("cache_enabled = %+v", claims.GatewayProxy.CacheEnabled)
+	if v, err := claims.ProjectGatewayProxy.CacheEnabled.Get(); err != nil || v {
+		t.Fatalf("cache_enabled = %+v", claims.ProjectGatewayProxy.CacheEnabled)
 	}
 }
 
-func TestGatewayClaimsMapForUpdate(t *testing.T) {
+func TestGatewayClaimsForUpdate(t *testing.T) {
 	t.Parallel()
-	changed := func(t *testing.T, plan, state *GatewaySettingsModel) map[string]any {
+	changed := func(t *testing.T, plan, state *GatewaySettingsModel) *logclient.GatewayProxyClaims {
 		t.Helper()
-		claims, ok := gatewayClaimsMapForUpdate(plan, state)
-		if !ok {
-			t.Fatal("expected a claims update")
+		claims, ok := gatewayClaimsForUpdate(plan, state)
+		if !ok || claims == nil || claims.ProjectGatewayProxy == nil {
+			t.Fatalf("expected a claims update, got %+v (ok=%v)", claims, ok)
 		}
-		inner, ok := claims[GatewayProxyScope].(map[string]any)
-		if !ok {
-			t.Fatalf("claims = %v", claims)
-		}
-		return inner
+		return claims.ProjectGatewayProxy
 	}
 
 	t.Run("nil plan and nil state omits claims", func(t *testing.T) {
 		t.Parallel()
-		if _, ok := gatewayClaimsMapForUpdate(nil, nil); ok {
+		if _, ok := gatewayClaimsForUpdate(nil, nil); ok {
 			t.Fatal("expected no claims update")
 		}
 	})
@@ -97,15 +93,15 @@ func TestGatewayClaimsMapForUpdate(t *testing.T) {
 		state := nullGatewayBlock()
 		state.SpendingLimitDaily = types.Int64Value(10)
 		state.CacheEnabled = types.BoolValue(true)
-		inner := changed(t, nil, state)
-		if v, present := inner["spending_limit_daily"]; !present || v != nil {
-			t.Fatalf("daily should clear to null, got %v", inner)
+		proxy := changed(t, nil, state)
+		if !proxy.SpendingLimitDaily.IsNull() {
+			t.Fatalf("daily should clear to null, got %+v", proxy.SpendingLimitDaily)
 		}
-		if v, present := inner["cache_enabled"]; !present || v != nil {
-			t.Fatalf("cache_enabled should clear to null, got %v", inner)
+		if !proxy.CacheEnabled.IsNull() {
+			t.Fatalf("cache_enabled should clear to null, got %+v", proxy.CacheEnabled)
 		}
-		if _, present := inner["spending_limit_weekly"]; present {
-			t.Fatalf("unset weekly must be omitted, got %v", inner)
+		if proxy.SpendingLimitWeekly.IsSpecified() {
+			t.Fatalf("unset weekly must be omitted, got %+v", proxy.SpendingLimitWeekly)
 		}
 	})
 
@@ -115,7 +111,7 @@ func TestGatewayClaimsMapForUpdate(t *testing.T) {
 		plan.SpendingLimitDaily = types.Int64Value(10)
 		state := nullGatewayBlock()
 		state.SpendingLimitDaily = types.Int64Value(10)
-		if _, ok := gatewayClaimsMapForUpdate(plan, state); ok {
+		if _, ok := gatewayClaimsForUpdate(plan, state); ok {
 			t.Fatal("no effective change must omit claims")
 		}
 	})
@@ -126,8 +122,8 @@ func TestGatewayClaimsMapForUpdate(t *testing.T) {
 		plan.SpendingLimitDaily = types.Int64Value(20)
 		state := nullGatewayBlock()
 		state.SpendingLimitDaily = types.Int64Value(10)
-		if inner := changed(t, plan, state); inner["spending_limit_daily"] != int64(20) {
-			t.Fatalf("daily = %v", inner)
+		if proxy := changed(t, plan, state); proxy.SpendingLimitDaily.MustGet() != 20 {
+			t.Fatalf("daily = %+v", proxy.SpendingLimitDaily)
 		}
 	})
 
@@ -135,9 +131,9 @@ func TestGatewayClaimsMapForUpdate(t *testing.T) {
 		t.Parallel()
 		state := nullGatewayBlock()
 		state.CacheEnabled = types.BoolValue(true)
-		inner := changed(t, nullGatewayBlock(), state)
-		if v, present := inner["cache_enabled"]; !present || v != nil {
-			t.Fatalf("cache_enabled should clear to null, got %v", inner)
+		proxy := changed(t, nullGatewayBlock(), state)
+		if !proxy.CacheEnabled.IsNull() {
+			t.Fatalf("cache_enabled should clear to null, got %+v", proxy.CacheEnabled)
 		}
 	})
 }
@@ -156,11 +152,11 @@ func TestAPIKeyCreateFromPlan(t *testing.T) {
 		ExpiresAt:   types.StringNull(),
 	}
 	in := apiKeyCreateFromPlan(plan)
-	if in.Name != "otel" || len(in.Scopes) != 1 || in.Description != nil || in.ExpiresAt != nil || in.Claims != nil {
+	if in.Name != "otel" || len(in.Scopes) != 1 || in.Description.IsSpecified() || in.ExpiresAt.IsSpecified() || in.Claims != nil {
 		t.Fatalf("unexpected create payload: %+v", in)
 	}
-	if in.ProjectID == nil || *in.ProjectID != "33333333-3333-3333-3333-333333333333" {
-		t.Fatalf("project_id = %+v", in.ProjectID)
+	if v, err := in.ProjectId.Get(); err != nil || v != "33333333-3333-3333-3333-333333333333" {
+		t.Fatalf("project_id = %+v", in.ProjectId)
 	}
 
 	orgWide := &APIKeyModel{
@@ -169,8 +165,8 @@ func TestAPIKeyCreateFromPlan(t *testing.T) {
 		ProjectID: types.StringNull(),
 	}
 	in = apiKeyCreateFromPlan(orgWide)
-	if in.ProjectID != nil {
-		t.Fatalf("org-wide key must omit project_id, got %v", *in.ProjectID)
+	if in.ProjectId.IsSpecified() {
+		t.Fatalf("org-wide key must omit project_id, got %+v", in.ProjectId)
 	}
 
 	padded := &APIKeyModel{
@@ -179,7 +175,7 @@ func TestAPIKeyCreateFromPlan(t *testing.T) {
 		ExpiresAt: types.StringValue(" 2026-12-31T23:59:59Z "),
 	}
 	in = apiKeyCreateFromPlan(padded)
-	if in.ExpiresAt == nil || *in.ExpiresAt != "2026-12-31T23:59:59Z" {
+	if v, err := in.ExpiresAt.Get(); err != nil || v != "2026-12-31T23:59:59Z" {
 		t.Fatalf("expires_at = %+v, want it trimmed", in.ExpiresAt)
 	}
 }
@@ -187,9 +183,9 @@ func TestAPIKeyCreateFromPlan(t *testing.T) {
 func TestGatewayAPIKeyReadToStateRejectsNonGatewayKey(t *testing.T) {
 	t.Parallel()
 	read := &logclient.APIKeyRead{
-		ID:          "11111111-1111-1111-1111-111111111111",
+		Id:          "11111111-1111-1111-1111-111111111111",
 		Name:        "test",
-		Scopes:      []string{"project:write_otlp"},
+		Scopes:      []logclient.OAuthScopeID{"project:write_otlp"},
 		AllProjects: true,
 		Active:      true,
 		CreatedAt:   "2026-01-01T00:00:00Z",

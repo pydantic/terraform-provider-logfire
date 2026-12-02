@@ -10,12 +10,7 @@ import (
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
-type PagerDutyService struct {
-	InstallID          string `json:"install_id"`
-	ServiceID          string `json:"service_id"`
-	PagerDutyServiceID string `json:"pagerduty_service_id"`
-	ServiceName        string `json:"service_name"`
-}
+type PagerDutyService = openapi.PagerDutyServiceView
 
 func (c *APIClient) GetPagerDutyService(ctx context.Context, accountSubdomain, region, pagerDutyServiceID string) (*PagerDutyService, error) {
 	params := &openapi.GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGetParams{
@@ -25,16 +20,7 @@ func (c *APIClient) GetPagerDutyService(ctx context.Context, accountSubdomain, r
 		r := openapi.PagerdutyRegion(region)
 		params.Region = &r
 	}
-	out, err := callOpenAPI[openapi.PagerDutyServiceView](ctx, c, func(server string) (*http.Request, error) {
+	return callOpenAPI[PagerDutyService](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewGetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGetRequest(server, pagerDutyServiceID, params)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &PagerDutyService{
-		InstallID:          out.InstallId,
-		ServiceID:          out.ServiceId,
-		PagerDutyServiceID: out.PagerdutyServiceId,
-		ServiceName:        out.ServiceName,
-	}, nil
 }

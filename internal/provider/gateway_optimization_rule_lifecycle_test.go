@@ -19,6 +19,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -53,7 +54,7 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 		}
 		route := r.Method + " " + r.URL.Path
 		api.requests[route]++
-		var payload logclient.GatewayOptimizationRuleWrite
+		var payload logclient.GatewayOptimizationRuleReplace
 		if r.Method == http.MethodPost || r.Method == http.MethodPut {
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
@@ -79,12 +80,13 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 			}
 		}
 		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, optimizationRulesURL), "/")
+		triggerPattern, _ := payload.TriggerPattern.Get()
 		switch {
-		case payload.TriggerPattern != nil && *payload.TriggerPattern == "uncheckable":
+		case triggerPattern == "uncheckable":
 			w.Header().Set("Retry-After", "30")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"detail":"The pattern could not be checked right now. Try saving again shortly."}`))
-		case r.Method == http.MethodPost && payload.TriggerPattern != nil && *payload.TriggerPattern == "proxy-down":
+		case r.Method == http.MethodPost && triggerPattern == "proxy-down":
 			// A proxy in front of Logfire sends a 503 without the pattern-check detail.
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("upstream connect error"))
@@ -97,10 +99,11 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 				}
 			}
 			rule := &logclient.GatewayOptimizationRuleRead{
-				ID: api.nextID, Source: "user", CreatedAt: "2026-11-25T00:00:00Z", UpdatedAt: "2026-11-25T00:00:00Z",
+				Id: api.nextID, Source: "user", TemplateSlug: nullable.NewNullNullable[string](),
+				CreatedAt: "2026-11-25T00:00:00Z", UpdatedAt: "2026-11-25T00:00:00Z",
 			}
 			applyOptimizationRuleWrite(rule, payload)
-			api.rules[rule.ID] = rule
+			api.rules[rule.Id] = rule
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(rule)
 		case route == "GET "+optimizationRulesURL:
@@ -143,25 +146,47 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 	return server, api
 }
 
-func applyOptimizationRuleWrite(rule *logclient.GatewayOptimizationRuleRead, in logclient.GatewayOptimizationRuleWrite) {
+func applyOptimizationRuleWrite(rule *logclient.GatewayOptimizationRuleRead, in logclient.GatewayOptimizationRuleReplace) {
 	rule.Name, rule.Description, rule.Category, rule.Instruction = in.Name, in.Description, in.Category, in.Instruction
-	rule.MessageRole, rule.TriggerPattern, rule.Priority = in.MessageRole, in.TriggerPattern, in.Priority
-	rule.FailureMode, rule.Action, rule.Enabled, rule.Targets = in.FailureMode, in.Action, in.Enabled, in.Targets
+	rule.TriggerPattern = in.TriggerPattern
+	if in.MessageRole != nil {
+		rule.MessageRole = *in.MessageRole
+	}
+	if in.Priority != nil {
+		rule.Priority = *in.Priority
+	}
+	if in.FailureMode != nil {
+		rule.FailureMode = *in.FailureMode
+	}
+	if in.Action != nil {
+		rule.Action = *in.Action
+	}
+	if in.Enabled != nil {
+		rule.Enabled = *in.Enabled
+	}
+	rule.Targets = make([]logclient.GatewayOptimizationTargetRead, len(in.Targets))
+	for i, t := range in.Targets {
+		rule.Targets[i] = logclient.GatewayOptimizationTargetRead(t)
+	}
 }
 
 // catalogRuleContentChanges returns the fields other than enabled and targets that a write changes on a
 // catalog rule. Logfire refuses such a write with a 409.
-func catalogRuleContentChanges(rule *logclient.GatewayOptimizationRuleRead, in logclient.GatewayOptimizationRuleWrite) []string {
+func catalogRuleContentChanges(rule *logclient.GatewayOptimizationRuleRead, in logclient.GatewayOptimizationRuleReplace) []string {
 	if rule.Source != "builtin" {
 		return nil
 	}
 	var changed []string
+	sameRole := in.MessageRole != nil && rule.MessageRole == *in.MessageRole
+	samePriority := in.Priority != nil && rule.Priority == *in.Priority
+	sameFailureMode := in.FailureMode != nil && rule.FailureMode == *in.FailureMode
+	sameAction := in.Action != nil && rule.Action == *in.Action
 	for name, same := range map[string]bool{
 		"name": rule.Name == in.Name, "description": reflect.DeepEqual(rule.Description, in.Description),
 		"category": rule.Category == in.Category, "instruction": rule.Instruction == in.Instruction,
-		"message_role": rule.MessageRole == in.MessageRole, "priority": rule.Priority == in.Priority,
+		"message_role": sameRole, "priority": samePriority,
 		"trigger_pattern": reflect.DeepEqual(rule.TriggerPattern, in.TriggerPattern),
-		"failure_mode":    rule.FailureMode == in.FailureMode, "action": rule.Action == in.Action,
+		"failure_mode":    sameFailureMode, "action": sameAction,
 	} {
 		if !same {
 			changed = append(changed, name)
@@ -284,10 +309,15 @@ func TestLifecycleGatewayOptimizationRuleBuiltin(t *testing.T) {
 	templateSlug := "concise-answers"
 	description := "From the catalog."
 	api.rules[optimizationBuiltinRuleID] = &logclient.GatewayOptimizationRuleRead{
-		ID: optimizationBuiltinRuleID, Name: "Concise answers", Description: &description, Category: "verbosity",
-		Instruction: "Answer in at most three sentences.", MessageRole: "system", Priority: 50,
-		FailureMode: "fail_open", Action: "transform", Enabled: true, Source: "builtin", TemplateSlug: &templateSlug,
-		Targets:   []logclient.GatewayOptimizationTarget{{EndpointSlug: "support"}},
+		Id: optimizationBuiltinRuleID, Name: "Concise answers", Description: nullable.NewNullableWithValue(description), Category: "verbosity",
+		Instruction: "Answer in at most three sentences.", MessageRole: "system", TriggerPattern: nullable.NewNullNullable[string](), Priority: 50,
+		FailureMode: "fail_open", Action: "transform", Enabled: true, Source: "builtin", TemplateSlug: nullable.NewNullableWithValue(templateSlug),
+		Targets: []logclient.GatewayOptimizationTargetRead{{
+			EndpointSlug:        "support",
+			ModelPattern:        nullable.NewNullNullable[string](),
+			AgentName:           nullable.NewNullNullable[string](),
+			SystemPromptPattern: nullable.NewNullNullable[string](),
+		}},
 		CreatedAt: "2026-11-20T00:00:00Z", UpdatedAt: "2026-11-20T00:00:00Z",
 	}
 	const resourceName = "logfire_gateway_optimization_rule.test"
@@ -401,7 +431,7 @@ func TestLifecycleGatewayOptimizationRuleDeletedOutsideTerraform(t *testing.T) {
 func TestLifecycleGatewayOptimizationRuleCreateConflict(t *testing.T) {
 	t.Parallel()
 	server, api := newOptimizationRuleAPI(t)
-	api.rules[optimizationBuiltinRuleID] = &logclient.GatewayOptimizationRuleRead{ID: optimizationBuiltinRuleID, Name: "Concise answers"}
+	api.rules[optimizationBuiltinRuleID] = &logclient.GatewayOptimizationRuleRead{Id: optimizationBuiltinRuleID, Name: "Concise answers"}
 	resource.Test(t, resource.TestCase{
 		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{{

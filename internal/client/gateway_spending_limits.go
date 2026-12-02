@@ -10,94 +10,58 @@ import (
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
-// GatewaySpendingLimits holds one limit per window in whole US dollars. A nil
-// window has no limit.
-type GatewaySpendingLimits struct {
-	DailyUSD   *int64 `json:"daily_usd"`
-	WeeklyUSD  *int64 `json:"weekly_usd"`
-	MonthlyUSD *int64 `json:"monthly_usd"`
-}
+// GatewaySpendingLimitsRead holds one limit per window in whole US dollars.
+type GatewaySpendingLimitsRead = openapi.GatewaySpendingLimitsRead
+
+// GatewaySpendingLimitsPatch sets or clears each spending-limit window.
+type GatewaySpendingLimitsPatch = openapi.GatewaySpendingLimitsPatch
 
 const (
 	gatewayOrganizationSpendingLimitsPath = "/api/v1/gateway/spending-limits/"
 	gatewaySpendingLimitsMinimumRelease   = "v2026-10-16.01"
 )
 
-func spendingLimitsFromOpenAPI(out *openapi.GatewaySpendingLimitsRead) *GatewaySpendingLimits {
-	int64Ptr := func(p *int) *int64 {
-		if p == nil {
-			return nil
-		}
-		v := int64(*p)
-		return &v
-	}
-	return &GatewaySpendingLimits{
-		DailyUSD:   int64Ptr(nullablePtr(out.DailyUsd)),
-		WeeklyUSD:  int64Ptr(nullablePtr(out.WeeklyUsd)),
-		MonthlyUSD: int64Ptr(nullablePtr(out.MonthlyUsd)),
-	}
-}
-
-func spendingLimitsToOpenAPI(in GatewaySpendingLimits) openapi.GatewaySpendingLimitsPatch {
-	conv := func(v int64) int { return int(v) }
-	return openapi.GatewaySpendingLimitsPatch{
-		DailyUsd:   nullableFromClearedPtr(in.DailyUSD, conv),
-		WeeklyUsd:  nullableFromClearedPtr(in.WeeklyUSD, conv),
-		MonthlyUsd: nullableFromClearedPtr(in.MonthlyUSD, conv),
-	}
-}
-
 // GetGatewayOrganizationSpendingLimits reads the limits of the authenticated
 // organization. That route has no 404 of its own, so a 404 means the instance
 // predates the Gateway spending limits API.
-func (c *APIClient) GetGatewayOrganizationSpendingLimits(ctx context.Context) (*GatewaySpendingLimits, error) {
-	out, err := callOpenAPI[openapi.GatewaySpendingLimitsRead](
+func (c *APIClient) GetGatewayOrganizationSpendingLimits(ctx context.Context) (*GatewaySpendingLimitsRead, error) {
+	out, err := callOpenAPI[GatewaySpendingLimitsRead](
 		ctx, c, openapi.NewGetOrganizationSpendingLimitsV1GatewaySpendingLimitsGetRequest)
 	if err != nil {
 		return nil, unavailableIfNotFound(err, http.MethodGet,
 			gatewayOrganizationSpendingLimitsPath,
 			gatewaySpendingLimitsMinimumRelease, "")
 	}
-	return spendingLimitsFromOpenAPI(out), nil
+	return out, nil
 }
 
-// SetGatewayOrganizationSpendingLimits sends every window, so a nil window
+// SetGatewayOrganizationSpendingLimits sends every window, so a null window
 // removes that limit.
-func (c *APIClient) SetGatewayOrganizationSpendingLimits(ctx context.Context, in GatewaySpendingLimits) (*GatewaySpendingLimits, error) {
-	body := spendingLimitsToOpenAPI(in)
-	out, err := callOpenAPI[openapi.GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
-		return openapi.NewUpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatchRequest(server, body)
+func (c *APIClient) SetGatewayOrganizationSpendingLimits(ctx context.Context, in GatewaySpendingLimitsPatch) (*GatewaySpendingLimitsRead, error) {
+	out, err := callOpenAPI[GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatchRequest(server, in)
 	})
 	if err != nil {
 		return nil, unavailableIfNotFound(err, http.MethodPatch,
 			gatewayOrganizationSpendingLimitsPath,
 			gatewaySpendingLimitsMinimumRelease, "")
 	}
-	return spendingLimitsFromOpenAPI(out), nil
+	return out, nil
 }
 
 // GetGatewayProjectSpendingLimits reads the limits of one project.
-func (c *APIClient) GetGatewayProjectSpendingLimits(ctx context.Context, projectID string) (*GatewaySpendingLimits, error) {
-	out, err := callOpenAPI[openapi.GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
+func (c *APIClient) GetGatewayProjectSpendingLimits(ctx context.Context, projectID string) (*GatewaySpendingLimitsRead, error) {
+	return callOpenAPI[GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewGetProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdGetRequest(server, projectID)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return spendingLimitsFromOpenAPI(out), nil
 }
 
-// SetGatewayProjectSpendingLimits sends every window, so a nil window removes
+// SetGatewayProjectSpendingLimits sends every window, so a null window removes
 // that limit.
-func (c *APIClient) SetGatewayProjectSpendingLimits(ctx context.Context, projectID string, in GatewaySpendingLimits) (*GatewaySpendingLimits, error) {
-	body := spendingLimitsToOpenAPI(in)
-	out, err := callOpenAPI[openapi.GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
-		return openapi.NewUpdateProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdPatchRequest(server, projectID, body)
+func (c *APIClient) SetGatewayProjectSpendingLimits(ctx context.Context, projectID string, in GatewaySpendingLimitsPatch) (*GatewaySpendingLimitsRead, error) {
+	return callOpenAPI[GatewaySpendingLimitsRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdPatchRequest(server, projectID, in)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return spendingLimitsFromOpenAPI(out), nil
 }
 
 // GatewayProjectSpendingLimitsUnavailableError translates a 404 into an upgrade

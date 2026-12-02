@@ -189,7 +189,7 @@ func (c *APIClient) GetGatewayPresidioGuardrail(ctx context.Context, id string) 
 
 // FindGatewayPresidioGuardrailByName returns the organization's Presidio guardrail with the given name.
 func (c *APIClient) FindGatewayPresidioGuardrailByName(ctx context.Context, name string) (*GatewayPresidioGuardrailRead, error) {
-	limit := 1
+	limit := int64(1)
 	params := &openapi.ListGatewayPresidioGuardrailsV1GatewayGuardrailsPresidioGetParams{
 		Name:  &name,
 		Limit: &limit,

@@ -110,38 +110,6 @@ func (c *APIClient) execOpenAPI(
 
 func identity[T any](v T) T { return v }
 
-func nullableStringPtr[T ~string](n nullable.Nullable[T]) *string {
-	v, err := n.Get()
-	if err != nil {
-		return nil
-	}
-	s := string(v)
-	return &s
-}
-
-func nullableOptionalEnum[T ~string](p *string) nullable.Nullable[T] {
-	if p == nil {
-		return nil
-	}
-	return nullable.NewNullableWithValue(T(*p))
-}
-
-func nullableInt64Ptr(n nullable.Nullable[int]) *int64 {
-	v, err := n.Get()
-	if err != nil {
-		return nil
-	}
-	i := int64(v)
-	return &i
-}
-
-func nullableOptionalInt(p *int64) nullable.Nullable[int] {
-	if p == nil {
-		return nil
-	}
-	return nullable.NewNullableWithValue(int(*p))
-}
-
 func nullablePtr[T any](n nullable.Nullable[T]) *T {
 	v, err := n.Get()
 	if err != nil {

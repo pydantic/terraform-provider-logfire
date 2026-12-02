@@ -230,10 +230,21 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			var in logclient.APIKeyCreate
 			_ = json.NewDecoder(r.Body).Decode(&in)
 			api.nextAPIKey++
+			var desc, projID *string
+			if v, err := in.Description.Get(); err == nil {
+				desc = &v
+			}
+			if v, err := in.ProjectId.Get(); err == nil {
+				projID = &v
+			}
+			scopes := make([]string, len(in.Scopes))
+			for i, s := range in.Scopes {
+				scopes[i] = string(s)
+			}
 			key := &testOrgAPIKey{
 				ID:             fmt.Sprintf("11111111-1111-1111-1111-%012d", api.nextAPIKey),
 				OrganizationID: callerOrganization, Name: in.Name,
-				Description: in.Description, Scopes: in.Scopes, ProjectID: in.ProjectID,
+				Description: desc, Scopes: scopes, ProjectID: projID,
 			}
 			if in.Claims != nil {
 				key.Claims = *in.Claims
@@ -258,15 +269,15 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			if in.Description != nil {
 				key.Description = in.Description
 			}
-			if in.Claims != nil && in.Claims.GatewayProxy != nil {
-				if key.Claims.GatewayProxy == nil {
-					key.Claims.GatewayProxy = &logclient.GatewayProxyClaims{}
+			if in.Claims != nil && in.Claims.ProjectGatewayProxy != nil {
+				if key.Claims.ProjectGatewayProxy == nil {
+					key.Claims.ProjectGatewayProxy = &logclient.GatewayProxyClaims{}
 				}
-				if in.Claims.GatewayProxy.SpendingLimitDaily != nil {
-					key.Claims.GatewayProxy.SpendingLimitDaily = in.Claims.GatewayProxy.SpendingLimitDaily
+				if in.Claims.ProjectGatewayProxy.SpendingLimitDaily.IsSpecified() {
+					key.Claims.ProjectGatewayProxy.SpendingLimitDaily = in.Claims.ProjectGatewayProxy.SpendingLimitDaily
 				}
-				if in.Claims.GatewayProxy.CacheEnabled != nil {
-					key.Claims.GatewayProxy.CacheEnabled = in.Claims.GatewayProxy.CacheEnabled
+				if in.Claims.ProjectGatewayProxy.CacheEnabled.IsSpecified() {
+					key.Claims.ProjectGatewayProxy.CacheEnabled = in.Claims.ProjectGatewayProxy.CacheEnabled
 				}
 			}
 			reply(http.StatusOK, apiKeyJSON(key))

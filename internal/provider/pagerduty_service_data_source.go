@@ -92,9 +92,9 @@ func (d *PagerDutyServiceDataSource) Read(ctx context.Context, req datasource.Re
 	state := PagerDutyServiceDataSourceModel{
 		AccountSubdomain:   config.AccountSubdomain,
 		Region:             types.StringValue(region),
-		PagerDutyServiceID: types.StringValue(service.PagerDutyServiceID),
-		InstallID:          types.StringValue(service.InstallID),
-		ServiceID:          types.StringValue(service.ServiceID),
+		PagerDutyServiceID: types.StringValue(service.PagerdutyServiceId),
+		InstallID:          types.StringValue(service.InstallId),
+		ServiceID:          types.StringValue(service.ServiceId),
 		ServiceName:        types.StringValue(service.ServiceName),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

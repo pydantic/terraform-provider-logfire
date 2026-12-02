@@ -37,7 +37,7 @@ type AlertRead struct {
 	HasMatches         *bool               `json:"has_matches,omitempty"`
 	HasErrors          *bool               `json:"has_errors,omitempty"`
 	Result             json.RawMessage     `json:"result,omitempty"`
-	ResultLength       *int                `json:"result_length,omitempty"`
+	ResultLength       *int64              `json:"result_length,omitempty"`
 	// InstancePolicy is nil when the alert evaluates its whole result as one,
 	// and on a Logfire release that predates instance policies.
 	InstancePolicy *AlertInstancePolicy `json:"instance_policy"`
@@ -114,10 +114,10 @@ func alertChannelAssignmentsToOpenAPI(assignments []ChannelAssignment) []openapi
 func alertInstancePolicyToOpenAPI(p AlertInstancePolicy) openapi.AlertInstancePolicy {
 	return openapi.AlertInstancePolicy{
 		IdentityColumns: p.IdentityColumns,
-		PendingRuns:     int(p.PendingRuns),
-		MissingRuns:     int(p.MissingRuns),
+		PendingRuns:     p.PendingRuns,
+		MissingRuns:     p.MissingRuns,
 		MissingBehavior: openapi.AlertInstancePolicyMissingBehavior(p.MissingBehavior),
-		ContinuityRuns:  int(p.ContinuityRuns),
+		ContinuityRuns:  p.ContinuityRuns,
 	}
 }
 
@@ -128,10 +128,10 @@ func alertInstancePolicyFromOpenAPI(n nullable.Nullable[openapi.AlertInstancePol
 	}
 	return &AlertInstancePolicy{
 		IdentityColumns: p.IdentityColumns,
-		PendingRuns:     int64(p.PendingRuns),
-		MissingRuns:     int64(p.MissingRuns),
+		PendingRuns:     p.PendingRuns,
+		MissingRuns:     p.MissingRuns,
 		MissingBehavior: string(p.MissingBehavior),
-		ContinuityRuns:  int64(p.ContinuityRuns),
+		ContinuityRuns:  p.ContinuityRuns,
 	}
 }
 
