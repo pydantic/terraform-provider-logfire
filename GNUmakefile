@@ -12,6 +12,9 @@ lint:
 generate:
 	cd tools; go generate ./...
 
+generate-openapi:
+	cd tools && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen -config ../internal/client/openapi/oapi-codegen.yaml ../openapi/api.json
+
 fmt:
 	gofmt -s -w -e .
 
@@ -24,4 +27,4 @@ test-e2e:
 testacc:
 	TF_ACC=1 go test -v -cover -timeout 120m ./...
 
-.PHONY: fmt lint test test-e2e testacc build install generate
+.PHONY: fmt lint test test-e2e testacc build install generate generate-openapi

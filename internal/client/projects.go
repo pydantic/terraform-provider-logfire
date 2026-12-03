@@ -6,45 +6,42 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
-type ProjectRead struct {
-	ID               string  `json:"id"`
-	ProjectName      string  `json:"project_name"`
-	Description      *string `json:"description"`
-	Visibility       string  `json:"visibility"`
-	OrganizationName string  `json:"organization_name"`
-	CreatedAt        string  `json:"created_at"`
-}
-
-type ProjectCreate struct {
-	ProjectName string  `json:"project_name"`
-	Description *string `json:"description,omitempty"`
-	Visibility  *string `json:"visibility,omitempty"`
-}
-
-type ProjectUpdate struct {
-	ProjectName *string               `json:"project_name,omitempty"`
-	Description NullableField[string] `json:"description,omitzero"`
-	Visibility  NullableField[string] `json:"visibility,omitzero"`
-}
+type (
+	ProjectRead             = openapi.ProjectRead
+	ProjectCreate           = openapi.ProjectCreate
+	ProjectCreateVisibility = openapi.ProjectCreateVisibility
+	ProjectUpdate           = openapi.ProjectUpdate
+	ProjectUpdateVisibility = openapi.ProjectUpdateVisibility
+)
 
 func (c *APIClient) CreateProject(ctx context.Context, in ProjectCreate) (*ProjectRead, error) {
-	return create[ProjectRead](ctx, c, apiPath("projects"), in, http.StatusCreated, http.StatusOK)
+	return createOpenAPI[ProjectRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateProjectV1ProjectsPostRequest(server, in)
+	}, http.StatusCreated, http.StatusOK)
 }
 
 func (c *APIClient) GetProject(ctx context.Context, id string) (*ProjectRead, error) {
-	return request[ProjectRead](ctx, c, http.MethodGet, apiPath("projects", id), nil)
+	return callOpenAPI[ProjectRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetProjectInfoV1ProjectsProjectIdGetRequest(server, id)
+	})
 }
 
 func (c *APIClient) UpdateProject(ctx context.Context, id string, in ProjectUpdate) (*ProjectRead, error) {
-	return request[ProjectRead](ctx, c, http.MethodPut, apiPath("projects", id), in)
+	return callOpenAPI[ProjectRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateProjectV1ProjectsProjectIdPutRequest(server, id, in)
+	})
 }
 
 func (c *APIClient) DeleteProject(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("projects", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteProjectV1ProjectsProjectIdDeleteRequest(server, id)
+	})
 }
 
 func (c *APIClient) ListProjects(ctx context.Context) ([]ProjectRead, error) {
-	return list[ProjectRead](ctx, c, apiPath("projects"))
+	return listOpenAPI[ProjectRead](ctx, c, openapi.NewListProjectsV1ProjectsGetRequest)
 }

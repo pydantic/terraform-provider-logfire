@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // gatewayOptimizationRulesPath is the rule collection route. It has no 404 of
@@ -23,81 +25,57 @@ const gatewayOptimizationRulesMinimumRelease = "v2026-11-27.01"
 // rule changed while it saved the request.
 const replaceBusyAttempts = 3
 
-// GatewayOptimizationTarget selects the Gateway requests that an optimization
-// rule applies to. A nil pattern or agent name matches every request on the
-// endpoint.
-type GatewayOptimizationTarget struct {
-	EndpointSlug        string  `json:"endpoint_slug"`
-	ModelPattern        *string `json:"model_pattern"`
-	AgentName           *string `json:"agent_name"`
-	SystemPromptPattern *string `json:"system_prompt_pattern"`
-}
-
-// GatewayOptimizationRuleWrite is the complete desired state of a rule. Create
-// and replace send the same body.
-type GatewayOptimizationRuleWrite struct {
-	Name           string                      `json:"name"`
-	Description    *string                     `json:"description"`
-	Category       string                      `json:"category"`
-	Instruction    string                      `json:"instruction"`
-	MessageRole    string                      `json:"message_role"`
-	TriggerPattern *string                     `json:"trigger_pattern"`
-	Priority       int64                       `json:"priority"`
-	FailureMode    string                      `json:"failure_mode"`
-	Action         string                      `json:"action"`
-	Enabled        bool                        `json:"enabled"`
-	Targets        []GatewayOptimizationTarget `json:"targets"`
-}
-
-// GatewayOptimizationRuleRead is the public optimization rule representation.
-type GatewayOptimizationRuleRead struct {
-	ID             string                      `json:"id"`
-	Name           string                      `json:"name"`
-	Description    *string                     `json:"description"`
-	Category       string                      `json:"category"`
-	Instruction    string                      `json:"instruction"`
-	MessageRole    string                      `json:"message_role"`
-	TriggerPattern *string                     `json:"trigger_pattern"`
-	Priority       int64                       `json:"priority"`
-	FailureMode    string                      `json:"failure_mode"`
-	Action         string                      `json:"action"`
-	Enabled        bool                        `json:"enabled"`
-	Source         string                      `json:"source"`
-	TemplateSlug   *string                     `json:"template_slug"`
-	Targets        []GatewayOptimizationTarget `json:"targets"`
-	CreatedAt      string                      `json:"created_at"`
-	UpdatedAt      string                      `json:"updated_at"`
-}
-
-// GatewayOptimizationRulesPage is one page of the keyset-paginated rule list.
-type GatewayOptimizationRulesPage struct {
-	Rules      []GatewayOptimizationRuleRead `json:"rules"`
-	NextCursor *string                       `json:"next_cursor"`
-}
+type (
+	GatewayOptimizationAction      = openapi.GatewayOptimizationAction
+	GatewayOptimizationCategory    = openapi.GatewayOptimizationCategory
+	GatewayOptimizationFailureMode = openapi.GatewayOptimizationFailureMode
+	GatewayOptimizationMessageRole = openapi.GatewayOptimizationMessageRole
+	GatewayOptimizationTargetInput = openapi.PublicGatewayOptimizationTargetInput
+	GatewayOptimizationTargetRead  = openapi.PublicGatewayOptimizationTargetRead
+	GatewayOptimizationRuleCreate  = openapi.PublicGatewayOptimizationRuleCreate
+	GatewayOptimizationRuleReplace = openapi.PublicGatewayOptimizationRuleReplace
+	GatewayOptimizationRuleRead    = openapi.PublicGatewayOptimizationRuleRead
+	GatewayOptimizationRulesPage   = openapi.PublicGatewayOptimizationRulesPage
+)
 
 // CreateGatewayOptimizationRule sends one create attempt because POST is not
 // idempotent.
-func (c *APIClient) CreateGatewayOptimizationRule(ctx context.Context, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
-	out, err := create[GatewayOptimizationRuleRead](
-		ctx, c, gatewayOptimizationRulesPath, in, http.StatusCreated)
-	return out, unavailableIfNotFound(err, http.MethodPost,
-		gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease, "")
+func (c *APIClient) CreateGatewayOptimizationRule(ctx context.Context, in GatewayOptimizationRuleCreate) (*GatewayOptimizationRuleRead, error) {
+	out, err := createOpenAPI[GatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostRequest(server, in)
+	}, http.StatusCreated)
+	if err != nil {
+		return nil, unavailableIfNotFound(err, http.MethodPost,
+			gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease, "")
+	}
+	return out, nil
 }
 
 // GetGatewayOptimizationRule reads a rule of the authenticated organization.
 func (c *APIClient) GetGatewayOptimizationRule(ctx context.Context, id string) (*GatewayOptimizationRuleRead, error) {
-	return request[GatewayOptimizationRuleRead](
-		ctx, c, http.MethodGet, apiPath("gateway", "optimization-rules", id), nil)
+	return callOpenAPI[GatewayOptimizationRuleRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdGetRequest(server, id)
+	})
 }
 
 // FindGatewayOptimizationRuleByName returns the organization's rule with the
 // given name. The list filters by the exact name, and a name is unique in an
 // organization.
 func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name string) (*GatewayOptimizationRuleRead, error) {
-	return findByQuery[GatewayOptimizationRulesPage](ctx, c,
-		gatewayOptimizationRulesPath, "name", name, gatewayOptimizationRulesMinimumRelease,
+	limit := int64(1)
+	params := &openapi.ListGatewayOptimizationRulesV1GatewayOptimizationRulesGetParams{
+		Name:  &name,
+		Limit: &limit,
+	}
+	return findOneOpenAPI(
+		ctx, c,
+		gatewayOptimizationRulesPath, gatewayOptimizationRulesMinimumRelease,
 		fmt.Sprintf("Gateway optimization rule named %q not found in the credential's organization", name),
-		func(p *GatewayOptimizationRulesPage) []GatewayOptimizationRuleRead { return p.Rules })
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayOptimizationRulesV1GatewayOptimizationRulesGetRequest(server, params)
+		},
+		func(p *GatewayOptimizationRulesPage) []GatewayOptimizationRuleRead { return p.Rules },
+	)
 }
 
 // ReplaceGatewayOptimizationRule stores the complete desired state of a rule,
@@ -106,14 +84,15 @@ func (c *APIClient) FindGatewayOptimizationRuleByName(ctx context.Context, name 
 // succeeds, so the client waits and sends it again, a bounded number of times.
 // The other 409 answers carry no Retry-After header, and the client does not
 // retry them.
-func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleWrite) (*GatewayOptimizationRuleRead, error) {
+func (c *APIClient) ReplaceGatewayOptimizationRule(ctx context.Context, id string, in GatewayOptimizationRuleReplace) (*GatewayOptimizationRuleRead, error) {
 	ctx = withRetrySkip(ctx, isGatewayPatternCheckResponse)
-	path := apiPath("gateway", "optimization-rules", id)
 	for attempt := 1; ; attempt++ {
-		out := new(GatewayOptimizationRuleRead)
-		resp, err := c.doJSON(ctx, http.MethodPut, path, in, out, http.StatusOK)
+		var out GatewayOptimizationRuleRead
+		resp, err := c.runOpenAPI(ctx, func(server string) (*http.Request, error) {
+			return openapi.NewReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutRequest(server, id, in)
+		}, &out, http.StatusOK)
 		if err == nil {
-			return out, nil
+			return &out, nil
 		}
 		delay, busy := busyRetryAfter(resp, err)
 		if !busy || attempt >= replaceBusyAttempts {
@@ -150,5 +129,7 @@ func busyRetryAfter(resp *http.Response, err error) (time.Duration, bool) {
 
 // DeleteGatewayOptimizationRule idempotently deletes a rule and its targets.
 func (c *APIClient) DeleteGatewayOptimizationRule(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "optimization-rules", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdDeleteRequest(server, id)
+	})
 }

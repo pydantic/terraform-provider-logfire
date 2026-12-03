@@ -337,7 +337,7 @@ func TestGatewayGuardrailConnectionErrorsOmitToken(t *testing.T) {
 	// The fake API stores no token for a failed create, so it stores one here
 	// for the PATCH without auth to repeat.
 	api.Lock()
-	api.connections["018f45c0-3cab-7b2f-a8f7-000000000001"] = &logclient.GatewayGuardrailConnectionRead{ID: "018f45c0-3cab-7b2f-a8f7-000000000001"}
+	api.connections["018f45c0-3cab-7b2f-a8f7-000000000001"] = &logclient.GatewayGuardrailConnectionRead{Id: "018f45c0-3cab-7b2f-a8f7-000000000001"}
 	api.tokens["018f45c0-3cab-7b2f-a8f7-000000000001"] = token
 	api.Unlock()
 	timeout := int64(3000)

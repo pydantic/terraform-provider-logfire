@@ -23,6 +23,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -91,11 +92,12 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 }
 
 func projectReadToModel(p *logclient.ProjectRead, m *ProjectModel) {
-	m.ID = types.StringValue(p.ID)
+	m.ID = types.StringValue(p.Id)
 	m.Organization = stringOrNull(&p.OrganizationName)
 	m.Name = types.StringValue(p.ProjectName)
-	m.Description = stringOrNull(p.Description)
-	m.Visibility = stringOrNull(&p.Visibility)
+	m.Description = nullableStringOrNull(p.Description)
+	visibility := string(p.Visibility)
+	m.Visibility = stringOrNull(&visibility)
 }
 
 func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -120,11 +122,15 @@ func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest
 		organizationID = types.StringValue(id)
 	}
 
-	out, err := client.CreateProject(ctx, logclient.ProjectCreate{
+	createReq := logclient.ProjectCreate{
 		ProjectName: plan.Name.ValueString(),
-		Description: plan.Description.ValueStringPointer(),
-		Visibility:  plan.Visibility.ValueStringPointer(),
-	})
+		Description: optionalNullableString(plan.Description),
+	}
+	if v := plan.Visibility.ValueStringPointer(); v != nil {
+		vis := logclient.ProjectCreateVisibility(*v)
+		createReq.Visibility = &vis
+	}
+	out, err := client.CreateProject(ctx, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Create project failed", err.Error())
 		return
@@ -169,7 +175,7 @@ func (r *ProjectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		// was deleted with its projects. The ID tells which.
 		id := state.OrganizationID.ValueString()
 		current, lookupErr := findOrganization(ctx, r.client,
-			func(o logclient.OrganizationRead) bool { return o.ID == id })
+			func(o logclient.OrganizationRead) bool { return o.Id == id })
 		switch {
 		case lookupErr != nil:
 			resp.Diagnostics.AddError("Read project failed", fmt.Sprintf(
@@ -220,13 +226,13 @@ func (r *ProjectResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	payload := logclient.ProjectUpdate{ProjectName: plan.Name.ValueStringPointer()}
+	payload := logclient.ProjectUpdate{ProjectName: optionalNullableString(plan.Name)}
 	if !plan.Description.Equal(state.Description) {
 		// The API clears a description when it gets an empty string.
-		payload.Description = logclient.NullableFieldValue(plan.Description.ValueString())
+		payload.Description = nullable.NewNullableWithValue(plan.Description.ValueString())
 	}
 	if !plan.Visibility.Equal(state.Visibility) {
-		payload.Visibility = logclient.NullableFieldValue(plan.Visibility.ValueString())
+		payload.Visibility = nullable.NewNullableWithValue(logclient.ProjectUpdateVisibility(plan.Visibility.ValueString()))
 	}
 
 	client := r.clientFor(plan.Organization, state.OrganizationID)
@@ -290,7 +296,7 @@ func ownProjectGone(ctx context.Context, c *logclient.APIClient, projectID, orga
 	}
 	list, err := c.ListProjects(ctx)
 	return err == nil && !slices.ContainsFunc(list, func(p logclient.ProjectRead) bool {
-		return p.ID == projectID || p.OrganizationName != organization
+		return p.Id == projectID || p.OrganizationName != organization
 	})
 }
 
@@ -383,7 +389,7 @@ func (r *ProjectResource) findProject(ctx context.Context, org, name string) (st
 		ownListed = ownListed || (i == 0 && err == nil)
 		for _, project := range list {
 			if project.ProjectName == name && project.OrganizationName == org {
-				return project.ID, c, nil
+				return project.Id, c, nil
 			}
 		}
 	}
@@ -432,7 +438,7 @@ func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	name := plan.Organization.ValueString()
 	found, err := findOrganization(ctx, r.client,
 		func(o logclient.OrganizationRead) bool { return o.OrganizationName == name })
-	if err != nil || found == nil || found.ID == state.OrganizationID.ValueString() {
+	if err != nil || found == nil || found.Id == state.OrganizationID.ValueString() {
 		return
 	}
 	// The replacement deletes the project before it creates the new one, so
@@ -447,7 +453,7 @@ func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	// name for that organization, its own or a new one after a rename, is no move.
 	nameTaken := false
 	for _, p := range existing {
-		if p.ID == state.ID.ValueString() {
+		if p.Id == state.ID.ValueString() {
 			return
 		}
 		nameTaken = nameTaken || p.ProjectName == plan.Name.ValueString()
@@ -489,7 +495,7 @@ func (r *ProjectResource) organizationID(ctx context.Context, name, summary stri
 		diags.AddError(summary, fmt.Sprintf(
 			"Organization %q does not exist on this instance.", name))
 	default:
-		return found.ID, true
+		return found.Id, true
 	}
 	return "", false
 }

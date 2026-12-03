@@ -8,18 +8,22 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const groupMappingsPath = "/api/v1/instance/group-mappings/"
 
+type GroupMappingsStatus = openapi.GroupOrganizationMappingStatusReadApiMappingStatus
+
 const (
 	// GroupMappingsStatusActive means the stored mapping is the one that
 	// sign-in uses.
-	GroupMappingsStatusActive = "active"
+	GroupMappingsStatusActive GroupMappingsStatus = "active"
 	// GroupMappingsStatusOverriddenByEnvironment means the Helm value
 	// groupOrganizationMapping is set, so the stored mapping is not used and
 	// the API refuses writes.
-	GroupMappingsStatusOverriddenByEnvironment = "overridden_by_environment"
+	GroupMappingsStatusOverriddenByEnvironment GroupMappingsStatus = "overridden_by_environment"
 )
 
 // The instance answers a route this old without api_mapping_status and
@@ -30,34 +34,13 @@ const (
 	groupMappingsMinimumChart   = "logfire-0.13.36"
 )
 
-type GroupMappingProjectRole struct {
-	ProjectName string `json:"project_name"`
-	Role        string `json:"role"`
-}
-
-type GroupMappingOrganizationRole struct {
-	OrganizationName string                    `json:"organization_name"`
-	Role             string                    `json:"role"`
-	ProjectRoles     []GroupMappingProjectRole `json:"project_roles"`
-}
-
-type GroupMapping struct {
-	GroupID           string                         `json:"group_id"`
-	OrganizationRoles []GroupMappingOrganizationRole `json:"organization_roles"`
-}
-
-type GroupMappingsRead struct {
-	GroupOrganizationMapping []GroupMapping `json:"group_organization_mapping"`
-	APIMappingStatus         string         `json:"api_mapping_status"`
-}
-
-// groupMappingsAnswer decodes a read or write answer. The instance always sends
-// the list, so a nil pointer means the answer came from something else, such as
-// a proxy.
-type groupMappingsAnswer struct {
-	GroupOrganizationMapping *[]GroupMapping `json:"group_organization_mapping"`
-	APIMappingStatus         string          `json:"api_mapping_status"`
-}
+type (
+	GroupMappingProjectRole      = openapi.ProjectRoleDefinition
+	GroupMappingOrganizationRole = openapi.OrganizationRoleDefinition
+	GroupMapping                 = openapi.GroupOrganizationMapping
+	GroupMappingsRead            = openapi.GroupOrganizationMappingStatusRead
+	GroupMappingsUpdate          = openapi.GroupOrganizationMappingUpdate
+)
 
 func errGroupMappingsMissing(method string) error {
 	return fmt.Errorf("the answer to %s %s has no group_organization_mapping, so it did not come from the Logfire API. Check that base_url reaches the instance without a proxy or redirect that rewrites it",
@@ -80,8 +63,8 @@ func (e *GroupMappingsInvalidError) Error() string { return e.Detail }
 // GetGroupMappings reads the stored mapping and whether the Helm value
 // overrides it.
 func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, error) {
-	out, err := request[groupMappingsAnswer](
-		ctx, c, http.MethodGet, groupMappingsPath, nil)
+	out, err := callOpenAPI[GroupMappingsRead](
+		ctx, c, openapi.NewGetGroupMappingsV1InstanceGroupMappingsGetRequest)
 	if err != nil {
 		// The collection route has no item ID, so a 404 means that the route is
 		// missing.
@@ -89,22 +72,14 @@ func (c *APIClient) GetGroupMappings(ctx context.Context) (*GroupMappingsRead, e
 			groupMappingsPath, groupMappingsMinimumRelease,
 			groupMappingsMinimumChart)
 	}
-	if out.APIMappingStatus == "" {
+	if out.ApiMappingStatus == "" {
 		return nil, fmt.Errorf("this Logfire instance does not report api_mapping_status, so the provider cannot tell whether the Helm value groupOrganizationMapping overrides the API. This requires Logfire %s or newer (Helm chart %s or newer). Upgrade the instance, or manage the group mapping with the Helm value until then",
 			groupMappingsMinimumRelease, groupMappingsMinimumChart)
 	}
 	if out.GroupOrganizationMapping == nil {
 		return nil, errGroupMappingsMissing(http.MethodGet)
 	}
-	return &GroupMappingsRead{
-		GroupOrganizationMapping: *out.GroupOrganizationMapping,
-		APIMappingStatus:         out.APIMappingStatus,
-	}, nil
-}
-
-// GroupMappingsUpdate is the request body for replacing the stored mapping.
-type GroupMappingsUpdate struct {
-	GroupOrganizationMapping []GroupMapping `json:"group_organization_mapping"`
+	return out, nil
 }
 
 // SetGroupMappings replaces the whole stored mapping and returns what the
@@ -114,9 +89,12 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 	if mapping == nil {
 		mapping = []GroupMapping{}
 	}
-	body := GroupMappingsUpdate{GroupOrganizationMapping: mapping}
-	out, err := request[groupMappingsAnswer](
-		ctx, c, http.MethodPut, groupMappingsPath, body)
+	body := GroupMappingsUpdate{
+		GroupOrganizationMapping: mapping,
+	}
+	out, err := callOpenAPI[openapi.GroupOrganizationMappingRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGroupMappingsV1InstanceGroupMappingsPutRequest(server, body)
+	})
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
@@ -137,5 +115,5 @@ func (c *APIClient) SetGroupMappings(ctx context.Context, mapping []GroupMapping
 	if out.GroupOrganizationMapping == nil {
 		return nil, errGroupMappingsMissing(http.MethodPut)
 	}
-	return *out.GroupOrganizationMapping, nil
+	return out.GroupOrganizationMapping, nil
 }

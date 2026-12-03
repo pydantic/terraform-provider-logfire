@@ -34,7 +34,7 @@ func TestNoContentAnswerNeedsNoBody(t *testing.T) {
 		return stubResponse(req, http.StatusNoContent, ""), nil
 	})
 	var out struct{}
-	if _, err := c.doJSON(t.Context(), http.MethodPatch, "/x/", nil, &out, http.StatusNoContent); err != nil {
+	if err := c.doJSON(t.Context(), http.MethodPatch, "/x/", nil, &out, http.StatusNoContent); err != nil {
 		t.Fatalf("a 204 with an output to fill must succeed: %v", err)
 	}
 }

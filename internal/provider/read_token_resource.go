@@ -16,20 +16,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
 // tokenResource implements logfire_read_token and logfire_write_token, which
-// differ only in the client calls behind them. The client returns the same
-// shape for both kinds, so the write calls convert to the read types.
+// differ only in the client calls behind them.
 type tokenResource struct {
 	configured
 	kind   string
 	create func(ctx context.Context, c *logclient.APIClient, projectID string,
-		expiresAt *string) (*logclient.ReadToken, error)
-	// find returns nil when the project has no token with that ID.
+		expiresAt nullable.Nullable[string], prior tokenModel) (tokenModel, error)
+	// find returns found=false when the project has no token with that ID.
 	find func(ctx context.Context, c *logclient.APIClient, projectID,
-		tokenID string) (*logclient.ReadToken, error)
+		tokenID string, prior tokenModel) (tokenModel, bool, error)
 	remove func(ctx context.Context, c *logclient.APIClient, projectID,
 		tokenID string) error
 }
@@ -50,14 +50,26 @@ func NewReadTokenResource() resource.Resource {
 	return &tokenResource{
 		kind: "read",
 		create: func(ctx context.Context, c *logclient.APIClient,
-			projectID string, expiresAt *string) (*logclient.ReadToken, error) {
-			return c.CreateReadToken(ctx, projectID,
+			projectID string, expiresAt nullable.Nullable[string], prior tokenModel) (tokenModel, error) {
+			out, err := c.CreateReadToken(ctx, projectID,
 				logclient.CreateReadTokenInput{ExpiresAt: expiresAt})
+			if err != nil {
+				return tokenModel{}, err
+			}
+			return createdTokenToModel(out.Id, out.ProjectId, out.CreatedAt, out.Token, out.Description, out.ExpiresAt, prior), nil
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
-			projectID, tokenID string) (*logclient.ReadToken, error) {
+			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
 			items, err := c.ListReadTokens(ctx, projectID)
-			return findToken(items, tokenID), err
+			if err != nil {
+				return tokenModel{}, false, err
+			}
+			for _, t := range items {
+				if t.Id == tokenID {
+					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
+				}
+			}
+			return tokenModel{}, false, nil
 		},
 		remove: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string) error {
@@ -66,35 +78,34 @@ func NewReadTokenResource() resource.Resource {
 	}
 }
 
-// findToken returns the token with the given ID as a read token.
-func findToken[T logclient.ReadToken | logclient.WriteToken](items []T, id string) *logclient.ReadToken {
-	for _, item := range items {
-		if t := logclient.ReadToken(item); t.ID == id {
-			return &t
-		}
+func createdTokenToModel(id, projectID, createdAt, token string, description, expiresAt nullable.Nullable[string], prior tokenModel) tokenModel {
+	return tokenModel{
+		ID:            types.StringValue(id),
+		ProjectID:     stringOr(projectID, prior.ProjectID),
+		Description:   nullableStringValue(description),
+		Token:         types.StringValue(token),
+		CreatedAt:     stringOr(createdAt, prior.CreatedAt),
+		ExpiresAt:     nullableStringValue(expiresAt),
+		ProjectName:   prior.ProjectName,
+		CreatedByName: prior.CreatedByName,
+		TokenPrefix:   prior.TokenPrefix,
 	}
-	return nil
 }
 
-// tokenToModel maps a token into state. Values the API leaves out keep what
-// prior holds: Terraform learns the secret only when the token is created.
-func tokenToModel(t *logclient.ReadToken, prior tokenModel) tokenModel {
+func listedTokenToModel(id, projectID, createdAt, projectName, tokenPrefix string, description, expiresAt, createdByName nullable.Nullable[string], prior tokenModel) tokenModel {
 	model := tokenModel{
-		ID:            types.StringValue(t.ID),
-		ProjectID:     stringOr(t.ProjectID, prior.ProjectID),
-		Description:   types.StringPointerValue(t.Description),
+		ID:            types.StringValue(id),
+		ProjectID:     stringOr(projectID, prior.ProjectID),
+		Description:   nullableStringValue(description),
 		Token:         prior.Token,
-		CreatedAt:     stringOr(t.CreatedAt, prior.CreatedAt),
-		ExpiresAt:     types.StringPointerValue(t.ExpiresAt),
-		ProjectName:   stringOr(t.ProjectName, prior.ProjectName),
+		CreatedAt:     stringOr(createdAt, prior.CreatedAt),
+		ExpiresAt:     nullableStringValue(expiresAt),
+		ProjectName:   stringOr(projectName, prior.ProjectName),
 		CreatedByName: prior.CreatedByName,
-		TokenPrefix:   stringOr(t.TokenPrefix, prior.TokenPrefix),
+		TokenPrefix:   stringOr(tokenPrefix, prior.TokenPrefix),
 	}
-	if t.Token != nil {
-		model.Token = types.StringValue(*t.Token)
-	}
-	if t.CreatedByName != nil {
-		model.CreatedByName = types.StringValue(*t.CreatedByName)
+	if v, err := createdByName.Get(); err == nil {
+		model.CreatedByName = types.StringValue(v)
 	}
 	return model
 }
@@ -182,14 +193,17 @@ func (r *tokenResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 
-	out, err := r.create(ctx, r.client, plan.ProjectID.ValueString(),
-		expiresAtPointer(plan.ExpiresAt))
+	var expiresAt nullable.Nullable[string]
+	if p := expiresAtPointer(plan.ExpiresAt); p != nil {
+		expiresAt = nullable.NewNullableWithValue(*p)
+	}
+	state, err := r.create(ctx, r.client, plan.ProjectID.ValueString(),
+		expiresAt, tokenModel{ProjectID: plan.ProjectID})
 	if err != nil {
 		resp.Diagnostics.AddError("Create "+r.kind+" token failed", err.Error())
 		return
 	}
 
-	state := tokenToModel(out, tokenModel{ProjectID: plan.ProjectID})
 	tflog.Trace(ctx, "created "+r.kind+" token", map[string]any{
 		"id": state.ID.ValueString(), "project_id": state.ProjectID.ValueString(),
 	})
@@ -208,7 +222,7 @@ func (r *tokenResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	}
 
 	projectID := state.ProjectID.ValueString()
-	found, err := r.find(ctx, r.client, projectID, state.ID.ValueString())
+	newState, found, err := r.find(ctx, r.client, projectID, state.ID.ValueString(), state)
 	if err != nil {
 		if projectMissing(ctx, r.client, projectID, err) {
 			resp.State.RemoveResource(ctx)
@@ -217,12 +231,11 @@ func (r *tokenResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		resp.Diagnostics.AddError("List "+r.kind+" tokens failed", err.Error())
 		return
 	}
-	if found == nil {
+	if !found {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 
-	newState := tokenToModel(found, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 

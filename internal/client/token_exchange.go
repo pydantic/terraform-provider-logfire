@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const (
@@ -258,7 +260,10 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 // postTokenExchange posts a form-encoded body and decodes a JSON response,
 // sharing the transport chain (rate limiting, retries) with doJSON. No
 // Authorization header is set: the token endpoint authenticates through the
-// request body.
+// request body. It uses the generated request builder with raw form bytes
+// because the public OpenAPI schema for /oauth/token omits the RFC 8693
+// token-exchange form fields (subject_token, subject_token_type, audience,
+// expires_in).
 //
 // A failed answer with the RFC 6749 flat envelope becomes an OAuthTokenError. A
 // 404 without it means the instance does not serve the exchange. Any other
@@ -267,11 +272,12 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 // must never look like one.
 func (c *APIClient) postTokenExchange(ctx context.Context, form url.Values, out *tokenExchangeResponse) error {
 	body := strings.NewReader(form.Encode())
-	req, err := c.newRequest(ctx, http.MethodPost, tokenExchangePath, body)
+	req, err := openapi.NewOauthTokenOauthTokenPostRequestWithBody(
+		c.openapiServer(), nil, "application/x-www-form-urlencoded", body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req = req.WithContext(ctx)
 
 	resp, err := c.send(req, http.StatusOK)
 	var apiErr *APIError
@@ -310,26 +316,47 @@ func (c *APIClient) postTokenExchange(ctx context.Context, form url.Values, out 
 	return nil
 }
 
-// withOrganizationContext runs the call with a valid token for orgName,
-// retrying once with a fresh exchange when the server rejects the token with
-// 401.
-func (c *APIClient) withOrganizationContext(ctx context.Context, orgName, method, path string, in, out any, expectedStatus ...int) (*http.Response, error) {
-	ctx = withRateLimitScope(ctx, "org:"+strings.ToLower(orgName))
-	token, err := c.organizationContextToken(ctx, orgName, "")
+// withOrganizationContextRequest runs a prepared request with a valid token
+// for orgName, retrying once with a fresh exchange when the server rejects the
+// token with 401.
+func (c *APIClient) withOrganizationContextRequest(
+	ctx context.Context,
+	orgName string,
+	firstReq *http.Request,
+	build func(context.Context) (*http.Request, error),
+	expectedStatus ...int,
+) (*http.Response, error) {
+	orgCtx := withRateLimitScope(ctx, "org:"+strings.ToLower(orgName))
+	token, err := c.organizationContextToken(orgCtx, orgName, "")
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.doJSONAuthorized(
-		ctx, token, method, path, in, out, expectedStatus...)
+	sendAttempt := func(req *http.Request, tok string) (*http.Response, error) {
+		req = req.WithContext(orgCtx)
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		return c.send(req, expectedStatus...)
+	}
+	if firstReq == nil {
+		firstReq, err = build(orgCtx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	resp, err := sendAttempt(firstReq, token)
 	if err == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
 		return resp, err
 	}
-	token, err = c.organizationContextToken(ctx, orgName, token)
+	token, err = c.organizationContextToken(orgCtx, orgName, token)
 	if err != nil {
 		return nil, err
 	}
-	return c.doJSONAuthorized(
-		ctx, token, method, path, in, out, expectedStatus...)
+	retryReq, err := build(orgCtx)
+	if err != nil {
+		return nil, err
+	}
+	return sendAttempt(retryReq, token)
 }
 
 // GetOrganizationContext reads the organization named orgName through the
@@ -337,28 +364,21 @@ func (c *APIClient) withOrganizationContext(ctx context.Context, orgName, method
 // An invalid_target error (IsInvalidTargetError) or a 404 (IsNotFoundError)
 // means the organization no longer exists.
 func (c *APIClient) GetOrganizationContext(ctx context.Context, orgName string) (*OrganizationRead, error) {
-	var out OrganizationRead
-	if _, err := c.withOrganizationContext(ctx, orgName, http.MethodGet,
-		organizationContextPath, nil, &out, http.StatusOK); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return c.ForOrganization(orgName).getCurrentOrganization(ctx)
 }
 
 // UpdateOrganizationContext updates the organization named orgName through the
 // org-context route. The audience (orgName) must be the organization's
 // current name: a rename is delivered in the payload, not in the audience.
 func (c *APIClient) UpdateOrganizationContext(ctx context.Context, orgName string, in OrganizationUpdate) (*OrganizationRead, error) {
-	var out OrganizationRead
-	_, err := c.withOrganizationContext(ctx, orgName, http.MethodPut,
-		organizationContextPath, in, &out, http.StatusOK)
+	out, err := c.ForOrganization(orgName).updateCurrentOrganization(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	if out.OrganizationName != orgName {
 		c.forgetOrganizationToken(orgName)
 	}
-	return &out, nil
+	return out, nil
 }
 
 // forgetOrganizationToken drops the cached token for a name that a rename or a
@@ -373,8 +393,7 @@ func (c *APIClient) forgetOrganizationToken(orgName string) {
 // DeleteOrganizationContext deletes the organization named orgName through
 // the org-context route.
 func (c *APIClient) DeleteOrganizationContext(ctx context.Context, orgName string) error {
-	_, err := c.withOrganizationContext(ctx, orgName, http.MethodDelete,
-		organizationContextPath, nil, nil, http.StatusNoContent)
+	err := c.ForOrganization(orgName).deleteCurrentOrganization(ctx)
 	if err == nil {
 		c.forgetOrganizationToken(orgName)
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -472,101 +473,138 @@ func checkGatewayRoutingTargets(ctx context.Context, routing *GatewayEndpointRou
 	}
 }
 
-// api returns the request body of the policy, or nil for no policy.
-func (m *GatewayEndpointRoutingModel) api() *logclient.GatewayEndpointRouting {
+func (m *GatewayEndpointRoutingModel) apiOptional() nullable.Nullable[logclient.GatewayEndpointRoutingInput] {
 	if m == nil {
 		return nil
 	}
-	out := &logclient.GatewayEndpointRouting{
-		Strategy:       m.Strategy.ValueString(),
-		Groups:         make(map[string]logclient.GatewayRoutingGroup, len(m.Groups)),
-		ExposeDecision: m.ExposeDecision.ValueBool(),
-		Default:        m.Default.ValueStringPointer(),
-		GroupDefaults:  m.GroupDefaults.api(),
+	return nullable.NewNullableWithValue(m.apiInput())
+}
+
+func (m *GatewayEndpointRoutingModel) apiCleared() nullable.Nullable[logclient.GatewayEndpointRoutingInput] {
+	if m == nil {
+		return nullable.NewNullNullable[logclient.GatewayEndpointRoutingInput]()
+	}
+	return nullable.NewNullableWithValue(m.apiInput())
+}
+
+func (m *GatewayEndpointRoutingModel) apiInput() logclient.GatewayEndpointRoutingInput {
+	exposeDecision := m.ExposeDecision.ValueBool()
+	out := logclient.GatewayEndpointRoutingInput{
+		Strategy:       logclient.GatewayRoutingStrategyInput(m.Strategy.ValueString()),
+		Groups:         make(map[string]any, len(m.Groups)),
+		ExposeDecision: &exposeDecision,
+		Default:        optionalNullableString(m.Default),
+	}
+	if m.GroupDefaults != nil {
+		out.GroupDefaults = nullable.NewNullableWithValue(logclient.GatewayRoutingGroupOptionsInput{
+			Balance:         optionalNullableEnum[logclient.GatewayRoutingOptionsBalanceInput](m.GroupDefaults.Balance),
+			Health:          m.GroupDefaults.healthInput(),
+			CircuitBreaker:  m.GroupDefaults.circuitBreakerInput(),
+			SessionAffinity: optionalNullableEnum[logclient.GatewayRoutingOptionsAffinityIn](m.GroupDefaults.SessionAffinity),
+		})
 	}
 	for id, group := range m.Groups {
-		targets := make([]logclient.GatewayRoutingTarget, 0, len(group.Targets))
+		targets := make([]logclient.GatewayRoutingTargetInput, 0, len(group.Targets))
 		for _, target := range group.Targets {
-			targets = append(targets, logclient.GatewayRoutingTarget{
-				ProviderID: target.ProviderID.ValueString(),
-				Model:      target.Model.ValueStringPointer(),
+			targets = append(targets, logclient.GatewayRoutingTargetInput{
+				ProviderId: target.ProviderID.ValueString(),
+				Model:      optionalNullableString(target.Model),
 			})
 		}
-		out.Groups[id] = logclient.GatewayRoutingGroup{
-			Description:                group.Description.ValueStringPointer(),
-			Targets:                    targets,
-			GatewayRoutingGroupOptions: *group.api(),
+		out.Groups[id] = logclient.GatewayRoutingGroupInput{
+			Description:     optionalNullableString(group.Description),
+			Targets:         targets,
+			Balance:         optionalNullableEnum[logclient.GatewayRoutingGroupBalanceInput](group.Balance),
+			Health:          group.healthInput(),
+			CircuitBreaker:  group.circuitBreakerInput(),
+			SessionAffinity: optionalNullableEnum[logclient.GatewayRoutingGroupAffinityInput](group.SessionAffinity),
 		}
 	}
-	for _, rule := range m.Rules {
-		out.Rules = append(out.Rules, logclient.GatewayRoutingRule{
-			ID: rule.ID.ValueString(), When: rule.When.ValueString(), Group: rule.Group.ValueString(),
-		})
+	if len(m.Rules) > 0 {
+		rules := make([]logclient.GatewayRoutingRuleInput, 0, len(m.Rules))
+		for _, rule := range m.Rules {
+			rules = append(rules, logclient.GatewayRoutingRuleInput{
+				Id: rule.ID.ValueString(), When: rule.When.ValueString(), Group: rule.Group.ValueString(),
+			})
+		}
+		out.Rules = &rules
 	}
 	return out
 }
 
-func (m *GatewayRoutingOptionsModel) api() *logclient.GatewayRoutingGroupOptions {
-	if m == nil {
+func (m *GatewayRoutingOptionsModel) healthInput() nullable.Nullable[logclient.GatewayRoutingHealthInput] {
+	if m == nil || m.Health == nil {
 		return nil
 	}
-	out := &logclient.GatewayRoutingGroupOptions{
-		Balance:         m.Balance.ValueStringPointer(),
-		SessionAffinity: m.SessionAffinity.ValueStringPointer(),
+	h := m.Health
+	return nullable.NewNullableWithValue(logclient.GatewayRoutingHealthInput{
+		Enabled:            h.Enabled.ValueBool(),
+		DegradedErrorRate:  optionalNullableFloat64(h.DegradedErrorRate),
+		UnhealthyErrorRate: optionalNullableFloat64(h.UnhealthyErrorRate),
+		SlowLatencyRatio:   optionalNullableFloat64(h.SlowLatencyRatio),
+	})
+}
+
+func (m *GatewayRoutingOptionsModel) circuitBreakerInput() nullable.Nullable[logclient.GatewayRoutingCircuitBreakerInput] {
+	if m == nil || m.CircuitBreaker == nil {
+		return nil
 	}
-	if h := m.Health; h != nil {
-		out.Health = &logclient.GatewayRoutingHealth{
-			Enabled:            h.Enabled.ValueBool(),
-			DegradedErrorRate:  h.DegradedErrorRate.ValueFloat64Pointer(),
-			UnhealthyErrorRate: h.UnhealthyErrorRate.ValueFloat64Pointer(),
-			SlowLatencyRatio:   h.SlowLatencyRatio.ValueFloat64Pointer(),
-		}
-	}
-	if cb := m.CircuitBreaker; cb != nil {
-		out.CircuitBreaker = &logclient.GatewayRoutingCircuitBreaker{
-			Enabled:             cb.Enabled.ValueBool(),
-			ConsecutiveFailures: cb.ConsecutiveFailures.ValueInt64Pointer(),
-			CooldownSeconds:     cb.CooldownSeconds.ValueInt64Pointer(),
-		}
-	}
-	return out
+	cb := m.CircuitBreaker
+	return nullable.NewNullableWithValue(logclient.GatewayRoutingCircuitBreakerInput{
+		Enabled:             cb.Enabled.ValueBool(),
+		ConsecutiveFailures: optionalNullableInt64(cb.ConsecutiveFailures),
+		CooldownSeconds:     optionalNullableInt64(cb.CooldownSeconds),
+	})
 }
 
 // gatewayRoutingFromAPI returns the model of a stored policy. Logfire reports
 // an empty rule list for a policy without rules. The model keeps `rules` null
 // in that case unless the prior value was an empty list, so an omitted `rules`
 // shows no diff.
-func gatewayRoutingFromAPI(in *logclient.GatewayEndpointRouting, prior *GatewayEndpointRoutingModel) *GatewayEndpointRoutingModel {
-	if in == nil {
+func gatewayRoutingFromAPI(in nullable.Nullable[logclient.GatewayEndpointRouting], prior *GatewayEndpointRoutingModel) *GatewayEndpointRoutingModel {
+	routing, err := in.Get()
+	if err != nil {
 		return nil
 	}
 	out := &GatewayEndpointRoutingModel{
-		Strategy:       types.StringValue(in.Strategy),
-		Groups:         make(map[string]GatewayRoutingGroupModel, len(in.Groups)),
-		ExposeDecision: types.BoolValue(in.ExposeDecision),
-		Default:        types.StringPointerValue(in.Default),
-		GroupDefaults:  gatewayRoutingOptionsFromAPI(in.GroupDefaults),
+		Strategy:       types.StringValue(string(routing.Strategy)),
+		Groups:         make(map[string]GatewayRoutingGroupModel, len(routing.Groups)),
+		ExposeDecision: types.BoolValue(routing.ExposeDecision),
+		Default:        nullableStringValue(routing.Default),
 	}
-	for id, group := range in.Groups {
+	if gd, err := routing.GroupDefaults.Get(); err == nil {
+		out.GroupDefaults = &GatewayRoutingOptionsModel{
+			Balance:         nullableEnumValue(gd.Balance),
+			Health:          gatewayRoutingHealthFromAPI(gd.Health),
+			CircuitBreaker:  gatewayRoutingCircuitBreakerFromAPI(gd.CircuitBreaker),
+			SessionAffinity: nullableEnumValue(gd.SessionAffinity),
+		}
+	}
+	for id, group := range routing.Groups {
 		targets := make([]GatewayRoutingTargetModel, 0, len(group.Targets))
 		for _, target := range group.Targets {
 			targets = append(targets, GatewayRoutingTargetModel{
-				ProviderID: types.StringValue(target.ProviderID),
-				Model:      types.StringPointerValue(target.Model),
+				ProviderID: types.StringValue(target.ProviderId),
+				Model:      nullableStringValue(target.Model),
 			})
 		}
 		out.Groups[id] = GatewayRoutingGroupModel{
-			Description:                types.StringPointerValue(group.Description),
-			Targets:                    targets,
-			GatewayRoutingOptionsModel: *gatewayRoutingOptionsFromAPI(&group.GatewayRoutingGroupOptions),
+			Description: nullableStringValue(group.Description),
+			Targets:     targets,
+			GatewayRoutingOptionsModel: GatewayRoutingOptionsModel{
+				Balance:         nullableEnumValue(group.Balance),
+				Health:          gatewayRoutingHealthFromAPI(group.Health),
+				CircuitBreaker:  gatewayRoutingCircuitBreakerFromAPI(group.CircuitBreaker),
+				SessionAffinity: nullableEnumValue(group.SessionAffinity),
+			},
 		}
 	}
-	if len(in.Rules) > 0 || (prior != nil && prior.Rules != nil) {
-		out.Rules = make([]GatewayRoutingRuleModel, 0, len(in.Rules))
+	if len(routing.Rules) > 0 || (prior != nil && prior.Rules != nil) {
+		out.Rules = make([]GatewayRoutingRuleModel, 0, len(routing.Rules))
 	}
-	for _, rule := range in.Rules {
+	for _, rule := range routing.Rules {
 		out.Rules = append(out.Rules, GatewayRoutingRuleModel{
-			ID:    types.StringValue(rule.ID),
+			ID:    types.StringValue(rule.Id),
 			When:  types.StringValue(rule.When),
 			Group: types.StringValue(rule.Group),
 		})
@@ -574,30 +612,29 @@ func gatewayRoutingFromAPI(in *logclient.GatewayEndpointRouting, prior *GatewayE
 	return out
 }
 
-func gatewayRoutingOptionsFromAPI(in *logclient.GatewayRoutingGroupOptions) *GatewayRoutingOptionsModel {
-	if in == nil {
+func gatewayRoutingHealthFromAPI(n nullable.Nullable[logclient.GatewayRoutingHealth]) *GatewayRoutingHealthModel {
+	h, err := n.Get()
+	if err != nil {
 		return nil
 	}
-	out := &GatewayRoutingOptionsModel{
-		Balance:         types.StringPointerValue(in.Balance),
-		SessionAffinity: types.StringPointerValue(in.SessionAffinity),
+	return &GatewayRoutingHealthModel{
+		Enabled:            types.BoolValue(h.Enabled),
+		DegradedErrorRate:  nullableFloat64Value(h.DegradedErrorRate),
+		UnhealthyErrorRate: nullableFloat64Value(h.UnhealthyErrorRate),
+		SlowLatencyRatio:   nullableFloat64Value(h.SlowLatencyRatio),
 	}
-	if h := in.Health; h != nil {
-		out.Health = &GatewayRoutingHealthModel{
-			Enabled:            types.BoolValue(h.Enabled),
-			DegradedErrorRate:  types.Float64PointerValue(h.DegradedErrorRate),
-			UnhealthyErrorRate: types.Float64PointerValue(h.UnhealthyErrorRate),
-			SlowLatencyRatio:   types.Float64PointerValue(h.SlowLatencyRatio),
-		}
+}
+
+func gatewayRoutingCircuitBreakerFromAPI(n nullable.Nullable[logclient.GatewayRoutingCircuitBreaker]) *GatewayRoutingCircuitBreakerModel {
+	cb, err := n.Get()
+	if err != nil {
+		return nil
 	}
-	if cb := in.CircuitBreaker; cb != nil {
-		out.CircuitBreaker = &GatewayRoutingCircuitBreakerModel{
-			Enabled:             types.BoolValue(cb.Enabled),
-			ConsecutiveFailures: types.Int64PointerValue(cb.ConsecutiveFailures),
-			CooldownSeconds:     types.Int64PointerValue(cb.CooldownSeconds),
-		}
+	return &GatewayRoutingCircuitBreakerModel{
+		Enabled:             types.BoolValue(cb.Enabled),
+		ConsecutiveFailures: nullableInt64Value(cb.ConsecutiveFailures),
+		CooldownSeconds:     nullableInt64Value(cb.CooldownSeconds),
 	}
-	return out
 }
 
 // utf16LengthBetweenValidator counts UTF-16 code units, as the Gateway does.

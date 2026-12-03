@@ -36,11 +36,11 @@ func busyRuleClient(t *testing.T, retryAfter string, statuses ...int) (*APIClien
 func TestReplaceGatewayOptimizationRuleRetriesBusyConflict(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "0", http.StatusConflict, http.StatusOK)
-	out, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleWrite{Name: "Concise"})
+	out, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
 	if err != nil {
 		t.Fatalf("a busy 409 followed by a 200 must succeed, got %v", err)
 	}
-	if out.ID != "rule-1" || calls.Load() != 2 {
+	if out.Id != "rule-1" || calls.Load() != 2 {
 		t.Fatalf("out=%v calls=%d, want rule-1 after 2 calls", out, calls.Load())
 	}
 }
@@ -48,7 +48,7 @@ func TestReplaceGatewayOptimizationRuleRetriesBusyConflict(t *testing.T) {
 func TestReplaceGatewayOptimizationRuleStopsAfterBusyAttempts(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "0", http.StatusConflict)
-	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleWrite{Name: "Concise"})
+	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
 	if !IsConflictError(err) || calls.Load() != replaceBusyAttempts {
 		t.Fatalf("err=%v calls=%d, want a 409 after %d calls", err, calls.Load(), replaceBusyAttempts)
 	}
@@ -57,7 +57,7 @@ func TestReplaceGatewayOptimizationRuleStopsAfterBusyAttempts(t *testing.T) {
 func TestReplaceGatewayOptimizationRuleKeepsOtherConflicts(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "", http.StatusConflict, http.StatusOK)
-	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleWrite{Name: "Concise"})
+	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
 	if !IsConflictError(err) || calls.Load() != 1 {
 		t.Fatalf("err=%v calls=%d, want one 409 without a retry", err, calls.Load())
 	}

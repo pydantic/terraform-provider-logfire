@@ -92,7 +92,7 @@ func TestMissingRouteHints(t *testing.T) {
 		{
 			name: "gateway optimization rule create",
 			call: func(c *APIClient) error {
-				_, err := c.CreateGatewayOptimizationRule(ctx, GatewayOptimizationRuleWrite{Name: "Concise"})
+				_, err := c.CreateGatewayOptimizationRule(ctx, GatewayOptimizationRuleCreate{Name: "Concise"})
 				return err
 			},
 			version:  "v2026-11-20.01",
@@ -164,7 +164,7 @@ func TestGatewayOptimizationRuleItemNotFoundStaysNotFound(t *testing.T) {
 		t.Fatalf("an item 404 must stay a not-found error so a deleted rule leaves state, got %v", err)
 	}
 	var unavailable *EndpointUnavailableError
-	if _, err := c.ReplaceGatewayOptimizationRule(context.Background(), "missing", GatewayOptimizationRuleWrite{}); errors.As(err, &unavailable) {
+	if _, err := c.ReplaceGatewayOptimizationRule(context.Background(), "missing", GatewayOptimizationRuleReplace{}); errors.As(err, &unavailable) {
 		t.Fatalf("an item 404 must not be reported as a missing route: %v", err)
 	}
 }

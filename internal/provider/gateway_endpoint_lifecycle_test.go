@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -57,8 +58,8 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 		}
 		route := r.Method + " " + r.URL.Path
 		api.requests[route]++
-		// The create body holds every field of the other write bodies.
-		var payload logclient.GatewayEndpointCreate
+		// Decode directly into the read shape so the fake endpoint store matches what GET returns.
+		var payload logclient.GatewayEndpointRead
 		if r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodPut {
 			raw, err := io.ReadAll(r.Body)
 			if err == nil {
@@ -76,7 +77,7 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 		_, sentRouting := api.bodies[route]["routing"]
 		for i := range payload.Providers {
 			if payload.Providers[i].Weight == 0 {
-				t.Errorf("%s sent provider %s without a weight", route, payload.Providers[i].ProviderID)
+				t.Errorf("%s sent provider %s without a weight", route, payload.Providers[i].ProviderId)
 			}
 			payload.Providers[i].Weight = float64(float32(payload.Providers[i].Weight))
 		}
@@ -91,7 +92,7 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 				return
 			}
 			api.endpoint = &logclient.GatewayEndpointRead{
-				ID: endpointTestID, Slug: payload.Slug, Description: payload.Description,
+				Id: endpointTestID, Slug: payload.Slug, Description: payload.Description,
 				Providers: payload.Providers, Routing: payload.Routing, CreatedAt: "2026-10-29T00:00:00Z",
 			}
 			w.WriteHeader(http.StatusCreated)
@@ -143,10 +144,13 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 }
 
 // read returns the stored endpoint as the API reports it. A current instance
-// reports every routing default, and a legacy one has no routing field.
+// reports every routing default (with null for unset nullable fields), and a
+// legacy one has no routing field.
 func (api *endpointAPI) read(t *testing.T) map[string]any {
 	t.Helper()
-	raw, err := json.Marshal(api.endpoint)
+	ep := *api.endpoint
+	normalizeUnspecifiedNullables(reflect.ValueOf(&ep))
+	raw, err := json.Marshal(&ep)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +169,55 @@ func (api *endpointAPI) read(t *testing.T) map[string]any {
 		}
 	}
 	return out
+}
+
+// normalizeUnspecifiedNullables sets any unspecified nullable.Nullable[T] field
+// (a nil/empty map[bool]T) to explicit null (map[bool]T{false: zero}) so
+// generated Read structs marshal the same way FastAPI serializes them.
+func normalizeUnspecifiedNullables(v reflect.Value) {
+	if !v.IsValid() {
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			normalizeUnspecifiedNullables(v.Elem())
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			f := v.Field(i)
+			if f.CanSet() {
+				normalizeUnspecifiedNullables(f)
+			}
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			normalizeUnspecifiedNullables(v.Index(i))
+		}
+	case reflect.Map:
+		if v.Type().Key().Kind() == reflect.Bool && strings.HasPrefix(v.Type().Name(), "Nullable[") {
+			if v.Len() == 0 {
+				m := reflect.MakeMapWithSize(v.Type(), 1)
+				m.SetMapIndex(reflect.ValueOf(false), reflect.Zero(v.Type().Elem()))
+				v.Set(m)
+				return
+			}
+			if val := v.MapIndex(reflect.ValueOf(true)); val.IsValid() {
+				cp := reflect.New(val.Type()).Elem()
+				cp.Set(val)
+				normalizeUnspecifiedNullables(cp)
+				v.SetMapIndex(reflect.ValueOf(true), cp)
+			}
+			return
+		}
+		for _, k := range v.MapKeys() {
+			val := v.MapIndex(k)
+			cp := reflect.New(val.Type()).Elem()
+			cp.Set(val)
+			normalizeUnspecifiedNullables(cp)
+			v.SetMapIndex(k, cp)
+		}
+	}
 }
 
 func TestLifecycleGatewayEndpoint(t *testing.T) {

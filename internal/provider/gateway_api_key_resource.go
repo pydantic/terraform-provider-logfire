@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -145,8 +146,8 @@ func gatewayAPIKeyView(m *GatewayAPIKeyModel) *APIKeyModel {
 // create-only token. It fails when the key does not carry the gateway-proxy
 // scope, since this resource cannot manage it.
 func gatewayAPIKeyToModel(read *logclient.APIKeyRead, token types.String) (GatewayAPIKeyModel, error) {
-	if !slices.Contains(read.Scopes, GatewayProxyScope) {
-		return GatewayAPIKeyModel{}, fmt.Errorf("API key %q does not carry the %q scope and cannot be managed by logfire_gateway_api_key; use logfire_api_key instead", read.ID, GatewayProxyScope)
+	if !slices.Contains(read.Scopes, logclient.OAuthScopeID(GatewayProxyScope)) {
+		return GatewayAPIKeyModel{}, fmt.Errorf("API key %q does not carry the %q scope and cannot be managed by logfire_gateway_api_key; use logfire_api_key instead", read.Id, GatewayProxyScope)
 	}
 	key := apiKeyToModel(read, token)
 	var settings GatewaySettingsModel
@@ -192,21 +193,25 @@ func (r *GatewayAPIKeyResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
+	var expiresAt nullable.Nullable[string]
+	if p := expiresAtPointer(plan.ExpiresAt); p != nil {
+		expiresAt = nullable.NewNullableWithValue(*p)
+	}
 	out, err := r.client.CreateAPIKey(ctx, logclient.APIKeyCreate{
 		Name:        plan.Name.ValueString(),
-		Scopes:      []string{GatewayProxyScope},
-		Description: optionalStringPointer(plan.Description),
+		Scopes:      []logclient.OAuthScopeID{GatewayProxyScope},
+		Description: optionalNonEmptyNullableString(plan.Description),
 		Claims:      gatewayClaimsForCreate(gatewayAPIKeySettings(&plan)),
-		ProjectID:   plan.ProjectID.ValueStringPointer(),
-		ExpiresAt:   expiresAtPointer(plan.ExpiresAt),
+		ProjectId:   optionalNullableString(plan.ProjectID),
+		ExpiresAt:   expiresAt,
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Create gateway API key failed", err.Error())
 		return
 	}
 
-	tflog.Trace(ctx, "created gateway API key", map[string]any{"id": out.APIKey.ID})
-	storeGatewayAPIKey(ctx, &out.APIKey, types.StringValue(out.Token), "Create",
+	tflog.Trace(ctx, "created gateway API key", map[string]any{"id": out.ApiKey.Id})
+	storeGatewayAPIKey(ctx, &out.ApiKey, types.StringValue(out.Token), "Create",
 		&resp.State, &resp.Diagnostics)
 }
 

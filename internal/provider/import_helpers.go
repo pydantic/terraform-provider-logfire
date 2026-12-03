@@ -45,13 +45,13 @@ func findProjectByNameOrID(ctx context.Context, c *client.APIClient, key string)
 		return "", "", err
 	}
 	for _, project := range list {
-		if project.ID == key {
-			return project.ID, project.ProjectName, nil
+		if project.Id == key {
+			return project.Id, project.ProjectName, nil
 		}
 	}
 	for _, project := range list {
 		if project.ProjectName == key {
-			return project.ID, project.ProjectName, nil
+			return project.Id, project.ProjectName, nil
 		}
 	}
 	return "", "", &projectNotFoundError{key: key}

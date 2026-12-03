@@ -113,18 +113,18 @@ func (r *ScheduleResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 	}
 }
 
-func scheduleWindowsToAPI(ctx context.Context, windows types.List) ([]logclient.ScheduleWindow, diag.Diagnostics) {
+func scheduleWindowsToAPI(ctx context.Context, windows types.List) ([]logclient.ScheduleWindowRequest, diag.Diagnostics) {
 	var models []scheduleWindowModel
 	if diags := windows.ElementsAs(ctx, &models, false); diags.HasError() {
 		return nil, diags
 	}
-	out := make([]logclient.ScheduleWindow, 0, len(models))
+	out := make([]logclient.ScheduleWindowRequest, 0, len(models))
 	for _, w := range models {
 		var days []int64
 		if diags := w.Days.ElementsAs(ctx, &days, false); diags.HasError() {
 			return nil, diags
 		}
-		out = append(out, logclient.ScheduleWindow{
+		out = append(out, logclient.ScheduleWindowRequest{
 			Days:      days,
 			StartTime: w.StartTime.ValueString(),
 			EndTime:   w.EndTime.ValueString(),
@@ -187,9 +187,9 @@ func scheduleReadToModel(ctx context.Context, s *logclient.ScheduleRead, m *Sche
 		return diags
 	}
 
-	m.ID = types.StringValue(s.ID)
+	m.ID = types.StringValue(s.Id)
 	m.Label = types.StringValue(s.Label)
-	m.Timezone = types.StringValue(s.Timezone)
+	m.Timezone = types.StringValue(string(s.Timezone))
 	m.Windows = list
 	return nil
 }
@@ -209,7 +209,7 @@ func (r *ScheduleResource) Create(ctx context.Context, req resource.CreateReques
 
 	out, err := r.client.CreateSchedule(ctx, logclient.ScheduleCreate{
 		Label:    plan.Label.ValueString(),
-		Timezone: plan.Timezone.ValueString(),
+		Timezone: logclient.ScheduleCreateTimezone(plan.Timezone.ValueString()),
 		Windows:  windows,
 	})
 	if err != nil {
@@ -274,7 +274,7 @@ func (r *ScheduleResource) Update(ctx context.Context, req resource.UpdateReques
 
 	out, err := r.client.UpdateSchedule(ctx, state.ID.ValueString(), logclient.ScheduleUpdate{
 		Label:    new(plan.Label.ValueString()),
-		Timezone: new(plan.Timezone.ValueString()),
+		Timezone: new(logclient.ScheduleUpdateTimezone(plan.Timezone.ValueString())),
 		Windows:  &windows,
 	})
 	if err != nil {
@@ -335,5 +335,5 @@ func (r *ScheduleResource) ImportState(ctx context.Context, req resource.ImportS
 		resp.Diagnostics.AddError("Import schedule failed", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), out.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), out.Id)...)
 }

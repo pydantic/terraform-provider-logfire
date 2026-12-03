@@ -139,7 +139,7 @@ func TestDashboardLifecycleDoesNotAdoptReusedSlug(t *testing.T) {
 				case req.URL.Path == "/api/v1/projects/project-1/dashboards/old-dashboard/":
 					w.WriteHeader(http.StatusNotFound)
 				case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/project-1/dashboards/":
-					_ = json.NewEncoder(w).Encode([]logclient.DashboardSummary{{ID: "replacement", DashboardSlug: "target"}})
+					_ = json.NewEncoder(w).Encode([]logclient.DashboardSummary{{Id: "replacement", DashboardSlug: "target"}})
 				default:
 					t.Errorf("operation adopted another dashboard: %s %s", req.Method, req.URL.Path)
 					w.WriteHeader(http.StatusNotFound)

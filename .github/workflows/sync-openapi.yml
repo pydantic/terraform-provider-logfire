@@ -34,6 +34,9 @@ jobs:
         with:
           go-version-file: 'go.mod'
           cache: true
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
 
       - name: Sync OpenAPI snapshot from production Logfire
         env:
@@ -69,13 +72,27 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "release_tag=$(jq -r .release_tag openapi/source.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Run OpenAPI contract and coverage checks
-        id: verify
+      - name: Regenerate OpenAPI client
+        id: generate
         if: steps.changes.outputs.changed == 'true'
         continue-on-error: true
         run: |
           set +e
-          go test -v ./internal/client -run '^TestOpenAPI' > /tmp/openapi-test.log 2>&1
+          make generate-openapi > /tmp/openapi-generate.log 2>&1
+          STATUS=$?
+          cat /tmp/openapi-generate.log
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          exit "$STATUS"
+
+      - name: Run OpenAPI contract and build checks
+        id: verify
+        if: steps.changes.outputs.changed == 'true' && steps.generate.outputs.status == '0'
+        continue-on-error: true
+        run: |
+          set +e
+          {
+            go test -v ./internal/client -run '^TestOpenAPI' && go build ./...
+          } > /tmp/openapi-test.log 2>&1
           STATUS=$?
           cat /tmp/openapi-test.log
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
@@ -86,6 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.changes.outputs.release_tag }}
+          GENERATE_STATUS: ${{ steps.generate.outputs.status }}
           VERIFY_STATUS: ${{ steps.verify.outputs.status }}
         run: |
           BRANCH="chore/openapi-sync"
@@ -93,14 +111,21 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git add openapi/api.json openapi/source.json
+          if [[ "$GENERATE_STATUS" == "0" ]]; then
+            git add internal/client/openapi/client.gen.go
+          else
+            git checkout -- internal/client/openapi/client.gen.go
+          fi
           git commit -m "chore(openapi): sync public API schema to ${RELEASE_TAG}"
           git push --force-with-lease origin "$BRANCH"
 
           TITLE="chore(openapi): sync public API schema to ${RELEASE_TAG}"
-          if [[ "$VERIFY_STATUS" == "0" ]]; then
-            CHECK_SUMMARY="✅ \`go test ./internal/client -run '^TestOpenAPI'\` passed against the updated schema."
+          if [[ "$GENERATE_STATUS" != "0" ]]; then
+            CHECK_SUMMARY="❌ \`make generate-openapi\` failed against the updated schema (\`internal/client/openapi/client.gen.go\` was not updated) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+          elif [[ "$VERIFY_STATUS" == "0" ]]; then
+            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`go test ./internal/client -run '^TestOpenAPI'\`, and \`go build ./...\` passed against the updated schema."
           else
-            CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI'\` detected client drift or newly added GA routes — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+            CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI' && go build ./...\` detected client/provider drift or newly added GA routes — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           fi
 
           BODY="Automated sync of \`openapi/api.json\` from production Logfire release \`${RELEASE_TAG}\`.

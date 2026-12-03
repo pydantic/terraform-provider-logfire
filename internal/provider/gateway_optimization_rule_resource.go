@@ -55,7 +55,7 @@ func (r *GatewayOptimizationRuleResource) Create(ctx context.Context, req resour
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	out, err := r.client.CreateGatewayOptimizationRule(ctx, plan.apiWrite())
+	out, err := r.client.CreateGatewayOptimizationRule(ctx, plan.apiCreate())
 	if err != nil {
 		resp.Diagnostics.AddError("Create Gateway optimization rule failed", gatewayCreateErrorDetail(err,
 			". A failed request may have stored the rule. "+
@@ -101,7 +101,7 @@ func (r *GatewayOptimizationRuleResource) Update(ctx context.Context, req resour
 	if missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	out, err := r.client.ReplaceGatewayOptimizationRule(ctx, state.ID.ValueString(), plan.apiWrite())
+	out, err := r.client.ReplaceGatewayOptimizationRule(ctx, state.ID.ValueString(), plan.apiReplace())
 	if err != nil {
 		resp.Diagnostics.AddError("Update Gateway optimization rule failed", gatewayUpdateErrorDetail(err))
 		return
@@ -177,59 +177,80 @@ func (r *GatewayOptimizationRuleResource) ImportState(ctx context.Context, req r
 			resp.Diagnostics.AddError("Import Gateway optimization rule failed", err.Error())
 			return
 		}
-		id = found.ID
+		id = found.Id
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
-func (m *GatewayOptimizationRuleModel) apiWrite() logclient.GatewayOptimizationRuleWrite {
-	targets := make([]logclient.GatewayOptimizationTarget, 0, len(m.Targets))
+func (m *GatewayOptimizationRuleModel) apiTargets() []logclient.GatewayOptimizationTargetInput {
+	targets := make([]logclient.GatewayOptimizationTargetInput, 0, len(m.Targets))
 	for _, t := range m.Targets {
-		targets = append(targets, logclient.GatewayOptimizationTarget{
+		targets = append(targets, logclient.GatewayOptimizationTargetInput{
 			EndpointSlug:        t.EndpointSlug.ValueString(),
-			ModelPattern:        t.ModelPattern.ValueStringPointer(),
-			AgentName:           t.AgentName.ValueStringPointer(),
-			SystemPromptPattern: t.SystemPromptPattern.ValueStringPointer(),
+			ModelPattern:        clearedNullableString(t.ModelPattern),
+			AgentName:           clearedNullableString(t.AgentName),
+			SystemPromptPattern: clearedNullableString(t.SystemPromptPattern),
 		})
 	}
-	return logclient.GatewayOptimizationRuleWrite{
+	return targets
+}
+
+func (m *GatewayOptimizationRuleModel) apiCreate() logclient.GatewayOptimizationRuleCreate {
+	targets := m.apiTargets()
+	return logclient.GatewayOptimizationRuleCreate{
 		Name:           m.Name.ValueString(),
-		Description:    m.Description.ValueStringPointer(),
-		Category:       m.Category.ValueString(),
+		Description:    clearedNullableString(m.Description),
+		Category:       logclient.GatewayOptimizationCategory(m.Category.ValueString()),
 		Instruction:    m.Instruction.ValueString(),
-		MessageRole:    m.MessageRole.ValueString(),
-		TriggerPattern: m.TriggerPattern.ValueStringPointer(),
-		Priority:       m.Priority.ValueInt64(),
-		FailureMode:    m.FailureMode.ValueString(),
-		Action:         m.Action.ValueString(),
-		Enabled:        m.Enabled.ValueBool(),
-		Targets:        targets,
+		MessageRole:    new(logclient.GatewayOptimizationMessageRole(m.MessageRole.ValueString())),
+		TriggerPattern: clearedNullableString(m.TriggerPattern),
+		Priority:       new(m.Priority.ValueInt64()),
+		FailureMode:    new(logclient.GatewayOptimizationFailureMode(m.FailureMode.ValueString())),
+		Action:         new(logclient.GatewayOptimizationAction(m.Action.ValueString())),
+		Enabled:        new(m.Enabled.ValueBool()),
+		Targets:        &targets,
+	}
+}
+
+func (m *GatewayOptimizationRuleModel) apiReplace() logclient.GatewayOptimizationRuleReplace {
+	return logclient.GatewayOptimizationRuleReplace{
+		Name:           m.Name.ValueString(),
+		Description:    clearedNullableString(m.Description),
+		Category:       logclient.GatewayOptimizationCategory(m.Category.ValueString()),
+		Instruction:    m.Instruction.ValueString(),
+		MessageRole:    new(logclient.GatewayOptimizationMessageRole(m.MessageRole.ValueString())),
+		TriggerPattern: clearedNullableString(m.TriggerPattern),
+		Priority:       new(m.Priority.ValueInt64()),
+		FailureMode:    new(logclient.GatewayOptimizationFailureMode(m.FailureMode.ValueString())),
+		Action:         new(logclient.GatewayOptimizationAction(m.Action.ValueString())),
+		Enabled:        new(m.Enabled.ValueBool()),
+		Targets:        m.apiTargets(),
 	}
 }
 
 func (m *GatewayOptimizationRuleModel) refresh(out *logclient.GatewayOptimizationRuleRead) {
-	m.ID = types.StringValue(out.ID)
+	m.ID = types.StringValue(out.Id)
 	m.Name = types.StringValue(out.Name)
-	m.Description = types.StringPointerValue(out.Description)
-	m.Category = types.StringValue(out.Category)
+	m.Description = nullableStringValue(out.Description)
+	m.Category = types.StringValue(string(out.Category))
 	m.Instruction = types.StringValue(out.Instruction)
-	m.MessageRole = types.StringValue(out.MessageRole)
-	m.TriggerPattern = types.StringPointerValue(out.TriggerPattern)
+	m.MessageRole = types.StringValue(string(out.MessageRole))
+	m.TriggerPattern = nullableStringValue(out.TriggerPattern)
 	m.Priority = types.Int64Value(out.Priority)
-	m.FailureMode = types.StringValue(out.FailureMode)
-	m.Action = types.StringValue(out.Action)
+	m.FailureMode = types.StringValue(string(out.FailureMode))
+	m.Action = types.StringValue(string(out.Action))
 	m.Enabled = types.BoolValue(out.Enabled)
-	m.Source = types.StringValue(out.Source)
-	m.TemplateSlug = types.StringPointerValue(out.TemplateSlug)
+	m.Source = types.StringValue(string(out.Source))
+	m.TemplateSlug = nullableStringValue(out.TemplateSlug)
 	m.CreatedAt = types.StringValue(out.CreatedAt)
 	// A non-nil empty slice keeps an empty set in state, which matches the schema default.
 	m.Targets = make([]GatewayOptimizationTargetModel, 0, len(out.Targets))
 	for _, t := range out.Targets {
 		m.Targets = append(m.Targets, GatewayOptimizationTargetModel{
 			EndpointSlug:        types.StringValue(t.EndpointSlug),
-			ModelPattern:        types.StringPointerValue(t.ModelPattern),
-			AgentName:           types.StringPointerValue(t.AgentName),
-			SystemPromptPattern: types.StringPointerValue(t.SystemPromptPattern),
+			ModelPattern:        nullableStringValue(t.ModelPattern),
+			AgentName:           nullableStringValue(t.AgentName),
+			SystemPromptPattern: nullableStringValue(t.SystemPromptPattern),
 		})
 	}
 }

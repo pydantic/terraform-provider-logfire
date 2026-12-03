@@ -11,20 +11,29 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/oapi-codegen/nullable"
 )
 
-var smartRouting = &GatewayEndpointRouting{
-	Strategy: "smart",
-	Groups: map[string]GatewayRoutingGroup{
-		"main": {Targets: []GatewayRoutingTarget{{ProviderID: "p1"}}},
-	},
+func testSmartRouting() GatewayEndpointRoutingInput {
+	exposeDecision := false
+	return GatewayEndpointRoutingInput{
+		Strategy:       "smart",
+		ExposeDecision: &exposeDecision,
+		Groups: map[string]any{
+			"main": GatewayRoutingGroupInput{
+				Targets: []GatewayRoutingTargetInput{{ProviderId: "p1"}},
+			},
+		},
+	}
 }
 
 func TestGatewayEndpointRoutingNeedsRelease(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	extraRouting := `{"detail":[{"type":"extra_forbidden","loc":["body","routing"],"msg":"Extra inputs are not permitted"}]}`
-	create := func(routing *GatewayEndpointRouting) func(*APIClient) error {
+	smartRouting := nullable.NewNullableWithValue(testSmartRouting())
+	create := func(routing nullable.Nullable[GatewayEndpointRoutingInput]) func(*APIClient) error {
 		return func(c *APIClient) error {
 			_, err := c.CreateGatewayEndpoint(ctx, GatewayEndpointCreate{Slug: "default", Routing: routing})
 			return err
@@ -100,7 +109,10 @@ func TestGatewayEndpointRoutingBodies(t *testing.T) {
 	if _, ok := bodies[http.MethodPost]["routing"]; ok {
 		t.Error("a create without routing must leave the field out, so an older release accepts it")
 	}
-	if _, err := c.ReplaceGatewayEndpoint(ctx, "e1", GatewayEndpointReplace{}); err != nil {
+	if _, err := c.ReplaceGatewayEndpoint(ctx, "e1", GatewayEndpointReplace{
+		Description: nullable.NewNullNullable[string](),
+		Routing:     nullable.NewNullNullable[GatewayEndpointRoutingInput](),
+	}); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"description", "routing"} {
@@ -108,7 +120,9 @@ func TestGatewayEndpointRoutingBodies(t *testing.T) {
 			t.Errorf("a replace must send %s = null to clear it, got %v", field, value)
 		}
 	}
-	if _, err := c.ReplaceGatewayEndpoint(ctx, "e1", GatewayEndpointReplace{Routing: smartRouting}); err != nil {
+	if _, err := c.ReplaceGatewayEndpoint(ctx, "e1", GatewayEndpointReplace{
+		Routing: nullable.NewNullableWithValue(testSmartRouting()),
+	}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(bodies[http.MethodPut]["routing"])

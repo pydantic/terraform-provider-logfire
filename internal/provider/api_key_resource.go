@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -196,36 +197,44 @@ func (r *APIKeyResource) ValidateConfig(ctx context.Context, req resource.Valida
 }
 
 func apiKeyCreateFromPlan(plan *APIKeyModel) logclient.APIKeyCreate {
+	var expiresAt nullable.Nullable[string]
+	if p := expiresAtPointer(plan.ExpiresAt); p != nil {
+		expiresAt = nullable.NewNullableWithValue(*p)
+	}
 	return logclient.APIKeyCreate{
 		Name:        plan.Name.ValueString(),
-		Scopes:      sortedScopeStrings(plan.Scopes),
-		Description: optionalStringPointer(plan.Description),
+		Scopes:      sortedScopeIDs(plan.Scopes),
+		Description: optionalNonEmptyNullableString(plan.Description),
 		Claims:      gatewayClaimsForCreate(plan.Gateway),
-		ExpiresAt:   expiresAtPointer(plan.ExpiresAt),
-		ProjectID:   optionalStringPointer(plan.ProjectID),
+		ExpiresAt:   expiresAt,
+		ProjectId:   optionalNonEmptyNullableString(plan.ProjectID),
 	}
 }
 
 // apiKeyToModel maps a read-side key into state. The create-only token comes
 // from prior state, since list and update never return it.
 func apiKeyToModel(read *logclient.APIKeyRead, token types.String) APIKeyModel {
-	scopes, _ := types.SetValueFrom(context.Background(), types.StringType, read.Scopes)
+	scopeStrings := make([]string, len(read.Scopes))
+	for i, s := range read.Scopes {
+		scopeStrings[i] = string(s)
+	}
+	scopes, _ := types.SetValueFrom(context.Background(), types.StringType, scopeStrings)
 	model := APIKeyModel{
-		ID:            types.StringValue(read.ID),
+		ID:            types.StringValue(read.Id),
 		Name:          types.StringValue(read.Name),
 		Scopes:        scopes,
-		ProjectID:     stringOrNull(read.ProjectID),
-		Description:   stringOrNull(read.Description),
-		ExpiresAt:     stringOrNull(read.ExpiresAt),
+		ProjectID:     nullableStringOrNull(read.ProjectId),
+		Description:   nullableStringOrNull(read.Description),
+		ExpiresAt:     nullableStringOrNull(read.ExpiresAt),
 		Token:         token,
-		ProjectName:   stringOrNull(read.ProjectName),
+		ProjectName:   nullableStringOrNull(read.ProjectName),
 		AllProjects:   types.BoolValue(read.AllProjects),
 		Active:        types.BoolValue(read.Active),
 		CreatedAt:     stringOrNull(&read.CreatedAt),
-		CreatedByName: stringOrNull(read.CreatedByName),
+		CreatedByName: nullableStringOrNull(read.CreatedByName),
 	}
-	if read.Claims.GatewayProxy != nil {
-		gateway := gatewaySettingsFromClaims(read.Claims.GatewayProxy)
+	if read.Claims != nil && read.Claims.ProjectGatewayProxy != nil {
+		gateway := gatewaySettingsFromClaims(read.Claims.ProjectGatewayProxy)
 		model.Gateway = &gateway
 	}
 	return model
@@ -247,7 +256,7 @@ func (r *APIKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	state := apiKeyToModel(&out.APIKey, types.StringValue(out.Token))
+	state := apiKeyToModel(&out.ApiKey, types.StringValue(out.Token))
 	tflog.Trace(ctx, "created API key", map[string]any{"id": state.ID.ValueString()})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

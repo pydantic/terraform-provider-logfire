@@ -317,7 +317,7 @@ func (r *DashboardResource) ImportState(ctx context.Context, req resource.Import
 		missing:   `Expected a non-empty ID. Use either "project_id/dashboard_id/slug" or "project_name/dashboard_slug" (also accepts "," or "|").`,
 		invalid:   `Expected "project_id/dashboard_id/slug" or "project_name/dashboard_slug" (also accepts comma or pipe separators).`,
 		list:      r.client.ListDashboards,
-		keys:      func(d *logclient.DashboardSummary) (string, string) { return d.ID, d.DashboardSlug },
+		keys:      func(d *logclient.DashboardSummary) (string, string) { return d.Id, d.DashboardSlug },
 		duplicate: "multiple dashboards with slug %q in project %q; imported the first match",
 	})
 	if !ok {
@@ -331,18 +331,18 @@ func (r *DashboardResource) ImportState(ctx context.Context, req resource.Import
 		)
 	}
 
-	detail, err := r.client.GetDashboard(ctx, projectID, summary.ID)
+	detail, err := r.client.GetDashboard(ctx, projectID, summary.Id)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Import dashboard failed",
-			fmt.Sprintf("fetching dashboard %q: %v", summary.ID, err),
+			fmt.Sprintf("fetching dashboard %q: %v", summary.Id, err),
 		)
 		return
 	}
 
 	var state DashboardModel
 	err = dashboardReadToModel(&logclient.Dashboard{
-		ID:            summary.ID,
+		ID:            summary.Id,
 		ProjectID:     projectID,
 		DashboardName: summary.DashboardName,
 		DashboardSlug: summary.DashboardSlug,

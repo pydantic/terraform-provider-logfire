@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -234,9 +235,9 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 		resp.Diagnostics.AddError("Update organization failed", err.Error())
 		return
 	}
-	if out.ID != state.ID.ValueString() {
+	if out.Id != state.ID.ValueString() {
 		resp.Diagnostics.AddError("Update organization failed", fmt.Sprintf(
-			"the update applied to organization id %s, but state holds id %s. Refusing to record the change; re-import the intended organization to re-bind state.", out.ID, state.ID.ValueString()))
+			"the update applied to organization id %s, but state holds id %s. Refusing to record the change; re-import the intended organization to re-bind state.", out.Id, state.ID.ValueString()))
 		return
 	}
 
@@ -314,7 +315,7 @@ func (r *OrganizationResource) ImportState(ctx context.Context, req resource.Imp
 	// An ID match is authoritative: organization names may themselves be
 	// UUID-shaped, and a name-equals-ID coincidence must not win.
 	i := slices.IndexFunc(list, func(o logclient.OrganizationRead) bool {
-		return o.ID == parts[0]
+		return o.Id == parts[0]
 	})
 	if i < 0 {
 		i = slices.IndexFunc(list, func(o logclient.OrganizationRead) bool {
@@ -357,10 +358,10 @@ func (r *OrganizationResource) verifiedOrganization(ctx context.Context, diags *
 	if err != nil {
 		return nil, r.appendOrganizationContextError(ctx, diags, summary, err, state)
 	}
-	if current.ID != state.ID.ValueString() {
+	if current.Id != state.ID.ValueString() {
 		diags.AddError(summary, fmt.Sprintf(
 			"the organization at name %q has id %s, but state holds id %s. The name was reused by a different organization; %s",
-			state.Name.ValueString(), current.ID, state.ID.ValueString(), tail))
+			state.Name.ValueString(), current.Id, state.ID.ValueString(), tail))
 		return nil, false
 	}
 	return current, false
@@ -390,7 +391,7 @@ func (r *OrganizationResource) appendOrganizationContextError(ctx context.Contex
 		return false
 	}
 	i := slices.IndexFunc(list, func(o logclient.OrganizationRead) bool {
-		return o.ID == state.ID.ValueString()
+		return o.Id == state.ID.ValueString()
 	})
 	switch {
 	case i >= 0 && list[i].OrganizationName == state.Name.ValueString():
@@ -412,30 +413,31 @@ func (r *OrganizationResource) appendOrganizationContextError(ctx context.Contex
 		return true
 	}
 	diags.AddError(summary, fmt.Sprintf(
-		"the state's organization name now belongs to a different organization (id %s). Refusing to operate on it; re-import the intended organization to re-bind state.", list[i].ID))
+		"the state's organization name now belongs to a different organization (id %s). Refusing to operate on it; re-import the intended organization to re-bind state.", list[i].Id))
 	return false
 }
 
 func organizationReadToModel(o *logclient.OrganizationRead, m *OrganizationModel) {
-	m.ID = types.StringValue(o.ID)
+	m.ID = types.StringValue(o.Id)
 	m.Name = types.StringValue(o.OrganizationName)
-	m.DisplayName = optionalStringToTerraform(o.OrganizationDisplayName)
-	m.GithubHandle = optionalStringToTerraform(o.GithubHandle)
-	m.Location = optionalStringToTerraform(o.Location)
-	m.Avatar = optionalStringToTerraform(o.Avatar)
-	m.Description = optionalStringToTerraform(o.Description)
+	m.DisplayName = optionalNullableStringToTerraform(o.OrganizationDisplayName)
+	m.GithubHandle = optionalNullableStringToTerraform(o.GithubHandle)
+	m.Location = optionalNullableStringToTerraform(o.Location)
+	m.Avatar = optionalNullableStringToTerraform(o.Avatar)
+	m.Description = optionalNullableStringToTerraform(o.Description)
 	m.HasAdminPanel = types.BoolValue(o.HasAdminPanel)
 	m.GatewayEnabled = types.BoolValue(o.GatewayEnabled)
-	m.AIEnabled = types.BoolValue(o.AIEnabled)
+	m.AIEnabled = types.BoolValue(o.AiEnabled)
 	m.CreatedAt = stringOrNull(&o.CreatedAt)
 	m.UpdatedAt = stringOrNull(&o.UpdatedAt)
 }
 
-func optionalStringToTerraform(in *string) types.String {
-	if in == nil || strings.TrimSpace(*in) == "" {
+func optionalNullableStringToTerraform(in nullable.Nullable[string]) types.String {
+	v, err := in.Get()
+	if err != nil || strings.TrimSpace(v) == "" {
 		return types.StringNull()
 	}
-	return types.StringValue(*in)
+	return types.StringValue(v)
 }
 
 // terraformStringPointer returns the trimmed value, or nil when it is empty,

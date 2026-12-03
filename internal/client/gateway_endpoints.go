@@ -10,120 +10,39 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
-// GatewayEndpointProvider assigns a provider to an endpoint with its routing
-// settings.
-type GatewayEndpointProvider struct {
-	ProviderID string  `json:"provider_id"`
-	Priority   int64   `json:"priority"`
-	Weight     float64 `json:"weight"`
-	Active     bool    `json:"active"`
-}
-
-// GatewayEndpointRouting is the routing policy of an endpoint. The strategy
-// selects the policy kind. Only `smart` exists today. The fields of one
-// strategy are left out of the JSON when they are empty, so a body for one
-// strategy never carries a field of the other.
-type GatewayEndpointRouting struct {
-	Strategy       string                         `json:"strategy"`
-	Groups         map[string]GatewayRoutingGroup `json:"groups"`
-	ExposeDecision bool                           `json:"expose_decision"`
-
-	// Smart routing fields.
-	Rules         []GatewayRoutingRule        `json:"rules,omitempty"`
-	Default       *string                     `json:"default,omitempty"`
-	GroupDefaults *GatewayRoutingGroupOptions `json:"group_defaults,omitempty"`
-}
-
-// GatewayRoutingGroupOptions are the Smart routing options of a group, or of
-// every group through `group_defaults`. A nil option inherits from
-// `group_defaults`, then from the platform.
-type GatewayRoutingGroupOptions struct {
-	Balance         *string                       `json:"balance,omitempty"`
-	Health          *GatewayRoutingHealth         `json:"health,omitempty"`
-	CircuitBreaker  *GatewayRoutingCircuitBreaker `json:"circuit_breaker,omitempty"`
-	SessionAffinity *string                       `json:"session_affinity,omitempty"`
-}
-
-// GatewayRoutingGroup is an ordered fallback chain of targets.
-type GatewayRoutingGroup struct {
-	Description *string                `json:"description,omitempty"`
-	Targets     []GatewayRoutingTarget `json:"targets"`
-	GatewayRoutingGroupOptions
-}
-
-// GatewayRoutingTarget names an endpoint provider and, optionally, the model
-// that the attempt sends. A nil model sends the caller's model.
-type GatewayRoutingTarget struct {
-	ProviderID string  `json:"provider_id"`
-	Model      *string `json:"model,omitempty"`
-}
-
-// GatewayRoutingRule sends the requests that match a CEL expression to a group.
-type GatewayRoutingRule struct {
-	ID    string `json:"id"`
-	When  string `json:"when"`
-	Group string `json:"group"`
-}
-
-// GatewayRoutingHealth turns live health on or off. A nil threshold inherits.
-type GatewayRoutingHealth struct {
-	Enabled            bool     `json:"enabled"`
-	DegradedErrorRate  *float64 `json:"degraded_error_rate,omitempty"`
-	UnhealthyErrorRate *float64 `json:"unhealthy_error_rate,omitempty"`
-	SlowLatencyRatio   *float64 `json:"slow_latency_ratio,omitempty"`
-}
-
-// GatewayRoutingCircuitBreaker turns the circuit breaker on or off. A nil
-// number inherits.
-type GatewayRoutingCircuitBreaker struct {
-	Enabled             bool   `json:"enabled"`
-	ConsecutiveFailures *int64 `json:"consecutive_failures,omitempty"`
-	CooldownSeconds     *int64 `json:"cooldown_seconds,omitempty"`
-}
-
-// GatewayEndpointRead is the public endpoint representation. A nil routing
-// means weighted routing by provider priority and weight. An instance that
-// predates the routing API leaves the field out, which also reads as nil.
-type GatewayEndpointRead struct {
-	ID          string                    `json:"id"`
-	Slug        string                    `json:"slug"`
-	Description *string                   `json:"description"`
-	Providers   []GatewayEndpointProvider `json:"providers"`
-	Routing     *GatewayEndpointRouting   `json:"routing"`
-	CreatedAt   string                    `json:"created_at"`
-}
-
-// GatewayEndpointCreate creates an endpoint with its complete provider
-// configuration and its routing policy. A nil routing is left out of the body,
-// so an instance that predates the routing API accepts it.
-type GatewayEndpointCreate struct {
-	Slug        string                    `json:"slug"`
-	Description *string                   `json:"description,omitempty"`
-	Providers   []GatewayEndpointProvider `json:"providers"`
-	Routing     *GatewayEndpointRouting   `json:"routing,omitempty"`
-}
-
-// GatewayEndpointReplace is the complete desired state of an endpoint apart
-// from its slug. A nil description clears it, and a nil routing removes the
-// routing policy.
-type GatewayEndpointReplace struct {
-	Description *string                   `json:"description"`
-	Providers   []GatewayEndpointProvider `json:"providers"`
-	Routing     *GatewayEndpointRouting   `json:"routing"`
-}
-
-// GatewayEndpointUpdate sets the description; a nil description clears it.
-type GatewayEndpointUpdate struct {
-	Description *string `json:"description"`
-}
-
-// GatewayEndpointsPage is one page of the keyset-paginated endpoint list.
-type GatewayEndpointsPage struct {
-	Endpoints  []GatewayEndpointRead `json:"endpoints"`
-	NextCursor *string               `json:"next_cursor"`
-}
+type (
+	GatewayEndpointProviderRead       = openapi.PublicGatewayEndpointProviderRead
+	GatewayEndpointProviderInput      = openapi.GatewayEndpointProviderInput
+	GatewayEndpointRead               = openapi.PublicGatewayEndpointRead
+	GatewayEndpointCreate             = openapi.GatewayEndpointCreate
+	GatewayEndpointReplace            = openapi.GatewayEndpointReplace
+	GatewayEndpointUpdate             = openapi.GatewayEndpointUpdate
+	GatewayEndpointProvidersReplace   = openapi.GatewayEndpointProvidersReplace
+	GatewayEndpointsPage              = openapi.PublicGatewayEndpointsPage
+	GatewayEndpointRouting            = openapi.PublicSmartRouting
+	GatewayEndpointRoutingInput       = openapi.PublicSmartRoutingInput
+	GatewayRoutingStrategyInput       = openapi.PublicSmartRoutingInputStrategy
+	GatewayRoutingGroup               = openapi.PublicSmartRoutingGroup
+	GatewayRoutingGroupInput          = openapi.PublicSmartRoutingGroupInput
+	GatewayRoutingGroupBalanceInput   = openapi.PublicSmartRoutingGroupInputBalance
+	GatewayRoutingGroupAffinityInput  = openapi.PublicSmartRoutingGroupInputSessionAffinity
+	GatewayRoutingGroupOptions        = openapi.PublicGroupRoutingOptions
+	GatewayRoutingGroupOptionsInput   = openapi.PublicGroupRoutingOptionsInput
+	GatewayRoutingOptionsBalanceInput = openapi.PublicGroupRoutingOptionsInputBalance
+	GatewayRoutingOptionsAffinityIn   = openapi.PublicGroupRoutingOptionsInputSessionAffinity
+	GatewayRoutingTarget              = openapi.PublicRoutingTarget
+	GatewayRoutingTargetInput         = openapi.PublicRoutingTargetInput
+	GatewayRoutingRule                = openapi.PublicSmartRoutingRule
+	GatewayRoutingRuleInput           = openapi.PublicSmartRoutingRuleInput
+	GatewayRoutingHealth              = openapi.PublicGroupHealth
+	GatewayRoutingHealthInput         = openapi.PublicGroupHealthInput
+	GatewayRoutingCircuitBreaker      = openapi.PublicGroupCircuitBreaker
+	GatewayRoutingCircuitBreakerInput = openapi.PublicGroupCircuitBreakerInput
+)
 
 // gatewayEndpointsPath is the endpoint collection route. It has no 404 of its
 // own, so a 404 from it means the instance predates the Gateway endpoints API.
@@ -142,9 +61,10 @@ const gatewayEndpointItemPath = gatewayEndpointsPath + "{endpoint_id}/"
 // CreateGatewayEndpoint sends one create attempt because POST is not
 // idempotent.
 func (c *APIClient) CreateGatewayEndpoint(ctx context.Context, in GatewayEndpointCreate) (*GatewayEndpointRead, error) {
-	out, err := create[GatewayEndpointRead](
-		ctx, c, gatewayEndpointsPath, in, http.StatusCreated)
-	if in.Routing != nil && rejectsRoutingField(err) {
+	out, err := createOpenAPI[GatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateGatewayEndpointV1GatewayEndpointsPostRequest(server, in)
+	}, http.StatusCreated)
+	if in.Routing.IsSpecified() && !in.Routing.IsNull() && rejectsRoutingField(err) {
 		return nil, &EndpointUnavailableError{
 			Method:         http.MethodPost,
 			Path:           gatewayEndpointsPath + " with routing",
@@ -152,8 +72,11 @@ func (c *APIClient) CreateGatewayEndpoint(ctx context.Context, in GatewayEndpoin
 			BackendVersion: BackendVersionFromError(err),
 		}
 	}
-	return out, unavailableIfNotFound(err, http.MethodPost,
-		gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
+	if err != nil {
+		return nil, unavailableIfNotFound(err, http.MethodPost,
+			gatewayEndpointsPath, gatewayEndpointsMinimumRelease, "")
+	}
+	return out, nil
 }
 
 // rejectsRoutingField reports whether err is the 422 of an instance whose
@@ -191,45 +114,53 @@ func rejectsRoutingField(err error) bool {
 }
 
 func (c *APIClient) GetGatewayEndpoint(ctx context.Context, id string) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](
-		ctx, c, http.MethodGet, apiPath("gateway", "endpoints", id), nil)
+	return callOpenAPI[GatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetGatewayEndpointV1GatewayEndpointsEndpointIdGetRequest(server, id)
+	})
 }
 
 // FindGatewayEndpointBySlug returns the organization's endpoint with the given
 // slug.
 func (c *APIClient) FindGatewayEndpointBySlug(ctx context.Context, slug string) (*GatewayEndpointRead, error) {
-	return findByQuery[GatewayEndpointsPage](ctx, c,
-		gatewayEndpointsPath, "slug", slug, gatewayEndpointsMinimumRelease,
+	limit := int64(1)
+	params := &openapi.ListGatewayEndpointsV1GatewayEndpointsGetParams{
+		Slug:  &slug,
+		Limit: &limit,
+	}
+	return findOneOpenAPI(
+		ctx, c,
+		gatewayEndpointsPath, gatewayEndpointsMinimumRelease,
 		fmt.Sprintf("Gateway endpoint with slug %q not found in the credential's organization", slug),
-		func(p *GatewayEndpointsPage) []GatewayEndpointRead { return p.Endpoints })
+		func(server string) (*http.Request, error) {
+			return openapi.NewListGatewayEndpointsV1GatewayEndpointsGetRequest(server, params)
+		},
+		func(p *GatewayEndpointsPage) []GatewayEndpointRead { return p.Endpoints },
+	)
 }
 
 // UpdateGatewayEndpoint changes the endpoint description.
 func (c *APIClient) UpdateGatewayEndpoint(ctx context.Context, id string, in GatewayEndpointUpdate) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](
-		ctx, c, http.MethodPatch, apiPath("gateway", "endpoints", id), in)
-}
-
-// GatewayEndpointProvidersReplace is the request body for replacing an
-// endpoint's provider configuration.
-type GatewayEndpointProvidersReplace struct {
-	Providers []GatewayEndpointProvider `json:"providers"`
+	return callOpenAPI[GatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateGatewayEndpointV1GatewayEndpointsEndpointIdPatchRequest(server, id, in)
+	})
 }
 
 // ReplaceGatewayEndpointProviders atomically replaces the endpoint's provider
 // configuration.
-func (c *APIClient) ReplaceGatewayEndpointProviders(ctx context.Context, id string, providers []GatewayEndpointProvider) (*GatewayEndpointRead, error) {
-	return request[GatewayEndpointRead](ctx, c, http.MethodPut,
-		apiPath("gateway", "endpoints", id, "providers"),
-		GatewayEndpointProvidersReplace{Providers: providers})
+func (c *APIClient) ReplaceGatewayEndpointProviders(ctx context.Context, id string, providers []GatewayEndpointProviderInput) (*GatewayEndpointRead, error) {
+	body := GatewayEndpointProvidersReplace{Providers: providers}
+	return callOpenAPI[GatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewReplaceGatewayEndpointProvidersV1GatewayEndpointsEndpointIdProvidersPutRequest(server, id, body)
+	})
 }
 
 // ReplaceGatewayEndpoint stores the description, the providers and the
 // routing policy in one transaction. An instance that predates the route
 // answers 405, because the item path serves other methods.
 func (c *APIClient) ReplaceGatewayEndpoint(ctx context.Context, id string, in GatewayEndpointReplace) (*GatewayEndpointRead, error) {
-	out, err := request[GatewayEndpointRead](ctx, c, http.MethodPut,
-		apiPath("gateway", "endpoints", id), in)
+	out, err := callOpenAPI[GatewayEndpointRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutRequest(server, id, in)
+	})
 	if hasStatus(err, http.StatusMethodNotAllowed) {
 		return nil, &EndpointUnavailableError{
 			Method:         http.MethodPut,
@@ -252,5 +183,7 @@ func IsRoutingChangedError(err error) bool {
 
 // DeleteGatewayEndpoint idempotently deletes an endpoint.
 func (c *APIClient) DeleteGatewayEndpoint(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("gateway", "endpoints", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteGatewayEndpointV1GatewayEndpointsEndpointIdDeleteRequest(server, id)
+	})
 }

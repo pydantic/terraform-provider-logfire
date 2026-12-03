@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 type openAPIDoc struct {
@@ -24,6 +26,7 @@ type openAPIDoc struct {
 }
 
 type openAPIOperation struct {
+	OperationID string                      `json:"operationId"`
 	Deprecated  bool                        `json:"deprecated"`
 	RequestBody *openAPIRequestBody         `json:"requestBody"`
 	Responses   map[string]*openAPIResponse `json:"responses"`
@@ -107,15 +110,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPut, path: "/v1/organization/", request: typeOf[OrganizationUpdate](), response: typeOf[OrganizationRead]()},
 	{method: http.MethodDelete, path: "/v1/organization/"},
 	{method: http.MethodGet, path: "/v1/instance/group-mappings/", response: typeOf[GroupMappingsRead]()},
-	{
-		method:   http.MethodPut,
-		path:     "/v1/instance/group-mappings/",
-		request:  typeOf[GroupMappingsUpdate](),
-		response: typeOf[groupMappingsAnswer](),
-		// SetGroupMappings reuses groupMappingsAnswer with GetGroupMappings;
-		// only GET includes api_mapping_status.
-		skipRespFields: map[string]bool{"api_mapping_status": true},
-	},
+	{method: http.MethodPut, path: "/v1/instance/group-mappings/", request: typeOf[GroupMappingsUpdate](), response: typeOf[openapi.GroupOrganizationMappingRead]()},
 
 	// Projects.
 	{method: http.MethodGet, path: "/v1/projects/", response: typeOf[[]ProjectRead]()},
@@ -164,35 +159,12 @@ var clientContracts = []clientContract{
 	{method: http.MethodPut, path: "/v1/projects/{project_id}/dashboards/{dashboard_id}/", request: typeOf[DashboardUpdateRequest](), response: typeOf[Dashboard]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/dashboards/{dashboard_id}/"},
 
-	// Read & write tokens. POST returns the secret token once; GET lists
-	// metadata (token_prefix, created_by_name, project_name) without token.
-	{
-		method:         http.MethodGet,
-		path:           "/v1/projects/{project_id}/read-tokens/",
-		response:       typeOf[[]ReadToken](),
-		skipRespFields: map[string]bool{"token": true},
-	},
-	{
-		method:         http.MethodPost,
-		path:           "/v1/projects/{project_id}/read-tokens/",
-		request:        typeOf[CreateReadTokenInput](),
-		response:       typeOf[ReadToken](),
-		skipRespFields: map[string]bool{"created_by_name": true, "project_name": true, "token_prefix": true},
-	},
+	// Read & write tokens.
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/read-tokens/", response: typeOf[[]ReadToken]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/read-tokens/", request: typeOf[CreateReadTokenInput](), response: typeOf[ReadTokenCreateOutput]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/read-tokens/{token_id}/"},
-	{
-		method:         http.MethodGet,
-		path:           "/v1/projects/{project_id}/write-tokens/",
-		response:       typeOf[[]WriteToken](),
-		skipRespFields: map[string]bool{"token": true},
-	},
-	{
-		method:         http.MethodPost,
-		path:           "/v1/projects/{project_id}/write-tokens/",
-		request:        typeOf[CreateWriteTokenInput](),
-		response:       typeOf[WriteToken](),
-		skipRespFields: map[string]bool{"created_by_name": true, "project_name": true, "token_prefix": true},
-	},
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/write-tokens/", response: typeOf[[]WriteToken]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/write-tokens/", request: typeOf[CreateWriteTokenInput](), response: typeOf[WriteTokenCreateOutput]()},
 	{method: http.MethodDelete, path: "/v1/projects/{project_id}/write-tokens/{token_id}/"},
 
 	// API keys.
@@ -208,7 +180,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPatch, path: "/v1/gateway/settings/", request: typeOf[GatewaySettings](), response: typeOf[GatewaySettings]()},
 
 	// Gateway providers.
-	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[GatewayProvidersPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[openapi.GatewayProvidersPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/providers/", request: typeOf[GatewayProviderCreate](), response: typeOf[GatewayProviderRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/providers/{provider_id}/", response: typeOf[GatewayProviderRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/providers/{provider_id}/", request: typeOf[GatewayProviderUpdate](), response: typeOf[GatewayProviderRead]()},
@@ -224,20 +196,20 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/gateway/endpoints/{endpoint_id}/"},
 
 	// Gateway spending limits.
-	{method: http.MethodGet, path: "/v1/gateway/spending-limits/", response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/", request: typeOf[GatewaySpendingLimits](), response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodGet, path: "/v1/gateway/spending-limits/projects/{project_id}/", response: typeOf[GatewaySpendingLimits]()},
-	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/projects/{project_id}/", request: typeOf[GatewaySpendingLimits](), response: typeOf[GatewaySpendingLimits]()},
+	{method: http.MethodGet, path: "/v1/gateway/spending-limits/", response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/", request: typeOf[GatewaySpendingLimitsPatch](), response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodGet, path: "/v1/gateway/spending-limits/projects/{project_id}/", response: typeOf[GatewaySpendingLimitsRead]()},
+	{method: http.MethodPatch, path: "/v1/gateway/spending-limits/projects/{project_id}/", request: typeOf[GatewaySpendingLimitsPatch](), response: typeOf[GatewaySpendingLimitsRead]()},
 
 	// Gateway optimization rules.
 	{method: http.MethodGet, path: "/v1/gateway/optimization-rules/", response: typeOf[GatewayOptimizationRulesPage]()},
-	{method: http.MethodPost, path: "/v1/gateway/optimization-rules/", request: typeOf[GatewayOptimizationRuleWrite](), response: typeOf[GatewayOptimizationRuleRead]()},
+	{method: http.MethodPost, path: "/v1/gateway/optimization-rules/", request: typeOf[GatewayOptimizationRuleCreate](), response: typeOf[GatewayOptimizationRuleRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/optimization-rules/{rule_id}/", response: typeOf[GatewayOptimizationRuleRead]()},
-	{method: http.MethodPut, path: "/v1/gateway/optimization-rules/{rule_id}/", request: typeOf[GatewayOptimizationRuleWrite](), response: typeOf[GatewayOptimizationRuleRead]()},
+	{method: http.MethodPut, path: "/v1/gateway/optimization-rules/{rule_id}/", request: typeOf[GatewayOptimizationRuleReplace](), response: typeOf[GatewayOptimizationRuleRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/optimization-rules/{rule_id}/"},
 
 	// Gateway guardrail connections.
-	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/", response: typeOf[gatewayGuardrailConnectionsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/", response: typeOf[openapi.PublicGuardrailConnectionsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrail-connections/", request: typeOf[GatewayGuardrailConnectionCreate](), response: typeOf[GatewayGuardrailConnectionRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrail-connections/{connection_id}/", response: typeOf[GatewayGuardrailConnectionRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/guardrail-connections/{connection_id}/", request: typeOf[GatewayGuardrailConnectionUpdate](), response: typeOf[GatewayGuardrailConnectionRead]()},
@@ -249,14 +221,14 @@ var clientContracts = []clientContract{
 	{method: http.MethodDelete, path: "/v1/gateway/guardrails/prebuilt/{template_slug}/"},
 
 	// Gateway regex guardrails.
-	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/", response: typeOf[gatewayRegexGuardrailsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/", response: typeOf[openapi.RegexGuardrailsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrails/regex/", request: typeOf[GatewayRegexGuardrailWrite](), response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrails/regex/{guardrail_id}/", response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodPut, path: "/v1/gateway/guardrails/regex/{guardrail_id}/", request: typeOf[GatewayRegexGuardrailWrite](), response: typeOf[GatewayRegexGuardrailRead]()},
 	{method: http.MethodDelete, path: "/v1/gateway/guardrails/regex/{guardrail_id}/"},
 
 	// Gateway Presidio guardrails.
-	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/", response: typeOf[gatewayPresidioGuardrailsPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/", response: typeOf[openapi.PublicPresidioGuardrailsPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/guardrails/presidio/", request: typeOf[GatewayPresidioGuardrailWrite](), response: typeOf[GatewayPresidioGuardrailRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/guardrails/presidio/{guardrail_id}/", response: typeOf[GatewayPresidioGuardrailRead]()},
 	{method: http.MethodPut, path: "/v1/gateway/guardrails/presidio/{guardrail_id}/", request: typeOf[GatewayPresidioGuardrailWrite](), response: typeOf[GatewayPresidioGuardrailRead]()},
@@ -427,6 +399,59 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 	}
 }
 
+// TestOpenAPICodegenConfigSync verifies that oapi-codegen.yaml includes every
+// public operation listed in clientContracts so generated DTOs stay current.
+func TestOpenAPICodegenConfigSync(t *testing.T) {
+	doc, _, _ := loadOpenAPI(t)
+
+	cfgBytes, err := os.ReadFile(filepath.Join("openapi", "oapi-codegen.yaml"))
+	if err != nil {
+		t.Fatalf("read oapi-codegen.yaml: %v", err)
+	}
+	configured := map[string]bool{}
+	inOps := false
+	for _, line := range strings.Split(string(cfgBytes), "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "include-operation-ids:":
+			inOps = true
+		case inOps && strings.HasPrefix(trimmed, "- "):
+			raw := strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
+			if idx := strings.IndexByte(raw, '#'); idx >= 0 {
+				raw = strings.TrimSpace(raw[:idx])
+			}
+			opID := strings.Trim(raw, `"'`)
+			if opID == "" {
+				continue
+			}
+			if configured[opID] {
+				t.Errorf("oapi-codegen.yaml lists duplicate operationId %q", opID)
+			}
+			configured[opID] = true
+		case inOps && trimmed != "" && !strings.HasPrefix(trimmed, "#"):
+			inOps = false
+		}
+	}
+
+	want := map[string]bool{}
+	for _, c := range clientContracts {
+		op := doc.Paths[c.path][strings.ToLower(c.method)]
+		if op == nil || op.OperationID == "" {
+			t.Errorf("%s %s has no operationId in openapi/api.json", c.method, c.path)
+			continue
+		}
+		want[op.OperationID] = true
+		if !configured[op.OperationID] {
+			t.Errorf("oapi-codegen.yaml is missing operationId %q (%s %s)", op.OperationID, c.method, c.path)
+		}
+	}
+	for id := range configured {
+		if !want[id] {
+			t.Errorf("oapi-codegen.yaml lists operationId %q, which is not in clientContracts", id)
+		}
+	}
+}
+
 type jsonFieldInfo struct {
 	field    reflect.StructField
 	omitZero bool
@@ -459,6 +484,13 @@ func validateGoTypeAgainstSchema(
 			for goType.Kind() == reflect.Pointer {
 				goType = goType.Elem()
 			}
+		}
+	}
+	// Unwrap oapi-codegen nullable.Nullable[T] (map[bool]T) to its element type.
+	if goType.Kind() == reflect.Map && strings.HasPrefix(goType.Name(), "Nullable[") && goType.Key().Kind() == reflect.Bool {
+		goType = goType.Elem()
+		for goType.Kind() == reflect.Pointer {
+			goType = goType.Elem()
 		}
 	}
 	if goType == rawMessageType || goType.Kind() == reflect.Interface {
@@ -511,6 +543,14 @@ func validateGoTypeAgainstSchema(
 			}
 			if strings.HasPrefix(info.field.Type.Name(), "NullableField[") && info.omitEmp && !info.omitZero {
 				t.Errorf("%s (%s): NullableField %s.%s uses omitempty instead of omitzero",
+					label, fullPath, goType.Name(), info.field.Name)
+			}
+			// oapi-codegen's nullable.Nullable[T] marshals an unspecified nil value as Go's zero
+			// value when the json tag lacks omitempty. Guard request structs against that footgun.
+			if checkRequired && info.field.Type.Kind() == reflect.Map &&
+				strings.HasPrefix(info.field.Type.Name(), "Nullable[") &&
+				info.field.Type.Key().Kind() == reflect.Bool && !info.omitEmp {
+				t.Errorf("%s (%s): request nullable.Nullable field %s.%s lacks json omitempty (unspecified values would marshal as zero value instead of null)",
 					label, fullPath, goType.Name(), info.field.Name)
 			}
 			validateGoTypeAgainstSchema(t, doc, label, fullPath, info.field.Type, propSchema, checkRequired, skip)

@@ -53,9 +53,9 @@ func (r *GatewayEndpointResource) Create(ctx context.Context, req resource.Creat
 	}
 	out, err := r.client.CreateGatewayEndpoint(ctx, logclient.GatewayEndpointCreate{
 		Slug:        plan.Slug.ValueString(),
-		Description: plan.Description.ValueStringPointer(),
+		Description: optionalNullableString(plan.Description),
 		Providers:   plan.apiProviders(),
-		Routing:     plan.Routing.api(),
+		Routing:     plan.Routing.apiOptional(),
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Create Gateway endpoint failed", err.Error()+
@@ -130,9 +130,9 @@ func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.Updat
 	if !planRouting.Equal(stateRouting) {
 		out, err = r.client.ReplaceGatewayEndpoint(ctx, id,
 			logclient.GatewayEndpointReplace{
-				Description: plan.Description.ValueStringPointer(),
+				Description: clearedNullableString(plan.Description),
 				Providers:   plan.apiProviders(),
-				Routing:     plan.Routing.api(),
+				Routing:     plan.Routing.apiCleared(),
 			})
 		if logclient.IsRoutingChangedError(err) {
 			resp.Diagnostics.AddError("Gateway endpoint routing changed during the apply",
@@ -156,7 +156,7 @@ func (r *GatewayEndpointResource) Update(ctx context.Context, req resource.Updat
 	if !plan.Description.Equal(state.Description) {
 		out, err = r.client.UpdateGatewayEndpoint(ctx, id,
 			logclient.GatewayEndpointUpdate{
-				Description: plan.Description.ValueStringPointer(),
+				Description: clearedNullableString(plan.Description),
 			})
 		if err != nil {
 			resp.Diagnostics.AddError("Update Gateway endpoint failed",
@@ -266,27 +266,29 @@ func (r *GatewayEndpointResource) ImportState(ctx context.Context, req resource.
 				err.Error())
 			return
 		}
-		id = found.ID
+		id = found.Id
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
-func (m *GatewayEndpointModel) apiProviders() []logclient.GatewayEndpointProvider {
-	providers := make([]logclient.GatewayEndpointProvider, 0, len(m.Providers))
+func (m *GatewayEndpointModel) apiProviders() []logclient.GatewayEndpointProviderInput {
+	providers := make([]logclient.GatewayEndpointProviderInput, 0, len(m.Providers))
 	for _, p := range m.Providers {
-		provider := logclient.GatewayEndpointProvider{
-			ProviderID: p.ProviderID.ValueString(),
-			Priority:   p.Priority.ValueInt64(),
-			Weight:     defaultGatewayEndpointWeight,
-			Active:     true,
-		}
+		priority := p.Priority.ValueInt64()
+		weight := defaultGatewayEndpointWeight
 		if !p.Weight.IsNull() {
-			provider.Weight = p.Weight.ValueFloat64()
+			weight = p.Weight.ValueFloat64()
 		}
+		active := true
 		if !p.Active.IsNull() {
-			provider.Active = p.Active.ValueBool()
+			active = p.Active.ValueBool()
 		}
-		providers = append(providers, provider)
+		providers = append(providers, logclient.GatewayEndpointProviderInput{
+			ProviderId: p.ProviderID.ValueString(),
+			Priority:   &priority,
+			Weight:     &weight,
+			Active:     &active,
+		})
 	}
 	return providers
 }
@@ -298,34 +300,34 @@ func (m *GatewayEndpointModel) apiProviders() []logclient.GatewayEndpointProvide
 // would plan the removal of that policy.
 func (m *GatewayEndpointModel) refresh(out *logclient.GatewayEndpointRead) diag.Diagnostics {
 	var diags diag.Diagnostics
-	if out.Routing != nil && !slices.Contains(gatewayRoutingStrategies, out.Routing.Strategy) {
+	if routing, err := out.Routing.Get(); err == nil && !slices.Contains(gatewayRoutingStrategies, string(routing.Strategy)) {
 		diags.AddAttributeError(path.Root("routing"), "Unsupported Gateway endpoint routing",
 			fmt.Sprintf("The endpoint %q uses the routing strategy %q. This provider version manages only the %q "+
 				"strategy, so it cannot read or change this routing. Manage the endpoint in the Logfire UI, and "+
 				"remove it from Terraform with terraform state rm until a provider version supports the strategy.",
-				out.Slug, out.Routing.Strategy, strings.Join(gatewayRoutingStrategies, `", "`)))
+				out.Slug, routing.Strategy, strings.Join(gatewayRoutingStrategies, `", "`)))
 		return diags
 	}
 	prior := map[string]GatewayEndpointProviderModel{}
 	for _, p := range m.Providers {
 		prior[p.ProviderID.ValueString()] = p
 	}
-	m.ID = types.StringValue(out.ID)
+	m.ID = types.StringValue(out.Id)
 	m.Slug = types.StringValue(out.Slug)
-	m.Description = types.StringPointerValue(out.Description)
+	m.Description = nullableStringValue(out.Description)
 	m.CreatedAt = types.StringValue(out.CreatedAt)
 	m.Routing = gatewayRoutingFromAPI(out.Routing, m.Routing)
 	m.Providers = make([]GatewayEndpointProviderModel, 0, len(out.Providers))
 	for _, p := range out.Providers {
 		// A provider that the prior model lacks gets the zero model, whose
 		// fields are all null.
-		configured := prior[p.ProviderID]
+		configured := prior[p.ProviderId]
 		// Postgres stores weights as float32, so 0.1 reads back as
 		// 0.10000000149011612.
 		weight, _ := strconv.ParseFloat(
 			strconv.FormatFloat(p.Weight, 'g', -1, 32), 64)
 		provider := GatewayEndpointProviderModel{
-			ProviderID: types.StringValue(p.ProviderID),
+			ProviderID: types.StringValue(p.ProviderId),
 			Priority:   types.Int64Value(p.Priority),
 			Weight:     types.Float64Value(weight),
 			Active:     types.BoolValue(p.Active),

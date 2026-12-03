@@ -164,7 +164,7 @@ func (r *GatewayGuardrailConnectionResource) ImportState(ctx context.Context, re
 			if err != nil {
 				return "", err
 			}
-			return found.ID, nil
+			return found.Id, nil
 		})
 }
 
@@ -176,11 +176,11 @@ func (m *GatewayGuardrailConnectionModel) auth() logclient.GatewayGuardrailConne
 }
 
 func (m *GatewayGuardrailConnectionModel) refresh(out *logclient.GatewayGuardrailConnectionRead) {
-	m.ID = types.StringValue(out.ID)
+	m.ID = types.StringValue(out.Id)
 	m.Name = types.StringValue(out.Name)
-	m.BaseURL = types.StringValue(out.BaseURL)
-	m.AuthType = types.StringValue(out.Auth.Type)
-	m.TimeoutMS = types.Int64Value(out.TimeoutMS)
+	m.BaseURL = types.StringValue(out.BaseUrl)
+	m.AuthType = types.StringValue(string(out.Auth.Type))
+	m.TimeoutMS = types.Int64Value(out.TimeoutMs)
 	m.Enabled = types.BoolValue(out.Enabled)
 	m.GuardrailCount = types.Int64Value(out.GuardrailCount)
 	m.CreatedAt = types.StringValue(out.CreatedAt)

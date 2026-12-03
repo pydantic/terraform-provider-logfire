@@ -223,13 +223,16 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 			return
 		}
 		created := &logclient.GatewayGuardrailConnectionRead{
-			ID: api.newID(), Name: *in.Name, Provider: "presidio", BaseURL: *in.BaseURL,
-			Auth:      logclient.GatewayGuardrailConnectionAuthRead{Type: in.Auth.Type},
-			TimeoutMS: *in.TimeoutMS, Enabled: *in.Enabled, CreatedAt: guardrailTestCreatedAt, UpdatedAt: guardrailTestCreatedAt,
+			Id: api.newID(), Name: *in.Name, Provider: "presidio", BaseUrl: *in.BaseURL,
+			Auth:      logclient.GatewayGuardrailConnectionAuthRead{Type: "none"},
+			TimeoutMs: *in.TimeoutMS, Enabled: *in.Enabled, CreatedAt: guardrailTestCreatedAt, UpdatedAt: guardrailTestCreatedAt,
 		}
-		api.connections[created.ID] = created
+		if in.Auth.Type == "bearer" {
+			created.Auth.Type = "bearer"
+		}
+		api.connections[created.Id] = created
 		if in.Auth.Token != nil {
-			api.tokens[created.ID] = *in.Auth.Token
+			api.tokens[created.Id] = *in.Auth.Token
 		}
 		api.reply(w, http.StatusCreated, created)
 	case connection == nil && r.Method != http.MethodDelete:
@@ -237,7 +240,7 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 	case r.Method == http.MethodGet:
 		api.reply(w, http.StatusOK, api.withGuardrailCount(connection))
 	case r.Method == http.MethodPatch:
-		if in.BaseURL != nil && *in.BaseURL != connection.BaseURL && (in.Auth == nil || in.Auth.Token == nil) &&
+		if in.BaseURL != nil && *in.BaseURL != connection.BaseUrl && (in.Auth == nil || in.Auth.Token == nil) &&
 			connection.Auth.Type == "bearer" && (in.Auth == nil || in.Auth.Type == "bearer") {
 			api.reply(w, http.StatusUnprocessableEntity, map[string]string{"detail": "`auth.token` is required when `base_url` changes"})
 			return
@@ -246,10 +249,13 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 			connection.Name = *in.Name
 		}
 		if in.BaseURL != nil {
-			connection.BaseURL = *in.BaseURL
+			connection.BaseUrl = *in.BaseURL
 		}
 		if in.Auth != nil {
-			connection.Auth.Type = in.Auth.Type
+			connection.Auth.Type = "none"
+			if in.Auth.Type == "bearer" {
+				connection.Auth.Type = "bearer"
+			}
 			if in.Auth.Token != nil {
 				api.tokens[id] = *in.Auth.Token
 			}
@@ -258,7 +264,7 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 			}
 		}
 		if in.TimeoutMS != nil {
-			connection.TimeoutMS = *in.TimeoutMS
+			connection.TimeoutMs = *in.TimeoutMS
 		}
 		if in.Enabled != nil {
 			connection.Enabled = *in.Enabled
@@ -285,7 +291,7 @@ func (api *guardrailAPI) serveConnections(t *testing.T, w http.ResponseWriter, r
 func (api *guardrailAPI) withGuardrailCount(c *logclient.GatewayGuardrailConnectionRead) *logclient.GatewayGuardrailConnectionRead {
 	out := *c
 	for _, guardrail := range api.presidio {
-		if guardrail.ConnectionID == c.ID {
+		if guardrail.ConnectionID == c.Id {
 			out.GuardrailCount++
 		}
 	}

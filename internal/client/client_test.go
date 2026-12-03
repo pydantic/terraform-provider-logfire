@@ -109,7 +109,7 @@ func TestRetryingTransport_ReplaysBodyAndSetsHeaders(t *testing.T) {
 	}
 
 	var out map[string]bool
-	_, err = apiClient.doJSON(context.Background(), http.MethodPost, "/example", map[string]string{"hello": "world"}, &out, http.StatusOK)
+	err = apiClient.doJSON(context.Background(), http.MethodPost, "/example", map[string]string{"hello": "world"}, &out, http.StatusOK)
 	if err != nil {
 		t.Fatalf("doJSON: %v", err)
 	}
@@ -172,6 +172,10 @@ func TestCreatesAreNotAutomaticallyRetried(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for name, call := range map[string]func(*APIClient) error{
+		"project (createOpenAPI)": func(c *APIClient) error {
+			_, err := c.CreateProject(ctx, ProjectCreate{ProjectName: "demo"})
+			return err
+		},
 		"schedule": func(c *APIClient) error {
 			_, err := c.CreateSchedule(ctx, ScheduleCreate{Label: "office hours", Timezone: "UTC"})
 			return err

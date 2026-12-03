@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -118,9 +119,19 @@ func TestScheduleCreateSendsAndReadsWindows(t *testing.T) {
 		t.Fatal(resp.Diagnostics)
 	}
 
-	want := `{"label":"Office hours","timezone":"Europe/London","windows":[{"days":[1,2,3,4,5],"start_time":"09:00","end_time":"18:00"}]}`
-	if len(bodies) != 1 || bodies[0] != want {
+	if len(bodies) != 1 {
 		t.Fatalf("unexpected request bodies: %v", bodies)
+	}
+	var gotBody, wantBody any
+	want := `{"label":"Office hours","timezone":"Europe/London","windows":[{"days":[1,2,3,4,5],"start_time":"09:00","end_time":"18:00"}]}`
+	if err := json.Unmarshal([]byte(bodies[0]), &gotBody); err != nil {
+		t.Fatalf("unmarshal actual request body: %v", err)
+	}
+	if err := json.Unmarshal([]byte(want), &wantBody); err != nil {
+		t.Fatalf("unmarshal expected request body: %v", err)
+	}
+	if !reflect.DeepEqual(gotBody, wantBody) {
+		t.Fatalf("unexpected request body: got %s, want %s", bodies[0], want)
 	}
 
 	var state ScheduleModel

@@ -6,6 +6,8 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // GatewaySpendingLimitMaxUSD is the maximum spend limit, in whole US dollars,
@@ -29,87 +31,24 @@ func IsProjectBoundScope(scope string) bool {
 	return ok
 }
 
-// GatewayProxyClaims carries the per-scope settings for a
-// `project:gateway_proxy` key: spend caps plus the response-cache toggle.
-// A nil or omitted limit means no limit for that window; a nil CacheEnabled
-// inherits the project default.
-type GatewayProxyClaims struct {
-	SpendingLimitDaily   *int  `json:"spending_limit_daily,omitempty"`
-	SpendingLimitWeekly  *int  `json:"spending_limit_weekly,omitempty"`
-	SpendingLimitMonthly *int  `json:"spending_limit_monthly,omitempty"`
-	SpendingLimitTotal   *int  `json:"spending_limit_total,omitempty"`
-	CacheEnabled         *bool `json:"cache_enabled,omitempty"`
-}
-
-// ScopeClaims maps a scope id to that scope's settings. Only
-// `project:gateway_proxy` carries settings today.
-type ScopeClaims struct {
-	GatewayProxy *GatewayProxyClaims `json:"project:gateway_proxy,omitempty"`
-}
-
-// APIKeyRead is the plaintext-free representation of an API key returned by
-// list and update endpoints. The secret is only ever returned by create (and
-// rotate) endpoints.
-type APIKeyRead struct {
-	ID             string      `json:"id"`
-	OrganizationID string      `json:"organization_id"`
-	Name           string      `json:"name"`
-	Description    *string     `json:"description"`
-	Scopes         []string    `json:"scopes"`
-	ProjectID      *string     `json:"project_id"`
-	ProjectName    *string     `json:"project_name"`
-	AllProjects    bool        `json:"all_projects"`
-	CreatedBy      *string     `json:"created_by"`
-	CreatedByName  *string     `json:"created_by_name"`
-	CreatedAt      string      `json:"created_at"`
-	LastUsedAt     *string     `json:"last_used_at"`
-	ExpiresAt      *string     `json:"expires_at"`
-	UserID         *string     `json:"user_id"`
-	Active         bool        `json:"active"`
-	UpdatedAt      *string     `json:"updated_at"`
-	UpdatedBy      *string     `json:"updated_by"`
-	Claims         ScopeClaims `json:"claims"`
-}
-
-// APIKeyCreate is the request body for creating an API key. A nil ProjectID
-// mints an org-wide key; a nil Claims omits per-scope settings.
-type APIKeyCreate struct {
-	Name        string       `json:"name"`
-	Scopes      []string     `json:"scopes"`
-	Description *string      `json:"description,omitempty"`
-	Claims      *ScopeClaims `json:"claims,omitempty"`
-	ProjectID   *string      `json:"project_id,omitempty"`
-	ExpiresAt   *string      `json:"expires_at,omitempty"`
-}
-
-// APIKeyCreateOutput pairs the created key with its plaintext token, which is
-// returned only once at creation.
-type APIKeyCreateOutput struct {
-	APIKey APIKeyRead `json:"api_key"`
-	Token  string     `json:"token"`
-}
-
-// APIKeyUpdate patches an API key's display metadata and/or per-scope claims.
-// Name and Description use presence semantics: an unset field is left
-// unchanged, while an explicitly null Description clears it. Claims is a
-// PATCH-merge map: a nil Claims omits claims entirely, a present scope object
-// merges per settings field (value sets, null clears).
-//
-// The `omitzero` tags are load-bearing, not stylistic: encoding/json's
-// `omitempty` does not consult IsZero, so with `omitempty` an unset
-// NullableField would serialize as an explicit null and the backend would
-// reject a claims-only PATCH with 422 on `body.name`.
-type APIKeyUpdate struct {
-	Name        NullableField[string] `json:"name,omitzero"`
-	Description NullableField[string] `json:"description,omitzero"`
-	Claims      *map[string]any       `json:"claims,omitempty"`
-}
+type (
+	OAuthScopeID       = openapi.OAuthScopeId
+	GatewayProxyClaims = openapi.GatewayProxyClaims
+	GatewayKeySettings = openapi.GatewayKeySettings
+	ScopeClaims        = openapi.ScopeClaims
+	APIKeyClaims       = openapi.APIKeyClaims
+	APIKeyRead         = openapi.APIKeyRead
+	APIKeyCreate       = openapi.APIKeyCreate
+	APIKeyCreateOutput = openapi.APIKeyCreateOutput
+	APIKeyUpdate       = openapi.APIKeyUpdate
+)
 
 // CreateAPIKey mints a delegated API key. Creation is not idempotent, so no
 // automatic retry is attempted.
 func (c *APIClient) CreateAPIKey(ctx context.Context, in APIKeyCreate) (*APIKeyCreateOutput, error) {
-	return create[APIKeyCreateOutput](
-		ctx, c, apiPath("api-keys"), in, http.StatusCreated)
+	return createOpenAPI[APIKeyCreateOutput](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateOrganizationApiKeyV1ApiKeysPostRequest(server, in)
+	}, http.StatusCreated)
 }
 
 // ListAPIKeys returns the organization's API keys visible to the calling
@@ -117,10 +56,12 @@ func (c *APIClient) CreateAPIKey(ctx context.Context, in APIKeyCreate) (*APIKeyC
 // the unified API-keys API, so it maps to an upgrade hint rather than a bare
 // API error.
 func (c *APIClient) ListAPIKeys(ctx context.Context) ([]APIKeyRead, error) {
-	path := apiPath("api-keys")
-	out, err := list[APIKeyRead](ctx, c, path)
-	return out, unavailableIfNotFound(
-		err, http.MethodGet, path, "v2026-06-09.01", "")
+	items, err := listOpenAPI[APIKeyRead](ctx, c, openapi.NewListOrganizationApiKeysV1ApiKeysGetRequest)
+	if err != nil {
+		return nil, unavailableIfNotFound(
+			err, http.MethodGet, apiPath("api-keys"), "v2026-06-09.01", "")
+	}
+	return items, nil
 }
 
 // GetAPIKey returns a single API key by ID. The list endpoint is the only
@@ -132,7 +73,7 @@ func (c *APIClient) GetAPIKey(ctx context.Context, id string) (*APIKeyRead, erro
 		return nil, err
 	}
 	for i := range keys {
-		if keys[i].ID == id {
+		if keys[i].Id == id {
 			return &keys[i], nil
 		}
 	}
@@ -144,12 +85,15 @@ func (c *APIClient) GetAPIKey(ctx context.Context, id string) (*APIKeyRead, erro
 
 // UpdateAPIKey patches an API key's name, description, and/or claims.
 func (c *APIClient) UpdateAPIKey(ctx context.Context, id string, in APIKeyUpdate) (*APIKeyRead, error) {
-	return request[APIKeyRead](
-		ctx, c, http.MethodPatch, apiPath("api-keys", id), in)
+	return callOpenAPI[APIKeyRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateOrganizationApiKeyV1ApiKeysApiKeyIdPatchRequest(server, id, in)
+	})
 }
 
 // DeleteAPIKey revokes (soft-deletes) an API key. The key stops
 // authenticating immediately.
 func (c *APIClient) DeleteAPIKey(ctx context.Context, id string) error {
-	return c.remove(ctx, apiPath("api-keys", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteRequest(server, id)
+	})
 }
