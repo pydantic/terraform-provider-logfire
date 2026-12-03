@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -98,11 +99,11 @@ func (r *FrontendApplicationTokenResource) Schema(ctx context.Context, req resou
 
 func frontendTokenToModel(t *logclient.FrontendApplicationToken) FrontendApplicationTokenModel {
 	return FrontendApplicationTokenModel{
-		ID:         types.StringValue(t.ID),
-		Token:      types.StringPointerValue(t.Token),
-		Status:     types.StringValue(t.Status),
+		ID:         types.StringValue(t.Id),
+		Token:      nullableStringValue(t.Token),
+		Status:     types.StringValue(string(t.Status)),
 		CreatedAt:  types.StringValue(t.CreatedAt),
-		LastUsedAt: types.StringPointerValue(t.LastUsedAt),
+		LastUsedAt: nullableStringValue(t.LastUsedAt),
 	}
 }
 
@@ -111,8 +112,10 @@ func frontendTokenToModel(t *logclient.FrontendApplicationToken) FrontendApplica
 func findActiveFrontendToken(tokens []logclient.FrontendApplicationToken, id string) *logclient.FrontendApplicationToken {
 	for i := range tokens {
 		t := &tokens[i]
-		if t.ID == id && t.Status == "active" && t.Token != nil {
-			return t
+		if t.Id == id && t.Status == "active" {
+			if _, err := t.Token.Get(); err == nil {
+				return t
+			}
 		}
 	}
 	return nil
@@ -134,9 +137,9 @@ func (r *FrontendApplicationTokenResource) Create(ctx context.Context, req resou
 			return
 		}
 		token = &logclient.FrontendApplicationToken{
-			ID:         out.TokenID,
-			Status:     out.Status,
-			Token:      &out.Token,
+			Id:         out.TokenId,
+			Status:     logclient.FrontendApplicationTokenStatus(out.Status),
+			Token:      nullable.NewNullableWithValue(out.Token),
 			CreatedAt:  out.CreatedAt,
 			LastUsedAt: out.LastUsedAt,
 		}

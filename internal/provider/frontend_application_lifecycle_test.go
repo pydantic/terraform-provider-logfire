@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
@@ -46,17 +47,31 @@ func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplica
 			}
 			api.creates++
 			api.application = &logclient.FrontendApplication{
-				ID: fmt.Sprintf("app-%d", api.creates), ProjectID: "project-1", Name: in.Name, CreatedAt: "2026-11-18T00:00:00Z",
+				Id:               fmt.Sprintf("app-%d", api.creates),
+				ProjectId:        "project-1",
+				Name:             in.Name,
+				ServiceNamespace: nullable.NewNullNullable[string](),
+				Environment:      nullable.NewNullNullable[string](),
+				CreatedAt:        "2026-11-18T00:00:00Z",
 			}
 			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(logclient.FrontendApplicationCreated{FrontendApplication: *api.application, TokenID: "token-1", Token: "secret"})
-		case api.application == nil || !strings.HasPrefix(route[strings.Index(route, " ")+1:], api.application.ID+"/"):
+			_ = json.NewEncoder(w).Encode(logclient.FrontendApplicationCreated{
+				Id:               api.application.Id,
+				ProjectId:        api.application.ProjectId,
+				Name:             api.application.Name,
+				ServiceNamespace: api.application.ServiceNamespace,
+				Environment:      api.application.Environment,
+				CreatedAt:        api.application.CreatedAt,
+				TokenId:          "token-1",
+				Token:            "secret",
+			})
+		case api.application == nil || !strings.HasPrefix(route[strings.Index(route, " ")+1:], api.application.Id+"/"):
 			w.WriteHeader(http.StatusNotFound)
-		case route == "GET "+api.application.ID+"/":
+		case route == "GET "+api.application.Id+"/":
 			_ = json.NewEncoder(w).Encode(api.application)
-		case route == "GET "+api.application.ID+"/tokens/":
+		case route == "GET "+api.application.Id+"/tokens/":
 			_, _ = w.Write([]byte(`{"data":[{"id":"token-1","status":"active","token":"secret","created_at":"2026-11-18T00:00:00Z"}],"next_cursor":null}`))
-		case route == "DELETE "+api.application.ID+"/":
+		case route == "DELETE "+api.application.Id+"/":
 			api.application = nil
 			w.WriteHeader(http.StatusNoContent)
 		default:

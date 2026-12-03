@@ -16,23 +16,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 )
 
 func TestSelectActiveFrontendToken(t *testing.T) {
 	t.Parallel()
-	oldSecret := "old"
-	newSecret := "new"
 	tokens := []logclient.FrontendApplicationToken{
-		{ID: "new", Status: "active", Token: &newSecret},
-		{ID: "old", Status: "active", Token: &oldSecret},
+		{Id: "new", Status: "active", Token: nullable.NewNullableWithValue("new")},
+		{Id: "old", Status: "active", Token: nullable.NewNullableWithValue("old")},
 	}
-	if got := selectActiveFrontendToken(tokens, "old"); got == nil || got.ID != "old" {
+	if got := selectActiveFrontendToken(tokens, "old"); got == nil || got.Id != "old" {
 		t.Fatalf("preferred active token = %+v", got)
 	}
 	tokens[1].Status = "revoked"
-	tokens[1].Token = nil
-	if got := selectActiveFrontendToken(tokens, "old"); got == nil || got.ID != "new" {
+	tokens[1].Token = nullable.NewNullNullable[string]()
+	if got := selectActiveFrontendToken(tokens, "old"); got == nil || got.Id != "new" {
 		t.Fatalf("fallback active token = %+v", got)
 	}
 	if got := selectActiveFrontendToken(tokens[1:], "old"); got != nil {

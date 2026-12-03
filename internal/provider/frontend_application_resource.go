@@ -155,11 +155,11 @@ func serverNameValue(name string) []byte {
 
 func frontendApplicationToModel(a *logclient.FrontendApplication) FrontendApplicationModel {
 	return FrontendApplicationModel{
-		ID:               types.StringValue(a.ID),
-		ProjectID:        types.StringValue(a.ProjectID),
+		ID:               types.StringValue(a.Id),
+		ProjectID:        types.StringValue(a.ProjectId),
 		Name:             types.StringValue(a.Name),
-		ServiceNamespace: types.StringPointerValue(a.ServiceNamespace),
-		Environment:      types.StringPointerValue(a.Environment),
+		ServiceNamespace: nullableStringValue(a.ServiceNamespace),
+		Environment:      nullableStringValue(a.Environment),
 		CreatedAt:        types.StringValue(a.CreatedAt),
 	}
 }
@@ -170,23 +170,33 @@ func (r *FrontendApplicationResource) Create(ctx context.Context, req resource.C
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	out, err := r.client.CreateFrontendApplication(ctx, plan.ProjectID.ValueString(),
-		logclient.FrontendApplicationCreate{
-			Name:                     plan.Name.ValueString(),
-			ServiceNamespace:         plan.ServiceNamespace.ValueStringPointer(),
-			Environment:              plan.Environment.ValueStringPointer(),
-			AdoptExistingServiceName: plan.AdoptExistingServiceName.ValueBool(),
-		})
+	in := logclient.FrontendApplicationCreate{
+		Name:             plan.Name.ValueString(),
+		ServiceNamespace: optionalNullableString(plan.ServiceNamespace),
+		Environment:      optionalNullableString(plan.Environment),
+	}
+	if plan.AdoptExistingServiceName.ValueBool() {
+		adopt := true
+		in.AdoptExistingServiceName = &adopt
+	}
+	out, err := r.client.CreateFrontendApplication(ctx, plan.ProjectID.ValueString(), in)
 	if err != nil {
 		resp.Diagnostics.AddError("Create frontend application failed", err.Error())
 		return
 	}
-	state := frontendApplicationToModel(&out.FrontendApplication)
-	state.AdoptExistingServiceName = plan.AdoptExistingServiceName
-	state.TokenID = types.StringValue(out.TokenID)
-	state.Token = types.StringValue(out.Token)
+	state := FrontendApplicationModel{
+		ID:                       types.StringValue(out.Id),
+		ProjectID:                types.StringValue(out.ProjectId),
+		Name:                     types.StringValue(out.Name),
+		ServiceNamespace:         nullableStringValue(out.ServiceNamespace),
+		Environment:              nullableStringValue(out.Environment),
+		AdoptExistingServiceName: plan.AdoptExistingServiceName,
+		CreatedAt:                types.StringValue(out.CreatedAt),
+		TokenID:                  types.StringValue(out.TokenId),
+		Token:                    types.StringValue(out.Token),
+	}
 	tflog.Trace(ctx, "created frontend application",
-		map[string]any{"id": out.ID, "project_id": out.ProjectID})
+		map[string]any{"id": out.Id, "project_id": out.ProjectId})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -194,10 +204,13 @@ func selectActiveFrontendToken(tokens []logclient.FrontendApplicationToken, pref
 	var first *logclient.FrontendApplicationToken
 	for i := range tokens {
 		t := &tokens[i]
-		if t.Status != "active" || t.Token == nil {
+		if t.Status != "active" {
 			continue
 		}
-		if t.ID == preferredID {
+		if _, err := t.Token.Get(); err != nil {
+			continue
+		}
+		if t.Id == preferredID {
 			return t
 		}
 		if first == nil {
@@ -235,7 +248,7 @@ func (r *FrontendApplicationResource) Read(ctx context.Context, req resource.Rea
 		refreshed.Name = state.Name
 	}
 	tokens, err := r.client.ListFrontendApplicationTokens(ctx,
-		application.ProjectID, application.ID)
+		application.ProjectId, application.Id)
 	if err != nil {
 		resp.Diagnostics.AddError("Read frontend application tokens failed", err.Error())
 		return
@@ -247,8 +260,9 @@ func (r *FrontendApplicationResource) Read(ctx context.Context, req resource.Rea
 			"The application remains managed, but its token outputs are null. Add a logfire_frontend_application_token resource to issue a replacement.",
 		)
 	} else {
-		refreshed.TokenID = types.StringValue(active.ID)
-		refreshed.Token = types.StringValue(*active.Token)
+		tokenVal, _ := active.Token.Get()
+		refreshed.TokenID = types.StringValue(active.Id)
+		refreshed.Token = types.StringValue(tokenVal)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &refreshed)...)
 }
