@@ -40,8 +40,19 @@ jobs:
 
       - name: Sync OpenAPI snapshot from production Logfire
         env:
+          GH_TOKEN: ${{ secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           SOURCE_URL: ${{ inputs.source_url || 'https://logfire-us.pydantic.dev/api/openapi.json' }}
-        run: ./scripts/sync-openapi.sh --url "$SOURCE_URL"
+        run: |
+          ARGS=(--url "$SOURCE_URL")
+          BRANCH="chore/openapi-sync"
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [[ -n "$EXISTING_PR" ]] && git cat-file -e "origin/${BRANCH}:internal/client/openapi/route_versions.json" 2>/dev/null; then
+            PENDING_ROUTE_VERSIONS="$(mktemp)"
+            trap 'rm -f "$PENDING_ROUTE_VERSIONS"' EXIT
+            git show "origin/${BRANCH}:internal/client/openapi/route_versions.json" > "$PENDING_ROUTE_VERSIONS"
+            ARGS+=(--preserve-route-versions "$PENDING_ROUTE_VERSIONS")
+          fi
+          ./scripts/sync-openapi.sh "${ARGS[@]}"
 
       - name: Check for OpenAPI schema changes
         id: changes
