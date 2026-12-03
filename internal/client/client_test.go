@@ -287,9 +287,25 @@ func TestListPagesStopsOnEmptyAndRepeatedCursor(t *testing.T) {
 			type item struct {
 				ID string `json:"id"`
 			}
-			got, err := listPages[item](t.Context(), c, "/api/v1/items/")
+			type page struct {
+				Data       []item  `json:"data"`
+				NextCursor *string `json:"next_cursor"`
+			}
+			got, err := listOpenAPIPages[page, item](
+				t.Context(), c,
+				func(server string, cursor *string) (*http.Request, error) {
+					raw := server + "v1/items/"
+					if cursor != nil {
+						raw += "?cursor=" + *cursor
+					}
+					return http.NewRequest(http.MethodGet, raw, nil)
+				},
+				func(p *page) ([]item, *string, error) {
+					return p.Data, p.NextCursor, nil
+				},
+			)
 			if err != nil {
-				t.Fatalf("listPages: %v", err)
+				t.Fatalf("listOpenAPIPages: %v", err)
 			}
 			if len(got) != tc.wantCount || calls != tc.wantCalls {
 				t.Fatalf("len=%d calls=%d, want len=%d calls=%d", len(got), calls, tc.wantCount, tc.wantCalls)

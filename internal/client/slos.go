@@ -6,6 +6,8 @@ package client
 import (
 	"context"
 	"net/http"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 type SloRead struct {
@@ -133,23 +135,145 @@ type SloTierDelivery struct {
 	ChannelAssignments []ChannelAssignment `json:"channel_assignments"`
 }
 
+func sloAlertsDeliveryToOpenAPI(d *SloAlertsDelivery) *openapi.SloTierDeliveryRequest {
+	if d == nil {
+		return nil
+	}
+	convertTier := func(t *SloTierDelivery) *openapi.SloTierDelivery {
+		if t == nil {
+			return nil
+		}
+		assignments := alertChannelAssignmentsToOpenAPI(t.ChannelAssignments)
+		if assignments == nil {
+			assignments = []openapi.AlertChannelAssignment{}
+		}
+		return &openapi.SloTierDelivery{ChannelAssignments: assignments}
+	}
+	return &openapi.SloTierDeliveryRequest{
+		Fast:   convertTier(d.Fast),
+		Medium: convertTier(d.Medium),
+		Slow:   convertTier(d.Slow),
+	}
+}
+
+func sloCreateToOpenAPI(in SloCreate) (openapi.SloCreateBody, error) {
+	var target openapi.SloCreateBody_TargetPercent
+	if err := target.FromSloCreateBodyTargetPercent1(in.TargetPercent); err != nil {
+		return openapi.SloCreateBody{}, err
+	}
+	body := openapi.SloCreateBody{
+		ScopeKind:            openapi.SloCreateBodyScopeKind(in.ScopeKind),
+		ScopeValue:           in.ScopeValue,
+		Name:                 in.Name,
+		Description:          nullableFromOptionalPtr(in.Description),
+		TotalQuery:           in.TotalQuery,
+		BadQuery:             in.BadQuery,
+		TargetPercent:        target,
+		RollingWindowSeconds: in.RollingWindowSeconds,
+		Alerts:               sloAlertsDeliveryToOpenAPI(in.Alerts),
+	}
+	if in.Source != nil {
+		s := openapi.SloCreateBodySource(*in.Source)
+		body.Source = &s
+	}
+	if in.MetricAggregation != nil {
+		m := openapi.SloCreateBodyMetricAggregation(*in.MetricAggregation)
+		body.MetricAggregation = &m
+	}
+	if in.Threshold != nil {
+		var thr openapi.SloCreateBody_Threshold
+		if err := thr.FromSloCreateBodyThreshold1(*in.Threshold); err != nil {
+			return openapi.SloCreateBody{}, err
+		}
+		body.Threshold = &thr
+	}
+	if in.Comparison != nil {
+		cmp := openapi.SloCreateBodyComparison(*in.Comparison)
+		body.Comparison = &cmp
+	}
+	if len(in.Environments) > 0 {
+		envs := in.Environments
+		body.Environments = &envs
+	}
+	return body, nil
+}
+
+func sloUpdateToOpenAPI(in SloUpdate) (openapi.SloUpdateBody, error) {
+	body := openapi.SloUpdateBody{
+		Name:                 in.Name,
+		Description:          nullableFromOptionalPtr(in.Description),
+		TotalQuery:           in.TotalQuery,
+		BadQuery:             in.BadQuery,
+		RollingWindowSeconds: in.RollingWindowSeconds,
+		Environments:         in.Environments,
+		Alerts:               sloAlertsDeliveryToOpenAPI(in.Alerts),
+		Comparison: nullableFromTriState(in.Comparison, func(s string) openapi.SloUpdateBodyComparison {
+			return openapi.SloUpdateBodyComparison(s)
+		}),
+	}
+	if in.Source != nil {
+		s := openapi.SloUpdateBodySource(*in.Source)
+		body.Source = &s
+	}
+	if in.MetricAggregation != nil {
+		m := openapi.SloUpdateBodyMetricAggregation(*in.MetricAggregation)
+		body.MetricAggregation = &m
+	}
+	if in.TargetPercent != nil {
+		var target openapi.SloUpdateBody_TargetPercent
+		if err := target.FromSloUpdateBodyTargetPercent1(*in.TargetPercent); err != nil {
+			return openapi.SloUpdateBody{}, err
+		}
+		body.TargetPercent = &target
+	}
+	var convErr error
+	body.Threshold = nullableFromTriState(in.Threshold, func(s string) openapi.SloUpdateBody_Threshold {
+		var thr openapi.SloUpdateBody_Threshold
+		if err := thr.FromSloUpdateBodyThreshold1(s); err != nil {
+			convErr = err
+		}
+		return thr
+	})
+	if convErr != nil {
+		return openapi.SloUpdateBody{}, convErr
+	}
+	return body, nil
+}
+
 func (c *APIClient) CreateSlo(ctx context.Context, projectID string, in SloCreate) (*SloRead, error) {
-	return create[SloRead](ctx, c, apiPath("projects", projectID, "slos"), in, http.StatusCreated)
+	body, err := sloCreateToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	return createOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewCreateSloV1ProjectsProjectIdSlosPostRequest(server, projectID, body)
+	}, http.StatusCreated)
 }
 
 func (c *APIClient) GetSlo(ctx context.Context, projectID, id string) (*SloRead, error) {
-	return request[SloRead](ctx, c, http.MethodGet, apiPath("projects", projectID, "slos", id), nil)
+	return callOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewGetSloV1ProjectsProjectIdSlosSloIdGetRequest(server, projectID, id)
+	})
 }
 
 func (c *APIClient) UpdateSlo(ctx context.Context, projectID, id string, in SloUpdate) (*SloRead, error) {
-	path := apiPath("projects", projectID, "slos", id)
-	return request[SloRead](ctx, c, http.MethodPatch, path, in)
+	body, err := sloUpdateToOpenAPI(in)
+	if err != nil {
+		return nil, err
+	}
+	return callOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest(server, projectID, id, body)
+	})
 }
 
 func (c *APIClient) DeleteSlo(ctx context.Context, projectID, id string) error {
-	return c.remove(ctx, apiPath("projects", projectID, "slos", id))
+	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+		return openapi.NewDeleteSloV1ProjectsProjectIdSlosSloIdDeleteRequest(server, projectID, id)
+	})
 }
 
 func (c *APIClient) ListSlos(ctx context.Context, projectID string) ([]SloRead, error) {
-	return list[SloRead](ctx, c, apiPath("projects", projectID, "slos"))
+	return listOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewListSlosV1ProjectsProjectIdSlosGetRequest(server, projectID, nil)
+	})
 }

@@ -65,6 +65,11 @@ type clientShared struct {
 	// /schedules/ route, so later calls skip the notification windows route.
 	legacySchedules atomic.Bool
 
+	// legacyAPIKeyGet is set once GET /api/v1/api-keys/{id}/ has returned 405
+	// Method Not Allowed (Logfire releases before v2026-12-03.01), so later
+	// reads fall back directly to ListAPIKeys.
+	legacyAPIKeyGet atomic.Bool
+
 	// baseExchangeScopes is set once the token endpoint has refused the
 	// project-bound delegation scopes (Logfire releases before v2026-11-27.01),
 	// so later exchanges skip straight to organizationContextScopes and do not
@@ -298,78 +303,6 @@ func (c *APIClient) send(req *http.Request, expectedStatus ...int) (*http.Respon
 		Message:        msg,
 		BackendVersion: version,
 	}
-}
-
-func request[T any](ctx context.Context, c *APIClient, method, path string, in any) (*T, error) {
-	out := new(T)
-	if err := c.doJSON(ctx, method, path, in, out, http.StatusOK); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// create sends a POST that is not idempotent, so a retry could create a second
-// resource.
-func create[T any](ctx context.Context, c *APIClient, path string, in any, expectedStatus ...int) (*T, error) {
-	out := new(T)
-	ctx = disableAutomaticRetries(ctx)
-	if err := c.doJSON(ctx, http.MethodPost, path, in, out, expectedStatus...); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func list[T any](ctx context.Context, c *APIClient, path string) ([]T, error) {
-	out, err := request[[]T](ctx, c, http.MethodGet, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return *out, nil
-}
-
-func (c *APIClient) remove(ctx context.Context, path string) error {
-	return c.doJSON(ctx, http.MethodDelete, path, nil, nil, http.StatusNoContent)
-}
-
-type cursorPage[T any] struct {
-	Data       []T     `json:"data"`
-	NextCursor *string `json:"next_cursor"`
-}
-
-// pagePath returns the route of the page after cursor, which is empty for the
-// first page.
-func pagePath(base, cursor string) string {
-	query := url.Values{"limit": []string{"100"}}
-	if cursor != "" {
-		query.Set("cursor", cursor)
-	}
-	return base + "?" + query.Encode()
-}
-
-// listCursorPages follows keyset-paginated responses of shape P until the
-// server stops returning a new non-empty cursor.
-func listCursorPages[P any, T any](ctx context.Context, c *APIClient, base string, extract func(*P) ([]T, *string)) ([]T, error) {
-	var all []T
-	cursor := ""
-	for {
-		var page P
-		err := c.doJSON(ctx, http.MethodGet, pagePath(base, cursor), nil, &page, http.StatusOK)
-		if err != nil {
-			return nil, err
-		}
-		items, next := extract(&page)
-		all = append(all, items...)
-		if next == nil || *next == "" || *next == cursor {
-			return all, nil
-		}
-		cursor = *next
-	}
-}
-
-func listPages[T any](ctx context.Context, c *APIClient, base string) ([]T, error) {
-	return listCursorPages[cursorPage[T]](ctx, c, base, func(p *cursorPage[T]) ([]T, *string) {
-		return p.Data, p.NextCursor
-	})
 }
 
 // NullableField helps send explicit nulls (to clear values) while still

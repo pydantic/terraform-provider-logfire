@@ -104,20 +104,13 @@ func presidioOperatorFromOpenAPI(n nullable.Nullable[openapi.PresidioOperator]) 
 	return &out, nil
 }
 
-func presidioInactiveReasonFromOpenAPI(n nullable.Nullable[openapi.PublicPresidioGuardrailRead_InactiveReason]) *string {
+func presidioInactiveReasonFromOpenAPI(n nullable.Nullable[openapi.PresidioGuardrailInactiveReason]) *string {
 	reason, err := n.Get()
 	if err != nil {
 		return nil
 	}
-	if s, err := reason.AsGatewayGuardrailInactiveReason(); err == nil {
-		v := string(s)
-		return &v
-	}
-	if s, err := reason.AsPublicPresidioGuardrailReadInactiveReason1(); err == nil {
-		v := string(s)
-		return &v
-	}
-	return nil
+	v := string(reason)
+	return &v
 }
 
 func presidioGuardrailWriteToOpenAPI(in GatewayPresidioGuardrailWrite) (openapi.PresidioGuardrailInput, error) {

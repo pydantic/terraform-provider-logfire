@@ -491,7 +491,7 @@ func (m *GatewayEndpointRoutingModel) apiInput() logclient.GatewayEndpointRoutin
 	exposeDecision := m.ExposeDecision.ValueBool()
 	out := logclient.GatewayEndpointRoutingInput{
 		Strategy:       logclient.GatewayRoutingStrategyInput(m.Strategy.ValueString()),
-		Groups:         make(map[string]any, len(m.Groups)),
+		Groups:         make(map[string]logclient.GatewayRoutingGroupInput, len(m.Groups)),
 		ExposeDecision: &exposeDecision,
 		Default:        optionalNullableString(m.Default),
 	}

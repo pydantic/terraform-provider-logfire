@@ -251,6 +251,13 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			api.apiKeys[key.ID] = key
 			reply(http.StatusCreated, map[string]any{"api_key": apiKeyJSON(key), "token": "pylf_v2_secret_" + key.ID})
+		case keyID != "" && r.Method == http.MethodGet:
+			key := api.apiKeys[keyID]
+			if key == nil || key.OrganizationID != callerOrganization {
+				reply(http.StatusNotFound, map[string]string{"detail": "API key not found"})
+				return
+			}
+			reply(http.StatusOK, apiKeyJSON(key))
 		case keyID != "" && r.Method == http.MethodPatch:
 			key := api.apiKeys[keyID]
 			if key == nil || key.OrganizationID != callerOrganization {
