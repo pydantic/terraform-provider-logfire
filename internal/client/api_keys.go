@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
@@ -64,13 +65,38 @@ func (c *APIClient) ListAPIKeys(ctx context.Context) ([]APIKeyRead, error) {
 	return items, nil
 }
 
-// GetAPIKey returns a single API key by ID. The list endpoint is the only
-// read path (there is no GET-by-id route), so this filters client-side and
-// reports a 404-style error when the ID is absent.
+// GetAPIKey returns a single API key by ID via GET /api/v1/api-keys/{id}/.
+// Instances predating v2026-12-03.01 only allow PATCH and DELETE on that path
+// and return 405 Method Not Allowed, while instances predating v2026-06-09.01
+// return FastAPI's generic missing-route 404. In both cases GetAPIKey falls
+// back to ListAPIKeys (which translates a missing collection 404 into an
+// EndpointUnavailableError), and latches legacy list mode once a 405 fallback
+// succeeds.
 func (c *APIClient) GetAPIKey(ctx context.Context, id string) (*APIKeyRead, error) {
+	if err := validatePath(http.MethodGet, apiPath("api-keys", id)); err != nil {
+		return nil, err
+	}
+	fallbackFrom405 := false
+	if !c.shared.legacyAPIKeyGet.Load() {
+		key, err := callOpenAPI[APIKeyRead](ctx, c, func(server string) (*http.Request, error) {
+			return openapi.NewGetOrganizationApiKeyV1ApiKeysApiKeyIdGetRequest(server, id)
+		})
+		if err == nil {
+			return key, nil
+		}
+		var apiErr *APIError
+		is405 := errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusMethodNotAllowed
+		if !is405 && !isMissingRouteNotFound(err) {
+			return nil, err
+		}
+		fallbackFrom405 = is405
+	}
 	keys, err := c.ListAPIKeys(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if fallbackFrom405 {
+		c.shared.legacyAPIKeyGet.Store(true)
 	}
 	for i := range keys {
 		if keys[i].Id == id {

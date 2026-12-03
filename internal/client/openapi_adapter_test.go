@@ -4,6 +4,7 @@
 package client
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"reflect"
@@ -178,6 +179,16 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 			wantSlugs: []string{"openai", "anthropic"},
 			wantCalls: 2,
 		},
+		{
+			name: "multi-page cycle stops",
+			pages: []string{
+				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c2"}`,
+				`{"providers":[{"id":"p3","slug":"google","provider":{"vendor":"google-gla"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+			},
+			wantSlugs: []string{"openai", "anthropic", "google"},
+			wantCalls: 3,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -289,4 +300,140 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 			t.Fatalf("Vendor = %q, want future-vendor", got.Provider.Vendor)
 		}
 	})
+}
+
+func TestSloOpenAPIWireFormat(t *testing.T) {
+	t.Parallel()
+	const sloJSON = `{"id":"slo-1","project_id":"p1","scope_kind":"service","scope_value":"api","name":"latency","source":"metrics","metric_aggregation":"histogram_threshold","total_query":"true","bad_query":"","threshold":"500","comparison":"less_than","target_percent":"99.9","rolling_window":"28d","environments":[],"created_at":"2026-12-01T00:00:00Z","predicate_version":1}`
+	var createBody map[string]any
+	var patchBodies []map[string]any
+	var gotGet, gotList, gotDelete bool
+	c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects/p1/slos/":
+			if err := json.NewDecoder(r.Body).Decode(&createBody); err != nil {
+				t.Fatal(err)
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(sloJSON))
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			patchBodies = append(patchBodies, body)
+			_, _ = w.Write([]byte(sloJSON))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			gotGet = true
+			_, _ = w.Write([]byte(sloJSON))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/p1/slos/":
+			gotList = true
+			_, _ = w.Write([]byte(`[` + sloJSON + `]`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			gotDelete = true
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+	})
+
+	source := "metrics"
+	agg := "histogram_threshold"
+	threshold := "500"
+	cmp := "less_than"
+	created, err := c.CreateSlo(t.Context(), "p1", SloCreate{
+		ScopeKind:            "service",
+		ScopeValue:           "api",
+		Name:                 "latency",
+		Source:               &source,
+		MetricAggregation:    &agg,
+		TotalQuery:           "true",
+		Threshold:            &threshold,
+		Comparison:           &cmp,
+		TargetPercent:        "99.9",
+		RollingWindowSeconds: 86400 * 28,
+		Environments:         []string{},
+		Alerts: &SloAlertsDelivery{
+			Fast: &SloTierDelivery{ChannelAssignments: nil},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateSlo: %v", err)
+	}
+	// Missing `alerts` in JSON must stay nil for older-backend compatibility.
+	if created.Alerts != nil {
+		t.Fatalf("Alerts = %+v, want nil when omitted by server", created.Alerts)
+	}
+	if createBody["target_percent"] != "99.9" || createBody["threshold"] != "500" || createBody["comparison"] != "less_than" {
+		t.Fatalf("unexpected createBody: %v", createBody)
+	}
+	if _, present := createBody["bad_query"]; present {
+		t.Fatalf("bad_query should be omitted on histogram_threshold create, got %v", createBody["bad_query"])
+	}
+	if _, present := createBody["environments"]; present {
+		t.Fatalf("empty environments should be omitted on create, got %v", createBody["environments"])
+	}
+	alertsObj, ok := createBody["alerts"].(map[string]any)
+	if !ok {
+		t.Fatalf("alerts should be an object, got %#v", createBody["alerts"])
+	}
+	fastTier, ok := alertsObj["fast"].(map[string]any)
+	if !ok {
+		t.Fatalf("alerts.fast should be an object, got %#v", alertsObj["fast"])
+	}
+	if assigns, ok := fastTier["channel_assignments"].([]any); !ok || len(assigns) != 0 {
+		t.Fatalf("nil channel_assignments should serialize as [], got %#v", fastTier["channel_assignments"])
+	}
+
+	target := "99.5"
+	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{
+		TargetPercent: &target,
+		Threshold:     NullableFieldNull[string](),
+		Comparison:    NullableFieldNull[string](),
+	}); err != nil {
+		t.Fatalf("UpdateSlo null clear: %v", err)
+	}
+	if thr, ok := patchBodies[0]["threshold"]; !ok || thr != nil {
+		t.Fatalf("threshold should be explicit null, got %v (present=%v)", thr, ok)
+	}
+	if cmpVal, ok := patchBodies[0]["comparison"]; !ok || cmpVal != nil {
+		t.Fatalf("comparison should be explicit null, got %v (present=%v)", cmpVal, ok)
+	}
+	if _, present := patchBodies[0]["description"]; present {
+		t.Fatalf("unset description should be omitted, got %v", patchBodies[0]["description"])
+	}
+
+	emptyDesc := ""
+	emptyEnvs := []string{}
+	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{
+		Description:  &emptyDesc,
+		Environments: &emptyEnvs,
+		Threshold:    NullableFieldValue("250"),
+		Comparison:   NullableFieldValue("greater_than"),
+	}); err != nil {
+		t.Fatalf("UpdateSlo set values: %v", err)
+	}
+	if patchBodies[1]["description"] != "" || patchBodies[1]["threshold"] != "250" || patchBodies[1]["comparison"] != "greater_than" {
+		t.Fatalf("unexpected set patchBody: %v", patchBodies[1])
+	}
+	if envs, ok := patchBodies[1]["environments"].([]any); !ok || len(envs) != 0 {
+		t.Fatalf("empty environments pointer should serialize as [], got %#v", patchBodies[1]["environments"])
+	}
+
+	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{}); err != nil {
+		t.Fatalf("UpdateSlo unset: %v", err)
+	}
+	if len(patchBodies[2]) != 0 {
+		t.Fatalf("empty SloUpdate should marshal to {}, got %v", patchBodies[2])
+	}
+
+	if got, err := c.GetSlo(t.Context(), "p1", "slo-1"); err != nil || got.ID != "slo-1" || !gotGet {
+		t.Fatalf("GetSlo: got=%+v err=%v hit=%v", got, err, gotGet)
+	}
+	if list, err := c.ListSlos(t.Context(), "p1"); err != nil || len(list) != 1 || !gotList {
+		t.Fatalf("ListSlos: list=%+v err=%v hit=%v", list, err, gotList)
+	}
+	if err := c.DeleteSlo(t.Context(), "p1", "slo-1"); err != nil || !gotDelete {
+		t.Fatalf("DeleteSlo: err=%v hit=%v", err, gotDelete)
+	}
 }

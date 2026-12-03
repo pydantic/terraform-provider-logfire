@@ -131,6 +131,76 @@
       }
     },
     "/v1/api-keys/{api_key_id}/": {
+      "get": {
+        "tags": [
+          "API Keys"
+        ],
+        "summary": "Get Organization Api Key",
+        "description": "Get one API key by ID.\n\nA service caller sees only service keys. A personal caller also sees its own\npersonal keys. Another user's personal keys return 404.",
+        "operationId": "get_organization_api_key_v1_api_keys__api_key_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_api_key"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "api_key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Api Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIKeyRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "API key not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "API Keys"
@@ -7154,6 +7224,1094 @@
         }
       }
     },
+    "/v1/projects/{project_id}/slos/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "SLOs"
+        ],
+        "summary": "List Slos",
+        "description": "List all SLOs for a project, optionally narrowed by scope (a service or a provider).",
+        "operationId": "list_slos_v1_projects__project_id__slos__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_alert"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "scope_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "service",
+                    "provider"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope Kind"
+            }
+          },
+          {
+            "name": "scope_value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope Value"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SloWithAlerts"
+                  },
+                  "title": "Response List Slos V1 Projects  Project Id  Slos  Get"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "post": {
+        "tags": [
+          "Projects",
+          "SLOs"
+        ],
+        "summary": "Create Slo",
+        "description": "Create an SLO. Its managed burn-rate alerts are created in the same transaction.",
+        "operationId": "create_slo_v1_projects__project_id__slos__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_alert"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SloCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SloWithAlerts"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This plan is at its SLO limit"
+          },
+          "409": {
+            "description": "An SLO with this name already exists"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/projects/{project_id}/slos/{slo_id}/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "SLOs"
+        ],
+        "summary": "Get Slo",
+        "description": "Get an SLO.",
+        "operationId": "get_slo_v1_projects__project_id__slos__slo_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_alert"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Slo Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SloWithAlerts"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SLO not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "patch": {
+        "tags": [
+          "Projects",
+          "SLOs"
+        ],
+        "summary": "Update Slo",
+        "description": "Partially update an SLO; its managed burn-rate alerts are regenerated in place.",
+        "operationId": "update_slo_v1_projects__project_id__slos__slo_id___patch",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_alert"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Slo Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SloUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SloWithAlerts"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SLO not found"
+          },
+          "409": {
+            "description": "An SLO with this name already exists"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "delete": {
+        "tags": [
+          "Projects",
+          "SLOs"
+        ],
+        "summary": "Delete Slo",
+        "description": "Delete an SLO and its managed burn-rate alerts.",
+        "operationId": "delete_slo_v1_projects__project_id__slos__slo_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_alert"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Slo Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SLO not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/projects/{project_id}/frontend-applications/": {
+      "post": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "Create Frontend Application",
+        "description": "Create a frontend identity and its first restricted browser credential.\n\n`name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.\nA user can rename an application in the Logfire UI, so `name` can change after create, while\n`id` stays the same. Set `adopt_existing_service_name` only when\ndeliberately bringing a sender that already reports under `name` under this application.\n\nThis operation is not idempotent. Do not retry after a transport failure or another uncertain\noutcome. Instead, list applications and match all identity fields, then list that\napplication's tokens to recover its live credential. An explicit `503` response with\n`Retry-After` occurs before creation starts and may be retried after that delay.",
+        "operationId": "create_frontend_application_v1_projects__project_id__frontend_applications__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrontendApplicationCreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontendApplicationCreatedOutput"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Frontend application identity already exists or is already reporting"
+          },
+          "503": {
+            "description": "Frontend application identity availability could not be checked",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "get": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "List Frontend Applications",
+        "description": "List live frontend applications newest first, keyset-paginated by `next_cursor`.",
+        "operationId": "list_frontend_applications_v1_projects__project_id__frontend_applications__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontendApplicationsPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/projects/{project_id}/frontend-applications/{application_id}/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "Get Frontend Application",
+        "description": "Read one frontend application's identity fields.",
+        "operationId": "get_frontend_application_v1_projects__project_id__frontend_applications__application_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontendApplicationRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Frontend application not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "delete": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "Delete Frontend Application",
+        "description": "Delete a frontend application and revoke every browser credential attached to it.",
+        "operationId": "delete_frontend_application_v1_projects__project_id__frontend_applications__application_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Frontend application not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "List Frontend Application Tokens",
+        "description": "List token history newest first, keyset-paginated, including values for live tokens.",
+        "operationId": "list_frontend_application_tokens_v1_projects__project_id__frontend_applications__application_id__tokens__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontendApplicationTokensPageOutput"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Frontend application not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "post": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "Create Frontend Application Token",
+        "description": "Create the replacement half of a two-phase browser credential rotation.\n\nThe existing token stays active. Deploy the returned token everywhere that consumes it, then\nrevoke the previous token with the separate revoke endpoint.\n\nThis operation is not idempotent. Record the existing token ids before calling it. If the\noutcome is uncertain, list the tokens and adopt the one new live token only when that result is\nunambiguous. Do not retry the `POST` automatically.",
+        "operationId": "create_frontend_application_token_v1_projects__project_id__frontend_applications__application_id__tokens__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontendApplicationTokenCreatedOutput"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Frontend application not found"
+          },
+          "409": {
+            "description": "Frontend application already has two working tokens"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/": {
+      "post": {
+        "tags": [
+          "Projects",
+          "Projects"
+        ],
+        "summary": "Revoke Frontend Application Token",
+        "description": "Complete a browser credential rotation after every consumer uses the replacement token.",
+        "operationId": "revoke_frontend_application_token_v1_projects__project_id__frontend_applications__application_id__tokens__token_id__revoke__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Frontend application or token not found"
+          },
+          "409": {
+            "description": "Frontend application token is the only working token"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
     "/v1/projects/{project_id}/write-tokens/": {
       "post": {
         "tags": [
@@ -9949,35 +11107,28 @@
         }
       }
     },
-    "/scim/Users": {
+    "/scim/{provider_name}/ServiceProviderConfig": {
       "get": {
         "tags": [
           "SCIM"
         ],
-        "summary": "Get Users On Prem",
-        "operationId": "get_users_on_prem_scim_Users_get",
+        "summary": "Get Service Provider Config",
+        "operationId": "get_service_provider_config_scim__provider_name__ServiceProviderConfig_get",
         "security": [
           {
             "OAuth2AuthorizationCodeBearer": [
-              "instance:scim"
+              "organization:scim"
             ]
           }
         ],
         "parameters": [
           {
-            "name": "filter",
-            "in": "query",
-            "required": false,
+            "name": "provider_name",
+            "in": "path",
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Filter"
+              "type": "string",
+              "title": "Provider Name"
             }
           }
         ],
@@ -9985,9 +11136,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListResponse"
+                  "$ref": "#/components/schemas/ScimServiceProviderConfig"
                 }
               }
             }
@@ -10005,28 +11156,28 @@
         }
       }
     },
-    "/scim/Users/{user_email}": {
+    "/scim/{provider_name}/ResourceTypes": {
       "get": {
         "tags": [
           "SCIM"
         ],
-        "summary": "Get User On Prem",
-        "operationId": "get_user_on_prem_scim_Users__user_email__get",
+        "summary": "Get Resource Types",
+        "operationId": "get_resource_types_scim__provider_name__ResourceTypes_get",
         "security": [
           {
             "OAuth2AuthorizationCodeBearer": [
-              "instance:scim"
+              "organization:scim"
             ]
           }
         ],
         "parameters": [
           {
-            "name": "user_email",
+            "name": "provider_name",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "User Email"
+              "title": "Provider Name"
             }
           }
         ],
@@ -10034,9 +11185,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResourceRead"
+                  "$ref": "#/components/schemas/ScimResourceTypesListResponse"
                 }
               }
             }
@@ -10054,35 +11205,37 @@
         }
       }
     },
-    "/scim/Groups": {
+    "/scim/{provider_name}/ResourceTypes/{resource_type_id}": {
       "get": {
         "tags": [
           "SCIM"
         ],
-        "summary": "Get Groups On Prem",
-        "operationId": "get_groups_on_prem_scim_Groups_get",
+        "summary": "Get Resource Type",
+        "operationId": "get_resource_type_scim__provider_name__ResourceTypes__resource_type_id__get",
         "security": [
           {
             "OAuth2AuthorizationCodeBearer": [
-              "instance:scim"
+              "organization:scim"
             ]
           }
         ],
         "parameters": [
           {
-            "name": "filter",
-            "in": "query",
-            "required": false,
+            "name": "resource_type_id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Filter"
+              "type": "string",
+              "title": "Resource Type Id"
+            }
+          },
+          {
+            "name": "provider_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Name"
             }
           }
         ],
@@ -10090,9 +11243,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListResponse"
+                  "$ref": "#/components/schemas/ScimResourceType"
                 }
               }
             }
@@ -10110,28 +11263,28 @@
         }
       }
     },
-    "/scim/Groups/{group_id}": {
+    "/scim/{provider_name}/Schemas": {
       "get": {
         "tags": [
           "SCIM"
         ],
-        "summary": "Get Group On Prem",
-        "operationId": "get_group_on_prem_scim_Groups__group_id__get",
+        "summary": "Get Schemas",
+        "operationId": "get_schemas_scim__provider_name__Schemas_get",
         "security": [
           {
             "OAuth2AuthorizationCodeBearer": [
-              "instance:scim"
+              "organization:scim"
             ]
           }
         ],
         "parameters": [
           {
-            "name": "group_id",
+            "name": "provider_name",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Group Id"
+              "title": "Provider Name"
             }
           }
         ],
@@ -10139,9 +11292,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroupResourceRead"
+                  "$ref": "#/components/schemas/ScimSchemasListResponse"
                 }
               }
             }
@@ -10157,44 +11310,52 @@
             }
           }
         }
-      },
-      "patch": {
+      }
+    },
+    "/scim/{provider_name}/Schemas/{schema_id}": {
+      "get": {
         "tags": [
           "SCIM"
         ],
-        "summary": "Update Group On Prem",
-        "operationId": "update_group_on_prem_scim_Groups__group_id__patch",
+        "summary": "Get Schema",
+        "operationId": "get_schema_scim__provider_name__Schemas__schema_id__get",
         "security": [
           {
             "OAuth2AuthorizationCodeBearer": [
-              "instance:scim"
+              "organization:scim"
             ]
           }
         ],
         "parameters": [
           {
-            "name": "group_id",
+            "name": "schema_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Group Id"
+              "title": "Schema Id"
+            }
+          },
+          {
+            "name": "provider_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Name"
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GroupUpdate"
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimSchema"
+                }
               }
             }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -10248,13 +11409,40 @@
               ],
               "title": "Filter"
             }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 4611686018427387904,
+              "default": 1,
+              "title": "Startindex"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Count"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListResponse"
                 }
@@ -10312,7 +11500,7 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResourceRead"
                 }
@@ -10371,13 +11559,40 @@
               ],
               "title": "Filter"
             }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 4611686018427387904,
+              "default": 1,
+              "title": "Startindex"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Count"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListResponse"
                 }
@@ -10435,7 +11650,7 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/scim+json": {
                 "schema": {
                   "$ref": "#/components/schemas/GroupResourceRead"
                 }
@@ -10484,6 +11699,502 @@
             "schema": {
               "type": "string",
               "title": "Provider Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/ServiceProviderConfig": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Service Provider Config",
+        "operationId": "get_service_provider_config_scim_ServiceProviderConfig_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimServiceProviderConfig"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ]
+      }
+    },
+    "/scim/ResourceTypes": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Resource Types",
+        "operationId": "get_resource_types_scim_ResourceTypes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimResourceTypesListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ]
+      }
+    },
+    "/scim/ResourceTypes/{resource_type_id}": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Resource Type",
+        "operationId": "get_resource_type_scim_ResourceTypes__resource_type_id__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "resource_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Resource Type Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimResourceType"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/Schemas": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Schemas",
+        "operationId": "get_schemas_scim_Schemas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimSchemasListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ]
+      }
+    },
+    "/scim/Schemas/{schema_id}": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Schema",
+        "operationId": "get_schema_scim_Schemas__schema_id__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "schema_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Schema Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/Users": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Users On Prem",
+        "operationId": "get_users_on_prem_scim_Users_get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filter"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 4611686018427387904,
+              "default": 1,
+              "title": "Startindex"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/Users/{user_email}": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get User On Prem",
+        "operationId": "get_user_on_prem_scim_Users__user_email__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_email",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Email"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResourceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/Groups": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Groups On Prem",
+        "operationId": "get_groups_on_prem_scim_Groups_get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filter"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 4611686018427387904,
+              "default": 1,
+              "title": "Startindex"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scim/Groups/{group_id}": {
+      "get": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Get Group On Prem",
+        "operationId": "get_group_on_prem_scim_Groups__group_id__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResourceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "SCIM"
+        ],
+        "summary": "Update Group On Prem",
+        "operationId": "update_group_on_prem_scim_Groups__group_id__patch",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "instance:scim"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
             }
           }
         ],
@@ -11884,6 +13595,7 @@
             "default": ""
           },
           "query": {
+            "type": "string",
             "title": "Query",
             "examples": [
               "SELECT 1"
@@ -12168,6 +13880,7 @@
               "is_any_of",
               "is_not",
               "starts_with",
+              "contains",
               "greater_than",
               "less_than",
               "is_empty",
@@ -13983,6 +15696,63 @@
               }
             ],
             "title": "Client Assertion"
+          },
+          "subject_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Token"
+          },
+          "subject_token_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Token Type"
+          },
+          "requested_token_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Token Type"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "expires_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In"
           }
         },
         "type": "object",
@@ -14520,89 +16290,6 @@
           "token"
         ],
         "title": "CreateWriteTokenOutput"
-      },
-      "CredentialRead": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "project_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Project Id"
-          },
-          "profile_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Profile Id"
-          },
-          "installation_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Installation Id"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "bootstrap",
-              "runtime"
-            ],
-            "title": "Kind"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "token_hint": {
-            "type": "string",
-            "title": "Token Hint"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Expires At"
-          },
-          "revoked_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revoked At"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "project_id",
-          "profile_id",
-          "installation_id",
-          "kind",
-          "name",
-          "token_hint",
-          "expires_at",
-          "revoked_at",
-          "created_at"
-        ],
-        "title": "CredentialRead"
       },
       "DCRErrorResponse": {
         "properties": {
@@ -15902,6 +17589,89 @@
         ],
         "title": "Email"
       },
+      "EnrollmentCredentialRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "installation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bootstrap",
+              "runtime"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "token_hint": {
+            "type": "string",
+            "title": "Token Hint"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "profile_id",
+          "installation_id",
+          "kind",
+          "name",
+          "token_hint",
+          "expires_at",
+          "revoked_at",
+          "created_at"
+        ],
+        "title": "EnrollmentCredentialRead"
+      },
       "EnrollmentTokenCreate": {
         "properties": {
           "installation_name": {
@@ -15973,7 +17743,7 @@
             "$ref": "#/components/schemas/ProfileRead"
           },
           "credential": {
-            "$ref": "#/components/schemas/CredentialRead"
+            "$ref": "#/components/schemas/EnrollmentCredentialRead"
           },
           "token": {
             "type": "string",
@@ -16128,6 +17898,29 @@
         ],
         "title": "FixedApiKeyProviderRead"
       },
+      "FleetActor": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "enrollment_key",
+              "api_key"
+            ],
+            "title": "Kind"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "display_name"
+        ],
+        "title": "FleetActor"
+      },
       "FleetPage_CollectorPolicyRead_": {
         "properties": {
           "items": {
@@ -16183,6 +17976,374 @@
           "next_cursor"
         ],
         "title": "FleetPage"
+      },
+      "FrontendApplicationCreateInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "service_namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Namespace"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "adopt_existing_service_name": {
+            "type": "boolean",
+            "title": "Adopt Existing Service Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FrontendApplicationCreateInput"
+      },
+      "FrontendApplicationCreatedOutput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "service_namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Namespace"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "token_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Token Id"
+          },
+          "token": {
+            "$ref": "#/components/schemas/PublicCredential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "service_namespace",
+          "environment",
+          "created_at",
+          "token_id",
+          "token"
+        ],
+        "title": "FrontendApplicationCreatedOutput"
+      },
+      "FrontendApplicationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "service_namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Namespace"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "service_namespace",
+          "environment",
+          "created_at"
+        ],
+        "title": "FrontendApplicationRead",
+        "description": "An application as the UI reads it.\n\nThere is no separate `service_name`: `name` *is* the pinned `service.name`. Storing the two\napart would let them drift. So a rename (`FrontendApplicationsDAO.rename_application`) changes\nthe `service.name` that ingest stamps from then on. Stored telemetry keeps the old name, so the\napplication's data splits at the rename. The application keeps its old names reserved, so no\nother application in the project can write under them and merge into that history."
+      },
+      "FrontendApplicationTokenCreatedOutput": {
+        "properties": {
+          "token_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Token Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "token": {
+            "$ref": "#/components/schemas/PublicCredential"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token_id",
+          "description",
+          "status",
+          "token",
+          "created_at",
+          "expires_at",
+          "last_used_at"
+        ],
+        "title": "FrontendApplicationTokenCreatedOutput"
+      },
+      "FrontendApplicationTokenOutput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicCredential"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "status",
+          "token",
+          "created_at",
+          "expires_at",
+          "last_used_at"
+        ],
+        "title": "FrontendApplicationTokenOutput"
+      },
+      "FrontendApplicationTokensPageOutput": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FrontendApplicationTokenOutput"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "title": "FrontendApplicationTokensPageOutput"
+      },
+      "FrontendApplicationsPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FrontendApplicationRead"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "title": "FrontendApplicationsPage",
+        "description": "One page of applications; `next_cursor` is `None` at the end."
       },
       "GatewayEndpointCreate": {
         "properties": {
@@ -16351,15 +18512,6 @@
           "flag",
           "redact",
           "block"
-        ]
-      },
-      "GatewayGuardrailInactiveReason": {
-        "type": "string",
-        "enum": [
-          "guardrail_disabled",
-          "connection_disabled",
-          "connection_missing",
-          "connection_provider_mismatch"
         ]
       },
       "GatewayGuardrailOnError": {
@@ -17651,7 +19803,7 @@
             "$ref": "#/components/schemas/InstallationRead"
           },
           "credential": {
-            "$ref": "#/components/schemas/CredentialRead"
+            "$ref": "#/components/schemas/EnrollmentCredentialRead"
           },
           "token": {
             "type": "string",
@@ -17685,6 +19837,16 @@
       },
       "InstallationRead": {
         "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetActor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "bridge": {
             "anyOf": [
               {
@@ -19465,6 +21627,16 @@
         ],
         "title": "PrebuiltGuardrailsList"
       },
+      "PresidioGuardrailInactiveReason": {
+        "type": "string",
+        "enum": [
+          "guardrail_disabled",
+          "connection_disabled",
+          "connection_missing",
+          "connection_provider_mismatch",
+          "no_targets"
+        ]
+      },
       "PresidioGuardrailInput": {
         "properties": {
           "name": {
@@ -20071,6 +22243,9 @@
           "usage"
         ],
         "title": "ProjectsUsageResponseV1"
+      },
+      "PublicCredential": {
+        "type": "string"
       },
       "PublicGatewayEndpointProviderRead": {
         "properties": {
@@ -21032,17 +23207,12 @@
           "inactive_reason": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/GatewayGuardrailInactiveReason"
-              },
-              {
-                "type": "string",
-                "const": "no_targets"
+                "$ref": "#/components/schemas/PresidioGuardrailInactiveReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Inactive Reason"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -21387,10 +23557,11 @@
             "title": "Strategy"
           },
           "groups": {
-            "patternProperties": {
-              "^[a-z][a-z0-9_-]{0,63}$": {
-                "$ref": "#/components/schemas/PublicSmartRoutingGroupInput"
-              }
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicSmartRoutingGroupInput"
+            },
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
             },
             "type": "object",
             "title": "Groups"
@@ -21988,609 +24159,7 @@
             "title": "Label"
           },
           "timezone": {
-            "type": "string",
-            "enum": [
-              "Africa/Abidjan",
-              "Africa/Accra",
-              "Africa/Addis_Ababa",
-              "Africa/Algiers",
-              "Africa/Asmara",
-              "Africa/Asmera",
-              "Africa/Bamako",
-              "Africa/Bangui",
-              "Africa/Banjul",
-              "Africa/Bissau",
-              "Africa/Blantyre",
-              "Africa/Brazzaville",
-              "Africa/Bujumbura",
-              "Africa/Cairo",
-              "Africa/Casablanca",
-              "Africa/Ceuta",
-              "Africa/Conakry",
-              "Africa/Dakar",
-              "Africa/Dar_es_Salaam",
-              "Africa/Djibouti",
-              "Africa/Douala",
-              "Africa/El_Aaiun",
-              "Africa/Freetown",
-              "Africa/Gaborone",
-              "Africa/Harare",
-              "Africa/Johannesburg",
-              "Africa/Juba",
-              "Africa/Kampala",
-              "Africa/Khartoum",
-              "Africa/Kigali",
-              "Africa/Kinshasa",
-              "Africa/Lagos",
-              "Africa/Libreville",
-              "Africa/Lome",
-              "Africa/Luanda",
-              "Africa/Lubumbashi",
-              "Africa/Lusaka",
-              "Africa/Malabo",
-              "Africa/Maputo",
-              "Africa/Maseru",
-              "Africa/Mbabane",
-              "Africa/Mogadishu",
-              "Africa/Monrovia",
-              "Africa/Nairobi",
-              "Africa/Ndjamena",
-              "Africa/Niamey",
-              "Africa/Nouakchott",
-              "Africa/Ouagadougou",
-              "Africa/Porto-Novo",
-              "Africa/Sao_Tome",
-              "Africa/Timbuktu",
-              "Africa/Tripoli",
-              "Africa/Tunis",
-              "Africa/Windhoek",
-              "America/Adak",
-              "America/Anchorage",
-              "America/Anguilla",
-              "America/Antigua",
-              "America/Araguaina",
-              "America/Argentina/Buenos_Aires",
-              "America/Argentina/Catamarca",
-              "America/Argentina/ComodRivadavia",
-              "America/Argentina/Cordoba",
-              "America/Argentina/Jujuy",
-              "America/Argentina/La_Rioja",
-              "America/Argentina/Mendoza",
-              "America/Argentina/Rio_Gallegos",
-              "America/Argentina/Salta",
-              "America/Argentina/San_Juan",
-              "America/Argentina/San_Luis",
-              "America/Argentina/Tucuman",
-              "America/Argentina/Ushuaia",
-              "America/Aruba",
-              "America/Asuncion",
-              "America/Atikokan",
-              "America/Atka",
-              "America/Bahia",
-              "America/Bahia_Banderas",
-              "America/Barbados",
-              "America/Belem",
-              "America/Belize",
-              "America/Blanc-Sablon",
-              "America/Boa_Vista",
-              "America/Bogota",
-              "America/Boise",
-              "America/Buenos_Aires",
-              "America/Cambridge_Bay",
-              "America/Campo_Grande",
-              "America/Cancun",
-              "America/Caracas",
-              "America/Catamarca",
-              "America/Cayenne",
-              "America/Cayman",
-              "America/Chicago",
-              "America/Chihuahua",
-              "America/Ciudad_Juarez",
-              "America/Coral_Harbour",
-              "America/Cordoba",
-              "America/Costa_Rica",
-              "America/Coyhaique",
-              "America/Creston",
-              "America/Cuiaba",
-              "America/Curacao",
-              "America/Danmarkshavn",
-              "America/Dawson",
-              "America/Dawson_Creek",
-              "America/Denver",
-              "America/Detroit",
-              "America/Dominica",
-              "America/Edmonton",
-              "America/Eirunepe",
-              "America/El_Salvador",
-              "America/Ensenada",
-              "America/Fort_Nelson",
-              "America/Fort_Wayne",
-              "America/Fortaleza",
-              "America/Glace_Bay",
-              "America/Godthab",
-              "America/Goose_Bay",
-              "America/Grand_Turk",
-              "America/Grenada",
-              "America/Guadeloupe",
-              "America/Guatemala",
-              "America/Guayaquil",
-              "America/Guyana",
-              "America/Halifax",
-              "America/Havana",
-              "America/Hermosillo",
-              "America/Indiana/Indianapolis",
-              "America/Indiana/Knox",
-              "America/Indiana/Marengo",
-              "America/Indiana/Petersburg",
-              "America/Indiana/Tell_City",
-              "America/Indiana/Vevay",
-              "America/Indiana/Vincennes",
-              "America/Indiana/Winamac",
-              "America/Indianapolis",
-              "America/Inuvik",
-              "America/Iqaluit",
-              "America/Jamaica",
-              "America/Jujuy",
-              "America/Juneau",
-              "America/Kentucky/Louisville",
-              "America/Kentucky/Monticello",
-              "America/Knox_IN",
-              "America/Kralendijk",
-              "America/La_Paz",
-              "America/Lima",
-              "America/Los_Angeles",
-              "America/Louisville",
-              "America/Lower_Princes",
-              "America/Maceio",
-              "America/Managua",
-              "America/Manaus",
-              "America/Marigot",
-              "America/Martinique",
-              "America/Matamoros",
-              "America/Mazatlan",
-              "America/Mendoza",
-              "America/Menominee",
-              "America/Merida",
-              "America/Metlakatla",
-              "America/Mexico_City",
-              "America/Miquelon",
-              "America/Moncton",
-              "America/Monterrey",
-              "America/Montevideo",
-              "America/Montreal",
-              "America/Montserrat",
-              "America/Nassau",
-              "America/New_York",
-              "America/Nipigon",
-              "America/Nome",
-              "America/Noronha",
-              "America/North_Dakota/Beulah",
-              "America/North_Dakota/Center",
-              "America/North_Dakota/New_Salem",
-              "America/Nuuk",
-              "America/Ojinaga",
-              "America/Panama",
-              "America/Pangnirtung",
-              "America/Paramaribo",
-              "America/Phoenix",
-              "America/Port-au-Prince",
-              "America/Port_of_Spain",
-              "America/Porto_Acre",
-              "America/Porto_Velho",
-              "America/Puerto_Rico",
-              "America/Punta_Arenas",
-              "America/Rainy_River",
-              "America/Rankin_Inlet",
-              "America/Recife",
-              "America/Regina",
-              "America/Resolute",
-              "America/Rio_Branco",
-              "America/Rosario",
-              "America/Santa_Isabel",
-              "America/Santarem",
-              "America/Santiago",
-              "America/Santo_Domingo",
-              "America/Sao_Paulo",
-              "America/Scoresbysund",
-              "America/Shiprock",
-              "America/Sitka",
-              "America/St_Barthelemy",
-              "America/St_Johns",
-              "America/St_Kitts",
-              "America/St_Lucia",
-              "America/St_Thomas",
-              "America/St_Vincent",
-              "America/Swift_Current",
-              "America/Tegucigalpa",
-              "America/Thule",
-              "America/Thunder_Bay",
-              "America/Tijuana",
-              "America/Toronto",
-              "America/Tortola",
-              "America/Vancouver",
-              "America/Virgin",
-              "America/Whitehorse",
-              "America/Winnipeg",
-              "America/Yakutat",
-              "America/Yellowknife",
-              "Antarctica/Casey",
-              "Antarctica/Davis",
-              "Antarctica/DumontDUrville",
-              "Antarctica/Macquarie",
-              "Antarctica/Mawson",
-              "Antarctica/McMurdo",
-              "Antarctica/Palmer",
-              "Antarctica/Rothera",
-              "Antarctica/South_Pole",
-              "Antarctica/Syowa",
-              "Antarctica/Troll",
-              "Antarctica/Vostok",
-              "Arctic/Longyearbyen",
-              "Asia/Aden",
-              "Asia/Almaty",
-              "Asia/Amman",
-              "Asia/Anadyr",
-              "Asia/Aqtau",
-              "Asia/Aqtobe",
-              "Asia/Ashgabat",
-              "Asia/Ashkhabad",
-              "Asia/Atyrau",
-              "Asia/Baghdad",
-              "Asia/Bahrain",
-              "Asia/Baku",
-              "Asia/Bangkok",
-              "Asia/Barnaul",
-              "Asia/Beirut",
-              "Asia/Bishkek",
-              "Asia/Brunei",
-              "Asia/Calcutta",
-              "Asia/Chita",
-              "Asia/Choibalsan",
-              "Asia/Chongqing",
-              "Asia/Chungking",
-              "Asia/Colombo",
-              "Asia/Dacca",
-              "Asia/Damascus",
-              "Asia/Dhaka",
-              "Asia/Dili",
-              "Asia/Dubai",
-              "Asia/Dushanbe",
-              "Asia/Famagusta",
-              "Asia/Gaza",
-              "Asia/Harbin",
-              "Asia/Hebron",
-              "Asia/Ho_Chi_Minh",
-              "Asia/Hong_Kong",
-              "Asia/Hovd",
-              "Asia/Irkutsk",
-              "Asia/Istanbul",
-              "Asia/Jakarta",
-              "Asia/Jayapura",
-              "Asia/Jerusalem",
-              "Asia/Kabul",
-              "Asia/Kamchatka",
-              "Asia/Karachi",
-              "Asia/Kashgar",
-              "Asia/Kathmandu",
-              "Asia/Katmandu",
-              "Asia/Khandyga",
-              "Asia/Kolkata",
-              "Asia/Krasnoyarsk",
-              "Asia/Kuala_Lumpur",
-              "Asia/Kuching",
-              "Asia/Kuwait",
-              "Asia/Macao",
-              "Asia/Macau",
-              "Asia/Magadan",
-              "Asia/Makassar",
-              "Asia/Manila",
-              "Asia/Muscat",
-              "Asia/Nicosia",
-              "Asia/Novokuznetsk",
-              "Asia/Novosibirsk",
-              "Asia/Omsk",
-              "Asia/Oral",
-              "Asia/Phnom_Penh",
-              "Asia/Pontianak",
-              "Asia/Pyongyang",
-              "Asia/Qatar",
-              "Asia/Qostanay",
-              "Asia/Qyzylorda",
-              "Asia/Rangoon",
-              "Asia/Riyadh",
-              "Asia/Saigon",
-              "Asia/Sakhalin",
-              "Asia/Samarkand",
-              "Asia/Seoul",
-              "Asia/Shanghai",
-              "Asia/Singapore",
-              "Asia/Srednekolymsk",
-              "Asia/Taipei",
-              "Asia/Tashkent",
-              "Asia/Tbilisi",
-              "Asia/Tehran",
-              "Asia/Tel_Aviv",
-              "Asia/Thimbu",
-              "Asia/Thimphu",
-              "Asia/Tokyo",
-              "Asia/Tomsk",
-              "Asia/Ujung_Pandang",
-              "Asia/Ulaanbaatar",
-              "Asia/Ulan_Bator",
-              "Asia/Urumqi",
-              "Asia/Ust-Nera",
-              "Asia/Vientiane",
-              "Asia/Vladivostok",
-              "Asia/Yakutsk",
-              "Asia/Yangon",
-              "Asia/Yekaterinburg",
-              "Asia/Yerevan",
-              "Atlantic/Azores",
-              "Atlantic/Bermuda",
-              "Atlantic/Canary",
-              "Atlantic/Cape_Verde",
-              "Atlantic/Faeroe",
-              "Atlantic/Faroe",
-              "Atlantic/Jan_Mayen",
-              "Atlantic/Madeira",
-              "Atlantic/Reykjavik",
-              "Atlantic/South_Georgia",
-              "Atlantic/St_Helena",
-              "Atlantic/Stanley",
-              "Australia/ACT",
-              "Australia/Adelaide",
-              "Australia/Brisbane",
-              "Australia/Broken_Hill",
-              "Australia/Canberra",
-              "Australia/Currie",
-              "Australia/Darwin",
-              "Australia/Eucla",
-              "Australia/Hobart",
-              "Australia/LHI",
-              "Australia/Lindeman",
-              "Australia/Lord_Howe",
-              "Australia/Melbourne",
-              "Australia/NSW",
-              "Australia/North",
-              "Australia/Perth",
-              "Australia/Queensland",
-              "Australia/South",
-              "Australia/Sydney",
-              "Australia/Tasmania",
-              "Australia/Victoria",
-              "Australia/West",
-              "Australia/Yancowinna",
-              "Brazil/Acre",
-              "Brazil/DeNoronha",
-              "Brazil/East",
-              "Brazil/West",
-              "CET",
-              "CST6CDT",
-              "Canada/Atlantic",
-              "Canada/Central",
-              "Canada/Eastern",
-              "Canada/Mountain",
-              "Canada/Newfoundland",
-              "Canada/Pacific",
-              "Canada/Saskatchewan",
-              "Canada/Yukon",
-              "Chile/Continental",
-              "Chile/EasterIsland",
-              "Cuba",
-              "EET",
-              "EST",
-              "EST5EDT",
-              "Egypt",
-              "Eire",
-              "Etc/GMT",
-              "Etc/GMT+0",
-              "Etc/GMT+1",
-              "Etc/GMT+10",
-              "Etc/GMT+11",
-              "Etc/GMT+12",
-              "Etc/GMT+2",
-              "Etc/GMT+3",
-              "Etc/GMT+4",
-              "Etc/GMT+5",
-              "Etc/GMT+6",
-              "Etc/GMT+7",
-              "Etc/GMT+8",
-              "Etc/GMT+9",
-              "Etc/GMT-0",
-              "Etc/GMT-1",
-              "Etc/GMT-10",
-              "Etc/GMT-11",
-              "Etc/GMT-12",
-              "Etc/GMT-13",
-              "Etc/GMT-14",
-              "Etc/GMT-2",
-              "Etc/GMT-3",
-              "Etc/GMT-4",
-              "Etc/GMT-5",
-              "Etc/GMT-6",
-              "Etc/GMT-7",
-              "Etc/GMT-8",
-              "Etc/GMT-9",
-              "Etc/GMT0",
-              "Etc/Greenwich",
-              "Etc/UCT",
-              "Etc/UTC",
-              "Etc/Universal",
-              "Etc/Zulu",
-              "Europe/Amsterdam",
-              "Europe/Andorra",
-              "Europe/Astrakhan",
-              "Europe/Athens",
-              "Europe/Belfast",
-              "Europe/Belgrade",
-              "Europe/Berlin",
-              "Europe/Bratislava",
-              "Europe/Brussels",
-              "Europe/Bucharest",
-              "Europe/Budapest",
-              "Europe/Busingen",
-              "Europe/Chisinau",
-              "Europe/Copenhagen",
-              "Europe/Dublin",
-              "Europe/Gibraltar",
-              "Europe/Guernsey",
-              "Europe/Helsinki",
-              "Europe/Isle_of_Man",
-              "Europe/Istanbul",
-              "Europe/Jersey",
-              "Europe/Kaliningrad",
-              "Europe/Kiev",
-              "Europe/Kirov",
-              "Europe/Kyiv",
-              "Europe/Lisbon",
-              "Europe/Ljubljana",
-              "Europe/London",
-              "Europe/Luxembourg",
-              "Europe/Madrid",
-              "Europe/Malta",
-              "Europe/Mariehamn",
-              "Europe/Minsk",
-              "Europe/Monaco",
-              "Europe/Moscow",
-              "Europe/Nicosia",
-              "Europe/Oslo",
-              "Europe/Paris",
-              "Europe/Podgorica",
-              "Europe/Prague",
-              "Europe/Riga",
-              "Europe/Rome",
-              "Europe/Samara",
-              "Europe/San_Marino",
-              "Europe/Sarajevo",
-              "Europe/Saratov",
-              "Europe/Simferopol",
-              "Europe/Skopje",
-              "Europe/Sofia",
-              "Europe/Stockholm",
-              "Europe/Tallinn",
-              "Europe/Tirane",
-              "Europe/Tiraspol",
-              "Europe/Ulyanovsk",
-              "Europe/Uzhgorod",
-              "Europe/Vaduz",
-              "Europe/Vatican",
-              "Europe/Vienna",
-              "Europe/Vilnius",
-              "Europe/Volgograd",
-              "Europe/Warsaw",
-              "Europe/Zagreb",
-              "Europe/Zaporozhye",
-              "Europe/Zurich",
-              "Factory",
-              "GB",
-              "GB-Eire",
-              "GMT",
-              "GMT+0",
-              "GMT-0",
-              "GMT0",
-              "Greenwich",
-              "HST",
-              "Hongkong",
-              "Iceland",
-              "Indian/Antananarivo",
-              "Indian/Chagos",
-              "Indian/Christmas",
-              "Indian/Cocos",
-              "Indian/Comoro",
-              "Indian/Kerguelen",
-              "Indian/Mahe",
-              "Indian/Maldives",
-              "Indian/Mauritius",
-              "Indian/Mayotte",
-              "Indian/Reunion",
-              "Iran",
-              "Israel",
-              "Jamaica",
-              "Japan",
-              "Kwajalein",
-              "Libya",
-              "MET",
-              "MST",
-              "MST7MDT",
-              "Mexico/BajaNorte",
-              "Mexico/BajaSur",
-              "Mexico/General",
-              "NZ",
-              "NZ-CHAT",
-              "Navajo",
-              "PRC",
-              "PST8PDT",
-              "Pacific/Apia",
-              "Pacific/Auckland",
-              "Pacific/Bougainville",
-              "Pacific/Chatham",
-              "Pacific/Chuuk",
-              "Pacific/Easter",
-              "Pacific/Efate",
-              "Pacific/Enderbury",
-              "Pacific/Fakaofo",
-              "Pacific/Fiji",
-              "Pacific/Funafuti",
-              "Pacific/Galapagos",
-              "Pacific/Gambier",
-              "Pacific/Guadalcanal",
-              "Pacific/Guam",
-              "Pacific/Honolulu",
-              "Pacific/Johnston",
-              "Pacific/Kanton",
-              "Pacific/Kiritimati",
-              "Pacific/Kosrae",
-              "Pacific/Kwajalein",
-              "Pacific/Majuro",
-              "Pacific/Marquesas",
-              "Pacific/Midway",
-              "Pacific/Nauru",
-              "Pacific/Niue",
-              "Pacific/Norfolk",
-              "Pacific/Noumea",
-              "Pacific/Pago_Pago",
-              "Pacific/Palau",
-              "Pacific/Pitcairn",
-              "Pacific/Pohnpei",
-              "Pacific/Ponape",
-              "Pacific/Port_Moresby",
-              "Pacific/Rarotonga",
-              "Pacific/Saipan",
-              "Pacific/Samoa",
-              "Pacific/Tahiti",
-              "Pacific/Tarawa",
-              "Pacific/Tongatapu",
-              "Pacific/Truk",
-              "Pacific/Wake",
-              "Pacific/Wallis",
-              "Pacific/Yap",
-              "Poland",
-              "Portugal",
-              "ROC",
-              "ROK",
-              "Singapore",
-              "Turkey",
-              "UCT",
-              "US/Alaska",
-              "US/Aleutian",
-              "US/Arizona",
-              "US/Central",
-              "US/East-Indiana",
-              "US/Eastern",
-              "US/Hawaii",
-              "US/Indiana-Starke",
-              "US/Michigan",
-              "US/Mountain",
-              "US/Pacific",
-              "US/Samoa",
-              "UTC",
-              "Universal",
-              "W-SU",
-              "WET",
-              "Zulu"
-            ],
-            "minLength": 1,
-            "title": "Timezone"
+            "$ref": "#/components/schemas/TimeZoneName"
           },
           "windows": {
             "items": {
@@ -22627,609 +24196,7 @@
             "title": "Label"
           },
           "timezone": {
-            "type": "string",
-            "enum": [
-              "Africa/Abidjan",
-              "Africa/Accra",
-              "Africa/Addis_Ababa",
-              "Africa/Algiers",
-              "Africa/Asmara",
-              "Africa/Asmera",
-              "Africa/Bamako",
-              "Africa/Bangui",
-              "Africa/Banjul",
-              "Africa/Bissau",
-              "Africa/Blantyre",
-              "Africa/Brazzaville",
-              "Africa/Bujumbura",
-              "Africa/Cairo",
-              "Africa/Casablanca",
-              "Africa/Ceuta",
-              "Africa/Conakry",
-              "Africa/Dakar",
-              "Africa/Dar_es_Salaam",
-              "Africa/Djibouti",
-              "Africa/Douala",
-              "Africa/El_Aaiun",
-              "Africa/Freetown",
-              "Africa/Gaborone",
-              "Africa/Harare",
-              "Africa/Johannesburg",
-              "Africa/Juba",
-              "Africa/Kampala",
-              "Africa/Khartoum",
-              "Africa/Kigali",
-              "Africa/Kinshasa",
-              "Africa/Lagos",
-              "Africa/Libreville",
-              "Africa/Lome",
-              "Africa/Luanda",
-              "Africa/Lubumbashi",
-              "Africa/Lusaka",
-              "Africa/Malabo",
-              "Africa/Maputo",
-              "Africa/Maseru",
-              "Africa/Mbabane",
-              "Africa/Mogadishu",
-              "Africa/Monrovia",
-              "Africa/Nairobi",
-              "Africa/Ndjamena",
-              "Africa/Niamey",
-              "Africa/Nouakchott",
-              "Africa/Ouagadougou",
-              "Africa/Porto-Novo",
-              "Africa/Sao_Tome",
-              "Africa/Timbuktu",
-              "Africa/Tripoli",
-              "Africa/Tunis",
-              "Africa/Windhoek",
-              "America/Adak",
-              "America/Anchorage",
-              "America/Anguilla",
-              "America/Antigua",
-              "America/Araguaina",
-              "America/Argentina/Buenos_Aires",
-              "America/Argentina/Catamarca",
-              "America/Argentina/ComodRivadavia",
-              "America/Argentina/Cordoba",
-              "America/Argentina/Jujuy",
-              "America/Argentina/La_Rioja",
-              "America/Argentina/Mendoza",
-              "America/Argentina/Rio_Gallegos",
-              "America/Argentina/Salta",
-              "America/Argentina/San_Juan",
-              "America/Argentina/San_Luis",
-              "America/Argentina/Tucuman",
-              "America/Argentina/Ushuaia",
-              "America/Aruba",
-              "America/Asuncion",
-              "America/Atikokan",
-              "America/Atka",
-              "America/Bahia",
-              "America/Bahia_Banderas",
-              "America/Barbados",
-              "America/Belem",
-              "America/Belize",
-              "America/Blanc-Sablon",
-              "America/Boa_Vista",
-              "America/Bogota",
-              "America/Boise",
-              "America/Buenos_Aires",
-              "America/Cambridge_Bay",
-              "America/Campo_Grande",
-              "America/Cancun",
-              "America/Caracas",
-              "America/Catamarca",
-              "America/Cayenne",
-              "America/Cayman",
-              "America/Chicago",
-              "America/Chihuahua",
-              "America/Ciudad_Juarez",
-              "America/Coral_Harbour",
-              "America/Cordoba",
-              "America/Costa_Rica",
-              "America/Coyhaique",
-              "America/Creston",
-              "America/Cuiaba",
-              "America/Curacao",
-              "America/Danmarkshavn",
-              "America/Dawson",
-              "America/Dawson_Creek",
-              "America/Denver",
-              "America/Detroit",
-              "America/Dominica",
-              "America/Edmonton",
-              "America/Eirunepe",
-              "America/El_Salvador",
-              "America/Ensenada",
-              "America/Fort_Nelson",
-              "America/Fort_Wayne",
-              "America/Fortaleza",
-              "America/Glace_Bay",
-              "America/Godthab",
-              "America/Goose_Bay",
-              "America/Grand_Turk",
-              "America/Grenada",
-              "America/Guadeloupe",
-              "America/Guatemala",
-              "America/Guayaquil",
-              "America/Guyana",
-              "America/Halifax",
-              "America/Havana",
-              "America/Hermosillo",
-              "America/Indiana/Indianapolis",
-              "America/Indiana/Knox",
-              "America/Indiana/Marengo",
-              "America/Indiana/Petersburg",
-              "America/Indiana/Tell_City",
-              "America/Indiana/Vevay",
-              "America/Indiana/Vincennes",
-              "America/Indiana/Winamac",
-              "America/Indianapolis",
-              "America/Inuvik",
-              "America/Iqaluit",
-              "America/Jamaica",
-              "America/Jujuy",
-              "America/Juneau",
-              "America/Kentucky/Louisville",
-              "America/Kentucky/Monticello",
-              "America/Knox_IN",
-              "America/Kralendijk",
-              "America/La_Paz",
-              "America/Lima",
-              "America/Los_Angeles",
-              "America/Louisville",
-              "America/Lower_Princes",
-              "America/Maceio",
-              "America/Managua",
-              "America/Manaus",
-              "America/Marigot",
-              "America/Martinique",
-              "America/Matamoros",
-              "America/Mazatlan",
-              "America/Mendoza",
-              "America/Menominee",
-              "America/Merida",
-              "America/Metlakatla",
-              "America/Mexico_City",
-              "America/Miquelon",
-              "America/Moncton",
-              "America/Monterrey",
-              "America/Montevideo",
-              "America/Montreal",
-              "America/Montserrat",
-              "America/Nassau",
-              "America/New_York",
-              "America/Nipigon",
-              "America/Nome",
-              "America/Noronha",
-              "America/North_Dakota/Beulah",
-              "America/North_Dakota/Center",
-              "America/North_Dakota/New_Salem",
-              "America/Nuuk",
-              "America/Ojinaga",
-              "America/Panama",
-              "America/Pangnirtung",
-              "America/Paramaribo",
-              "America/Phoenix",
-              "America/Port-au-Prince",
-              "America/Port_of_Spain",
-              "America/Porto_Acre",
-              "America/Porto_Velho",
-              "America/Puerto_Rico",
-              "America/Punta_Arenas",
-              "America/Rainy_River",
-              "America/Rankin_Inlet",
-              "America/Recife",
-              "America/Regina",
-              "America/Resolute",
-              "America/Rio_Branco",
-              "America/Rosario",
-              "America/Santa_Isabel",
-              "America/Santarem",
-              "America/Santiago",
-              "America/Santo_Domingo",
-              "America/Sao_Paulo",
-              "America/Scoresbysund",
-              "America/Shiprock",
-              "America/Sitka",
-              "America/St_Barthelemy",
-              "America/St_Johns",
-              "America/St_Kitts",
-              "America/St_Lucia",
-              "America/St_Thomas",
-              "America/St_Vincent",
-              "America/Swift_Current",
-              "America/Tegucigalpa",
-              "America/Thule",
-              "America/Thunder_Bay",
-              "America/Tijuana",
-              "America/Toronto",
-              "America/Tortola",
-              "America/Vancouver",
-              "America/Virgin",
-              "America/Whitehorse",
-              "America/Winnipeg",
-              "America/Yakutat",
-              "America/Yellowknife",
-              "Antarctica/Casey",
-              "Antarctica/Davis",
-              "Antarctica/DumontDUrville",
-              "Antarctica/Macquarie",
-              "Antarctica/Mawson",
-              "Antarctica/McMurdo",
-              "Antarctica/Palmer",
-              "Antarctica/Rothera",
-              "Antarctica/South_Pole",
-              "Antarctica/Syowa",
-              "Antarctica/Troll",
-              "Antarctica/Vostok",
-              "Arctic/Longyearbyen",
-              "Asia/Aden",
-              "Asia/Almaty",
-              "Asia/Amman",
-              "Asia/Anadyr",
-              "Asia/Aqtau",
-              "Asia/Aqtobe",
-              "Asia/Ashgabat",
-              "Asia/Ashkhabad",
-              "Asia/Atyrau",
-              "Asia/Baghdad",
-              "Asia/Bahrain",
-              "Asia/Baku",
-              "Asia/Bangkok",
-              "Asia/Barnaul",
-              "Asia/Beirut",
-              "Asia/Bishkek",
-              "Asia/Brunei",
-              "Asia/Calcutta",
-              "Asia/Chita",
-              "Asia/Choibalsan",
-              "Asia/Chongqing",
-              "Asia/Chungking",
-              "Asia/Colombo",
-              "Asia/Dacca",
-              "Asia/Damascus",
-              "Asia/Dhaka",
-              "Asia/Dili",
-              "Asia/Dubai",
-              "Asia/Dushanbe",
-              "Asia/Famagusta",
-              "Asia/Gaza",
-              "Asia/Harbin",
-              "Asia/Hebron",
-              "Asia/Ho_Chi_Minh",
-              "Asia/Hong_Kong",
-              "Asia/Hovd",
-              "Asia/Irkutsk",
-              "Asia/Istanbul",
-              "Asia/Jakarta",
-              "Asia/Jayapura",
-              "Asia/Jerusalem",
-              "Asia/Kabul",
-              "Asia/Kamchatka",
-              "Asia/Karachi",
-              "Asia/Kashgar",
-              "Asia/Kathmandu",
-              "Asia/Katmandu",
-              "Asia/Khandyga",
-              "Asia/Kolkata",
-              "Asia/Krasnoyarsk",
-              "Asia/Kuala_Lumpur",
-              "Asia/Kuching",
-              "Asia/Kuwait",
-              "Asia/Macao",
-              "Asia/Macau",
-              "Asia/Magadan",
-              "Asia/Makassar",
-              "Asia/Manila",
-              "Asia/Muscat",
-              "Asia/Nicosia",
-              "Asia/Novokuznetsk",
-              "Asia/Novosibirsk",
-              "Asia/Omsk",
-              "Asia/Oral",
-              "Asia/Phnom_Penh",
-              "Asia/Pontianak",
-              "Asia/Pyongyang",
-              "Asia/Qatar",
-              "Asia/Qostanay",
-              "Asia/Qyzylorda",
-              "Asia/Rangoon",
-              "Asia/Riyadh",
-              "Asia/Saigon",
-              "Asia/Sakhalin",
-              "Asia/Samarkand",
-              "Asia/Seoul",
-              "Asia/Shanghai",
-              "Asia/Singapore",
-              "Asia/Srednekolymsk",
-              "Asia/Taipei",
-              "Asia/Tashkent",
-              "Asia/Tbilisi",
-              "Asia/Tehran",
-              "Asia/Tel_Aviv",
-              "Asia/Thimbu",
-              "Asia/Thimphu",
-              "Asia/Tokyo",
-              "Asia/Tomsk",
-              "Asia/Ujung_Pandang",
-              "Asia/Ulaanbaatar",
-              "Asia/Ulan_Bator",
-              "Asia/Urumqi",
-              "Asia/Ust-Nera",
-              "Asia/Vientiane",
-              "Asia/Vladivostok",
-              "Asia/Yakutsk",
-              "Asia/Yangon",
-              "Asia/Yekaterinburg",
-              "Asia/Yerevan",
-              "Atlantic/Azores",
-              "Atlantic/Bermuda",
-              "Atlantic/Canary",
-              "Atlantic/Cape_Verde",
-              "Atlantic/Faeroe",
-              "Atlantic/Faroe",
-              "Atlantic/Jan_Mayen",
-              "Atlantic/Madeira",
-              "Atlantic/Reykjavik",
-              "Atlantic/South_Georgia",
-              "Atlantic/St_Helena",
-              "Atlantic/Stanley",
-              "Australia/ACT",
-              "Australia/Adelaide",
-              "Australia/Brisbane",
-              "Australia/Broken_Hill",
-              "Australia/Canberra",
-              "Australia/Currie",
-              "Australia/Darwin",
-              "Australia/Eucla",
-              "Australia/Hobart",
-              "Australia/LHI",
-              "Australia/Lindeman",
-              "Australia/Lord_Howe",
-              "Australia/Melbourne",
-              "Australia/NSW",
-              "Australia/North",
-              "Australia/Perth",
-              "Australia/Queensland",
-              "Australia/South",
-              "Australia/Sydney",
-              "Australia/Tasmania",
-              "Australia/Victoria",
-              "Australia/West",
-              "Australia/Yancowinna",
-              "Brazil/Acre",
-              "Brazil/DeNoronha",
-              "Brazil/East",
-              "Brazil/West",
-              "CET",
-              "CST6CDT",
-              "Canada/Atlantic",
-              "Canada/Central",
-              "Canada/Eastern",
-              "Canada/Mountain",
-              "Canada/Newfoundland",
-              "Canada/Pacific",
-              "Canada/Saskatchewan",
-              "Canada/Yukon",
-              "Chile/Continental",
-              "Chile/EasterIsland",
-              "Cuba",
-              "EET",
-              "EST",
-              "EST5EDT",
-              "Egypt",
-              "Eire",
-              "Etc/GMT",
-              "Etc/GMT+0",
-              "Etc/GMT+1",
-              "Etc/GMT+10",
-              "Etc/GMT+11",
-              "Etc/GMT+12",
-              "Etc/GMT+2",
-              "Etc/GMT+3",
-              "Etc/GMT+4",
-              "Etc/GMT+5",
-              "Etc/GMT+6",
-              "Etc/GMT+7",
-              "Etc/GMT+8",
-              "Etc/GMT+9",
-              "Etc/GMT-0",
-              "Etc/GMT-1",
-              "Etc/GMT-10",
-              "Etc/GMT-11",
-              "Etc/GMT-12",
-              "Etc/GMT-13",
-              "Etc/GMT-14",
-              "Etc/GMT-2",
-              "Etc/GMT-3",
-              "Etc/GMT-4",
-              "Etc/GMT-5",
-              "Etc/GMT-6",
-              "Etc/GMT-7",
-              "Etc/GMT-8",
-              "Etc/GMT-9",
-              "Etc/GMT0",
-              "Etc/Greenwich",
-              "Etc/UCT",
-              "Etc/UTC",
-              "Etc/Universal",
-              "Etc/Zulu",
-              "Europe/Amsterdam",
-              "Europe/Andorra",
-              "Europe/Astrakhan",
-              "Europe/Athens",
-              "Europe/Belfast",
-              "Europe/Belgrade",
-              "Europe/Berlin",
-              "Europe/Bratislava",
-              "Europe/Brussels",
-              "Europe/Bucharest",
-              "Europe/Budapest",
-              "Europe/Busingen",
-              "Europe/Chisinau",
-              "Europe/Copenhagen",
-              "Europe/Dublin",
-              "Europe/Gibraltar",
-              "Europe/Guernsey",
-              "Europe/Helsinki",
-              "Europe/Isle_of_Man",
-              "Europe/Istanbul",
-              "Europe/Jersey",
-              "Europe/Kaliningrad",
-              "Europe/Kiev",
-              "Europe/Kirov",
-              "Europe/Kyiv",
-              "Europe/Lisbon",
-              "Europe/Ljubljana",
-              "Europe/London",
-              "Europe/Luxembourg",
-              "Europe/Madrid",
-              "Europe/Malta",
-              "Europe/Mariehamn",
-              "Europe/Minsk",
-              "Europe/Monaco",
-              "Europe/Moscow",
-              "Europe/Nicosia",
-              "Europe/Oslo",
-              "Europe/Paris",
-              "Europe/Podgorica",
-              "Europe/Prague",
-              "Europe/Riga",
-              "Europe/Rome",
-              "Europe/Samara",
-              "Europe/San_Marino",
-              "Europe/Sarajevo",
-              "Europe/Saratov",
-              "Europe/Simferopol",
-              "Europe/Skopje",
-              "Europe/Sofia",
-              "Europe/Stockholm",
-              "Europe/Tallinn",
-              "Europe/Tirane",
-              "Europe/Tiraspol",
-              "Europe/Ulyanovsk",
-              "Europe/Uzhgorod",
-              "Europe/Vaduz",
-              "Europe/Vatican",
-              "Europe/Vienna",
-              "Europe/Vilnius",
-              "Europe/Volgograd",
-              "Europe/Warsaw",
-              "Europe/Zagreb",
-              "Europe/Zaporozhye",
-              "Europe/Zurich",
-              "Factory",
-              "GB",
-              "GB-Eire",
-              "GMT",
-              "GMT+0",
-              "GMT-0",
-              "GMT0",
-              "Greenwich",
-              "HST",
-              "Hongkong",
-              "Iceland",
-              "Indian/Antananarivo",
-              "Indian/Chagos",
-              "Indian/Christmas",
-              "Indian/Cocos",
-              "Indian/Comoro",
-              "Indian/Kerguelen",
-              "Indian/Mahe",
-              "Indian/Maldives",
-              "Indian/Mauritius",
-              "Indian/Mayotte",
-              "Indian/Reunion",
-              "Iran",
-              "Israel",
-              "Jamaica",
-              "Japan",
-              "Kwajalein",
-              "Libya",
-              "MET",
-              "MST",
-              "MST7MDT",
-              "Mexico/BajaNorte",
-              "Mexico/BajaSur",
-              "Mexico/General",
-              "NZ",
-              "NZ-CHAT",
-              "Navajo",
-              "PRC",
-              "PST8PDT",
-              "Pacific/Apia",
-              "Pacific/Auckland",
-              "Pacific/Bougainville",
-              "Pacific/Chatham",
-              "Pacific/Chuuk",
-              "Pacific/Easter",
-              "Pacific/Efate",
-              "Pacific/Enderbury",
-              "Pacific/Fakaofo",
-              "Pacific/Fiji",
-              "Pacific/Funafuti",
-              "Pacific/Galapagos",
-              "Pacific/Gambier",
-              "Pacific/Guadalcanal",
-              "Pacific/Guam",
-              "Pacific/Honolulu",
-              "Pacific/Johnston",
-              "Pacific/Kanton",
-              "Pacific/Kiritimati",
-              "Pacific/Kosrae",
-              "Pacific/Kwajalein",
-              "Pacific/Majuro",
-              "Pacific/Marquesas",
-              "Pacific/Midway",
-              "Pacific/Nauru",
-              "Pacific/Niue",
-              "Pacific/Norfolk",
-              "Pacific/Noumea",
-              "Pacific/Pago_Pago",
-              "Pacific/Palau",
-              "Pacific/Pitcairn",
-              "Pacific/Pohnpei",
-              "Pacific/Ponape",
-              "Pacific/Port_Moresby",
-              "Pacific/Rarotonga",
-              "Pacific/Saipan",
-              "Pacific/Samoa",
-              "Pacific/Tahiti",
-              "Pacific/Tarawa",
-              "Pacific/Tongatapu",
-              "Pacific/Truk",
-              "Pacific/Wake",
-              "Pacific/Wallis",
-              "Pacific/Yap",
-              "Poland",
-              "Portugal",
-              "ROC",
-              "ROK",
-              "Singapore",
-              "Turkey",
-              "UCT",
-              "US/Alaska",
-              "US/Aleutian",
-              "US/Arizona",
-              "US/Central",
-              "US/East-Indiana",
-              "US/Eastern",
-              "US/Hawaii",
-              "US/Indiana-Starke",
-              "US/Michigan",
-              "US/Mountain",
-              "US/Pacific",
-              "US/Samoa",
-              "UTC",
-              "Universal",
-              "W-SU",
-              "WET",
-              "Zulu"
-            ],
-            "minLength": 1,
-            "title": "Timezone"
+            "$ref": "#/components/schemas/TimeZoneName"
           },
           "windows": {
             "items": {
@@ -23275,609 +24242,7 @@
             "title": "Label"
           },
           "timezone": {
-            "type": "string",
-            "enum": [
-              "Africa/Abidjan",
-              "Africa/Accra",
-              "Africa/Addis_Ababa",
-              "Africa/Algiers",
-              "Africa/Asmara",
-              "Africa/Asmera",
-              "Africa/Bamako",
-              "Africa/Bangui",
-              "Africa/Banjul",
-              "Africa/Bissau",
-              "Africa/Blantyre",
-              "Africa/Brazzaville",
-              "Africa/Bujumbura",
-              "Africa/Cairo",
-              "Africa/Casablanca",
-              "Africa/Ceuta",
-              "Africa/Conakry",
-              "Africa/Dakar",
-              "Africa/Dar_es_Salaam",
-              "Africa/Djibouti",
-              "Africa/Douala",
-              "Africa/El_Aaiun",
-              "Africa/Freetown",
-              "Africa/Gaborone",
-              "Africa/Harare",
-              "Africa/Johannesburg",
-              "Africa/Juba",
-              "Africa/Kampala",
-              "Africa/Khartoum",
-              "Africa/Kigali",
-              "Africa/Kinshasa",
-              "Africa/Lagos",
-              "Africa/Libreville",
-              "Africa/Lome",
-              "Africa/Luanda",
-              "Africa/Lubumbashi",
-              "Africa/Lusaka",
-              "Africa/Malabo",
-              "Africa/Maputo",
-              "Africa/Maseru",
-              "Africa/Mbabane",
-              "Africa/Mogadishu",
-              "Africa/Monrovia",
-              "Africa/Nairobi",
-              "Africa/Ndjamena",
-              "Africa/Niamey",
-              "Africa/Nouakchott",
-              "Africa/Ouagadougou",
-              "Africa/Porto-Novo",
-              "Africa/Sao_Tome",
-              "Africa/Timbuktu",
-              "Africa/Tripoli",
-              "Africa/Tunis",
-              "Africa/Windhoek",
-              "America/Adak",
-              "America/Anchorage",
-              "America/Anguilla",
-              "America/Antigua",
-              "America/Araguaina",
-              "America/Argentina/Buenos_Aires",
-              "America/Argentina/Catamarca",
-              "America/Argentina/ComodRivadavia",
-              "America/Argentina/Cordoba",
-              "America/Argentina/Jujuy",
-              "America/Argentina/La_Rioja",
-              "America/Argentina/Mendoza",
-              "America/Argentina/Rio_Gallegos",
-              "America/Argentina/Salta",
-              "America/Argentina/San_Juan",
-              "America/Argentina/San_Luis",
-              "America/Argentina/Tucuman",
-              "America/Argentina/Ushuaia",
-              "America/Aruba",
-              "America/Asuncion",
-              "America/Atikokan",
-              "America/Atka",
-              "America/Bahia",
-              "America/Bahia_Banderas",
-              "America/Barbados",
-              "America/Belem",
-              "America/Belize",
-              "America/Blanc-Sablon",
-              "America/Boa_Vista",
-              "America/Bogota",
-              "America/Boise",
-              "America/Buenos_Aires",
-              "America/Cambridge_Bay",
-              "America/Campo_Grande",
-              "America/Cancun",
-              "America/Caracas",
-              "America/Catamarca",
-              "America/Cayenne",
-              "America/Cayman",
-              "America/Chicago",
-              "America/Chihuahua",
-              "America/Ciudad_Juarez",
-              "America/Coral_Harbour",
-              "America/Cordoba",
-              "America/Costa_Rica",
-              "America/Coyhaique",
-              "America/Creston",
-              "America/Cuiaba",
-              "America/Curacao",
-              "America/Danmarkshavn",
-              "America/Dawson",
-              "America/Dawson_Creek",
-              "America/Denver",
-              "America/Detroit",
-              "America/Dominica",
-              "America/Edmonton",
-              "America/Eirunepe",
-              "America/El_Salvador",
-              "America/Ensenada",
-              "America/Fort_Nelson",
-              "America/Fort_Wayne",
-              "America/Fortaleza",
-              "America/Glace_Bay",
-              "America/Godthab",
-              "America/Goose_Bay",
-              "America/Grand_Turk",
-              "America/Grenada",
-              "America/Guadeloupe",
-              "America/Guatemala",
-              "America/Guayaquil",
-              "America/Guyana",
-              "America/Halifax",
-              "America/Havana",
-              "America/Hermosillo",
-              "America/Indiana/Indianapolis",
-              "America/Indiana/Knox",
-              "America/Indiana/Marengo",
-              "America/Indiana/Petersburg",
-              "America/Indiana/Tell_City",
-              "America/Indiana/Vevay",
-              "America/Indiana/Vincennes",
-              "America/Indiana/Winamac",
-              "America/Indianapolis",
-              "America/Inuvik",
-              "America/Iqaluit",
-              "America/Jamaica",
-              "America/Jujuy",
-              "America/Juneau",
-              "America/Kentucky/Louisville",
-              "America/Kentucky/Monticello",
-              "America/Knox_IN",
-              "America/Kralendijk",
-              "America/La_Paz",
-              "America/Lima",
-              "America/Los_Angeles",
-              "America/Louisville",
-              "America/Lower_Princes",
-              "America/Maceio",
-              "America/Managua",
-              "America/Manaus",
-              "America/Marigot",
-              "America/Martinique",
-              "America/Matamoros",
-              "America/Mazatlan",
-              "America/Mendoza",
-              "America/Menominee",
-              "America/Merida",
-              "America/Metlakatla",
-              "America/Mexico_City",
-              "America/Miquelon",
-              "America/Moncton",
-              "America/Monterrey",
-              "America/Montevideo",
-              "America/Montreal",
-              "America/Montserrat",
-              "America/Nassau",
-              "America/New_York",
-              "America/Nipigon",
-              "America/Nome",
-              "America/Noronha",
-              "America/North_Dakota/Beulah",
-              "America/North_Dakota/Center",
-              "America/North_Dakota/New_Salem",
-              "America/Nuuk",
-              "America/Ojinaga",
-              "America/Panama",
-              "America/Pangnirtung",
-              "America/Paramaribo",
-              "America/Phoenix",
-              "America/Port-au-Prince",
-              "America/Port_of_Spain",
-              "America/Porto_Acre",
-              "America/Porto_Velho",
-              "America/Puerto_Rico",
-              "America/Punta_Arenas",
-              "America/Rainy_River",
-              "America/Rankin_Inlet",
-              "America/Recife",
-              "America/Regina",
-              "America/Resolute",
-              "America/Rio_Branco",
-              "America/Rosario",
-              "America/Santa_Isabel",
-              "America/Santarem",
-              "America/Santiago",
-              "America/Santo_Domingo",
-              "America/Sao_Paulo",
-              "America/Scoresbysund",
-              "America/Shiprock",
-              "America/Sitka",
-              "America/St_Barthelemy",
-              "America/St_Johns",
-              "America/St_Kitts",
-              "America/St_Lucia",
-              "America/St_Thomas",
-              "America/St_Vincent",
-              "America/Swift_Current",
-              "America/Tegucigalpa",
-              "America/Thule",
-              "America/Thunder_Bay",
-              "America/Tijuana",
-              "America/Toronto",
-              "America/Tortola",
-              "America/Vancouver",
-              "America/Virgin",
-              "America/Whitehorse",
-              "America/Winnipeg",
-              "America/Yakutat",
-              "America/Yellowknife",
-              "Antarctica/Casey",
-              "Antarctica/Davis",
-              "Antarctica/DumontDUrville",
-              "Antarctica/Macquarie",
-              "Antarctica/Mawson",
-              "Antarctica/McMurdo",
-              "Antarctica/Palmer",
-              "Antarctica/Rothera",
-              "Antarctica/South_Pole",
-              "Antarctica/Syowa",
-              "Antarctica/Troll",
-              "Antarctica/Vostok",
-              "Arctic/Longyearbyen",
-              "Asia/Aden",
-              "Asia/Almaty",
-              "Asia/Amman",
-              "Asia/Anadyr",
-              "Asia/Aqtau",
-              "Asia/Aqtobe",
-              "Asia/Ashgabat",
-              "Asia/Ashkhabad",
-              "Asia/Atyrau",
-              "Asia/Baghdad",
-              "Asia/Bahrain",
-              "Asia/Baku",
-              "Asia/Bangkok",
-              "Asia/Barnaul",
-              "Asia/Beirut",
-              "Asia/Bishkek",
-              "Asia/Brunei",
-              "Asia/Calcutta",
-              "Asia/Chita",
-              "Asia/Choibalsan",
-              "Asia/Chongqing",
-              "Asia/Chungking",
-              "Asia/Colombo",
-              "Asia/Dacca",
-              "Asia/Damascus",
-              "Asia/Dhaka",
-              "Asia/Dili",
-              "Asia/Dubai",
-              "Asia/Dushanbe",
-              "Asia/Famagusta",
-              "Asia/Gaza",
-              "Asia/Harbin",
-              "Asia/Hebron",
-              "Asia/Ho_Chi_Minh",
-              "Asia/Hong_Kong",
-              "Asia/Hovd",
-              "Asia/Irkutsk",
-              "Asia/Istanbul",
-              "Asia/Jakarta",
-              "Asia/Jayapura",
-              "Asia/Jerusalem",
-              "Asia/Kabul",
-              "Asia/Kamchatka",
-              "Asia/Karachi",
-              "Asia/Kashgar",
-              "Asia/Kathmandu",
-              "Asia/Katmandu",
-              "Asia/Khandyga",
-              "Asia/Kolkata",
-              "Asia/Krasnoyarsk",
-              "Asia/Kuala_Lumpur",
-              "Asia/Kuching",
-              "Asia/Kuwait",
-              "Asia/Macao",
-              "Asia/Macau",
-              "Asia/Magadan",
-              "Asia/Makassar",
-              "Asia/Manila",
-              "Asia/Muscat",
-              "Asia/Nicosia",
-              "Asia/Novokuznetsk",
-              "Asia/Novosibirsk",
-              "Asia/Omsk",
-              "Asia/Oral",
-              "Asia/Phnom_Penh",
-              "Asia/Pontianak",
-              "Asia/Pyongyang",
-              "Asia/Qatar",
-              "Asia/Qostanay",
-              "Asia/Qyzylorda",
-              "Asia/Rangoon",
-              "Asia/Riyadh",
-              "Asia/Saigon",
-              "Asia/Sakhalin",
-              "Asia/Samarkand",
-              "Asia/Seoul",
-              "Asia/Shanghai",
-              "Asia/Singapore",
-              "Asia/Srednekolymsk",
-              "Asia/Taipei",
-              "Asia/Tashkent",
-              "Asia/Tbilisi",
-              "Asia/Tehran",
-              "Asia/Tel_Aviv",
-              "Asia/Thimbu",
-              "Asia/Thimphu",
-              "Asia/Tokyo",
-              "Asia/Tomsk",
-              "Asia/Ujung_Pandang",
-              "Asia/Ulaanbaatar",
-              "Asia/Ulan_Bator",
-              "Asia/Urumqi",
-              "Asia/Ust-Nera",
-              "Asia/Vientiane",
-              "Asia/Vladivostok",
-              "Asia/Yakutsk",
-              "Asia/Yangon",
-              "Asia/Yekaterinburg",
-              "Asia/Yerevan",
-              "Atlantic/Azores",
-              "Atlantic/Bermuda",
-              "Atlantic/Canary",
-              "Atlantic/Cape_Verde",
-              "Atlantic/Faeroe",
-              "Atlantic/Faroe",
-              "Atlantic/Jan_Mayen",
-              "Atlantic/Madeira",
-              "Atlantic/Reykjavik",
-              "Atlantic/South_Georgia",
-              "Atlantic/St_Helena",
-              "Atlantic/Stanley",
-              "Australia/ACT",
-              "Australia/Adelaide",
-              "Australia/Brisbane",
-              "Australia/Broken_Hill",
-              "Australia/Canberra",
-              "Australia/Currie",
-              "Australia/Darwin",
-              "Australia/Eucla",
-              "Australia/Hobart",
-              "Australia/LHI",
-              "Australia/Lindeman",
-              "Australia/Lord_Howe",
-              "Australia/Melbourne",
-              "Australia/NSW",
-              "Australia/North",
-              "Australia/Perth",
-              "Australia/Queensland",
-              "Australia/South",
-              "Australia/Sydney",
-              "Australia/Tasmania",
-              "Australia/Victoria",
-              "Australia/West",
-              "Australia/Yancowinna",
-              "Brazil/Acre",
-              "Brazil/DeNoronha",
-              "Brazil/East",
-              "Brazil/West",
-              "CET",
-              "CST6CDT",
-              "Canada/Atlantic",
-              "Canada/Central",
-              "Canada/Eastern",
-              "Canada/Mountain",
-              "Canada/Newfoundland",
-              "Canada/Pacific",
-              "Canada/Saskatchewan",
-              "Canada/Yukon",
-              "Chile/Continental",
-              "Chile/EasterIsland",
-              "Cuba",
-              "EET",
-              "EST",
-              "EST5EDT",
-              "Egypt",
-              "Eire",
-              "Etc/GMT",
-              "Etc/GMT+0",
-              "Etc/GMT+1",
-              "Etc/GMT+10",
-              "Etc/GMT+11",
-              "Etc/GMT+12",
-              "Etc/GMT+2",
-              "Etc/GMT+3",
-              "Etc/GMT+4",
-              "Etc/GMT+5",
-              "Etc/GMT+6",
-              "Etc/GMT+7",
-              "Etc/GMT+8",
-              "Etc/GMT+9",
-              "Etc/GMT-0",
-              "Etc/GMT-1",
-              "Etc/GMT-10",
-              "Etc/GMT-11",
-              "Etc/GMT-12",
-              "Etc/GMT-13",
-              "Etc/GMT-14",
-              "Etc/GMT-2",
-              "Etc/GMT-3",
-              "Etc/GMT-4",
-              "Etc/GMT-5",
-              "Etc/GMT-6",
-              "Etc/GMT-7",
-              "Etc/GMT-8",
-              "Etc/GMT-9",
-              "Etc/GMT0",
-              "Etc/Greenwich",
-              "Etc/UCT",
-              "Etc/UTC",
-              "Etc/Universal",
-              "Etc/Zulu",
-              "Europe/Amsterdam",
-              "Europe/Andorra",
-              "Europe/Astrakhan",
-              "Europe/Athens",
-              "Europe/Belfast",
-              "Europe/Belgrade",
-              "Europe/Berlin",
-              "Europe/Bratislava",
-              "Europe/Brussels",
-              "Europe/Bucharest",
-              "Europe/Budapest",
-              "Europe/Busingen",
-              "Europe/Chisinau",
-              "Europe/Copenhagen",
-              "Europe/Dublin",
-              "Europe/Gibraltar",
-              "Europe/Guernsey",
-              "Europe/Helsinki",
-              "Europe/Isle_of_Man",
-              "Europe/Istanbul",
-              "Europe/Jersey",
-              "Europe/Kaliningrad",
-              "Europe/Kiev",
-              "Europe/Kirov",
-              "Europe/Kyiv",
-              "Europe/Lisbon",
-              "Europe/Ljubljana",
-              "Europe/London",
-              "Europe/Luxembourg",
-              "Europe/Madrid",
-              "Europe/Malta",
-              "Europe/Mariehamn",
-              "Europe/Minsk",
-              "Europe/Monaco",
-              "Europe/Moscow",
-              "Europe/Nicosia",
-              "Europe/Oslo",
-              "Europe/Paris",
-              "Europe/Podgorica",
-              "Europe/Prague",
-              "Europe/Riga",
-              "Europe/Rome",
-              "Europe/Samara",
-              "Europe/San_Marino",
-              "Europe/Sarajevo",
-              "Europe/Saratov",
-              "Europe/Simferopol",
-              "Europe/Skopje",
-              "Europe/Sofia",
-              "Europe/Stockholm",
-              "Europe/Tallinn",
-              "Europe/Tirane",
-              "Europe/Tiraspol",
-              "Europe/Ulyanovsk",
-              "Europe/Uzhgorod",
-              "Europe/Vaduz",
-              "Europe/Vatican",
-              "Europe/Vienna",
-              "Europe/Vilnius",
-              "Europe/Volgograd",
-              "Europe/Warsaw",
-              "Europe/Zagreb",
-              "Europe/Zaporozhye",
-              "Europe/Zurich",
-              "Factory",
-              "GB",
-              "GB-Eire",
-              "GMT",
-              "GMT+0",
-              "GMT-0",
-              "GMT0",
-              "Greenwich",
-              "HST",
-              "Hongkong",
-              "Iceland",
-              "Indian/Antananarivo",
-              "Indian/Chagos",
-              "Indian/Christmas",
-              "Indian/Cocos",
-              "Indian/Comoro",
-              "Indian/Kerguelen",
-              "Indian/Mahe",
-              "Indian/Maldives",
-              "Indian/Mauritius",
-              "Indian/Mayotte",
-              "Indian/Reunion",
-              "Iran",
-              "Israel",
-              "Jamaica",
-              "Japan",
-              "Kwajalein",
-              "Libya",
-              "MET",
-              "MST",
-              "MST7MDT",
-              "Mexico/BajaNorte",
-              "Mexico/BajaSur",
-              "Mexico/General",
-              "NZ",
-              "NZ-CHAT",
-              "Navajo",
-              "PRC",
-              "PST8PDT",
-              "Pacific/Apia",
-              "Pacific/Auckland",
-              "Pacific/Bougainville",
-              "Pacific/Chatham",
-              "Pacific/Chuuk",
-              "Pacific/Easter",
-              "Pacific/Efate",
-              "Pacific/Enderbury",
-              "Pacific/Fakaofo",
-              "Pacific/Fiji",
-              "Pacific/Funafuti",
-              "Pacific/Galapagos",
-              "Pacific/Gambier",
-              "Pacific/Guadalcanal",
-              "Pacific/Guam",
-              "Pacific/Honolulu",
-              "Pacific/Johnston",
-              "Pacific/Kanton",
-              "Pacific/Kiritimati",
-              "Pacific/Kosrae",
-              "Pacific/Kwajalein",
-              "Pacific/Majuro",
-              "Pacific/Marquesas",
-              "Pacific/Midway",
-              "Pacific/Nauru",
-              "Pacific/Niue",
-              "Pacific/Norfolk",
-              "Pacific/Noumea",
-              "Pacific/Pago_Pago",
-              "Pacific/Palau",
-              "Pacific/Pitcairn",
-              "Pacific/Pohnpei",
-              "Pacific/Ponape",
-              "Pacific/Port_Moresby",
-              "Pacific/Rarotonga",
-              "Pacific/Saipan",
-              "Pacific/Samoa",
-              "Pacific/Tahiti",
-              "Pacific/Tarawa",
-              "Pacific/Tongatapu",
-              "Pacific/Truk",
-              "Pacific/Wake",
-              "Pacific/Wallis",
-              "Pacific/Yap",
-              "Poland",
-              "Portugal",
-              "ROC",
-              "ROK",
-              "Singapore",
-              "Turkey",
-              "UCT",
-              "US/Alaska",
-              "US/Aleutian",
-              "US/Arizona",
-              "US/Central",
-              "US/East-Indiana",
-              "US/Eastern",
-              "US/Hawaii",
-              "US/Indiana-Starke",
-              "US/Michigan",
-              "US/Mountain",
-              "US/Pacific",
-              "US/Samoa",
-              "UTC",
-              "Universal",
-              "W-SU",
-              "WET",
-              "Zulu"
-            ],
-            "minLength": 1,
-            "title": "Timezone"
+            "$ref": "#/components/schemas/TimeZoneName"
           },
           "windows": {
             "items": {
@@ -23952,6 +24317,407 @@
         ],
         "title": "ScheduleWindowRequest",
         "description": "A request's `ScheduleWindow`, validated: ISO weekdays 1 (Monday) to 7, at least one day."
+      },
+      "ScimAuthenticationScheme": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "oauthbearertoken",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "primary": {
+            "type": "boolean",
+            "title": "Primary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "description",
+          "primary"
+        ],
+        "title": "ScimAuthenticationScheme"
+      },
+      "ScimBulkConfig": {
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          },
+          "maxOperations": {
+            "type": "integer",
+            "title": "Maxoperations"
+          },
+          "maxPayloadSize": {
+            "type": "integer",
+            "title": "Maxpayloadsize"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supported",
+          "maxOperations",
+          "maxPayloadSize"
+        ],
+        "title": "ScimBulkConfig"
+      },
+      "ScimFilterConfig": {
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          },
+          "maxResults": {
+            "type": "integer",
+            "title": "Maxresults"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supported",
+          "maxResults"
+        ],
+        "title": "ScimFilterConfig"
+      },
+      "ScimResourceMeta": {
+        "properties": {
+          "resourceType": {
+            "type": "string",
+            "title": "Resourcetype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resourceType"
+        ],
+        "title": "ScimResourceMeta"
+      },
+      "ScimResourceType": {
+        "properties": {
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemas"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "schema": {
+            "type": "string",
+            "title": "Schema"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimResourceMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemas",
+          "id",
+          "name",
+          "endpoint",
+          "description",
+          "schema",
+          "meta"
+        ],
+        "title": "ScimResourceType"
+      },
+      "ScimResourceTypesListResponse": {
+        "properties": {
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemas"
+          },
+          "totalResults": {
+            "type": "integer",
+            "title": "Totalresults"
+          },
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/ScimResourceType"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "startIndex": {
+            "type": "integer",
+            "title": "Startindex"
+          },
+          "itemsPerPage": {
+            "type": "integer",
+            "title": "Itemsperpage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemas",
+          "totalResults",
+          "Resources",
+          "startIndex",
+          "itemsPerPage"
+        ],
+        "title": "ScimResourceTypesListResponse"
+      },
+      "ScimSchema": {
+        "properties": {
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemas"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/ScimSchemaAttribute"
+            },
+            "type": "array",
+            "title": "Attributes"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimResourceMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemas",
+          "id",
+          "name",
+          "description",
+          "attributes",
+          "meta"
+        ],
+        "title": "ScimSchema"
+      },
+      "ScimSchemaAttribute": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "boolean",
+              "complex"
+            ],
+            "title": "Type"
+          },
+          "multiValued": {
+            "type": "boolean",
+            "title": "Multivalued"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "caseExact": {
+            "type": "boolean",
+            "title": "Caseexact"
+          },
+          "mutability": {
+            "type": "string",
+            "enum": [
+              "readOnly",
+              "readWrite",
+              "immutable",
+              "writeOnly"
+            ],
+            "title": "Mutability"
+          },
+          "returned": {
+            "type": "string",
+            "enum": [
+              "always",
+              "never",
+              "default",
+              "request"
+            ],
+            "title": "Returned"
+          },
+          "uniqueness": {
+            "type": "string",
+            "enum": [
+              "none",
+              "server",
+              "global"
+            ],
+            "title": "Uniqueness"
+          },
+          "subAttributes": {
+            "items": {
+              "$ref": "#/components/schemas/ScimSchemaAttribute"
+            },
+            "type": "array",
+            "title": "Subattributes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "multiValued",
+          "description",
+          "required",
+          "caseExact",
+          "mutability",
+          "returned",
+          "uniqueness"
+        ],
+        "title": "ScimSchemaAttribute"
+      },
+      "ScimSchemasListResponse": {
+        "properties": {
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemas"
+          },
+          "totalResults": {
+            "type": "integer",
+            "title": "Totalresults"
+          },
+          "Resources": {
+            "items": {
+              "$ref": "#/components/schemas/ScimSchema"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "startIndex": {
+            "type": "integer",
+            "title": "Startindex"
+          },
+          "itemsPerPage": {
+            "type": "integer",
+            "title": "Itemsperpage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemas",
+          "totalResults",
+          "Resources",
+          "startIndex",
+          "itemsPerPage"
+        ],
+        "title": "ScimSchemasListResponse"
+      },
+      "ScimServiceProviderConfig": {
+        "properties": {
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemas"
+          },
+          "documentationUri": {
+            "type": "string",
+            "title": "Documentationuri"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/ScimSupported"
+          },
+          "bulk": {
+            "$ref": "#/components/schemas/ScimBulkConfig"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/ScimFilterConfig"
+          },
+          "changePassword": {
+            "$ref": "#/components/schemas/ScimSupported"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/ScimSupported"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/ScimSupported"
+          },
+          "authenticationSchemes": {
+            "items": {
+              "$ref": "#/components/schemas/ScimAuthenticationScheme"
+            },
+            "type": "array",
+            "title": "Authenticationschemes"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimResourceMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemas",
+          "documentationUri",
+          "patch",
+          "bulk",
+          "filter",
+          "changePassword",
+          "sort",
+          "etag",
+          "authenticationSchemes",
+          "meta"
+        ],
+        "title": "ScimServiceProviderConfig"
+      },
+      "ScimSupported": {
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supported"
+        ],
+        "title": "ScimSupported"
       },
       "ScopeClaims": {
         "properties": {
@@ -24044,6 +24810,564 @@
         ],
         "title": "SlackIntegration",
         "description": "Posts to a channel of a customer's installed Slack App (the `external_installations` integration).\n\nUnlike `webhook` (a bearer-capable incoming-webhook URL), this stores no secret: `install_id` points at\nthe install whose encrypted bot token the worker decrypts at send time, and `channel_id` is the Slack\nchannel the bot must already be a member of."
+      },
+      "SloCreateBody": {
+        "properties": {
+          "scope_kind": {
+            "type": "string",
+            "enum": [
+              "service",
+              "provider"
+            ],
+            "title": "Scope Kind",
+            "description": "What the SLO is anchored to: 'service' (a service_name) or 'provider' (an LLM provider)."
+          },
+          "scope_value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Scope Value",
+            "description": "The service name (scope_kind='service') or provider slug like 'openai' (scope_kind='provider')."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "records",
+              "metrics"
+            ],
+            "title": "Source",
+            "description": "Whether the SLO ratio is over span events ('records') or metric values ('metrics')."
+          },
+          "metric_aggregation": {
+            "type": "string",
+            "enum": [
+              "additive",
+              "gauge_fraction",
+              "counter_rate",
+              "histogram_threshold"
+            ],
+            "title": "Metric Aggregation",
+            "description": "How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), 'counter_rate' (SUM of per-series increases, for cumulative counters), or 'histogram_threshold' (fraction of histogram observations past a threshold; uses 'threshold'/'comparison' instead of 'bad_query'). Ignored when source='records'."
+          },
+          "total_query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Total Query",
+            "description": "SQL boolean expression evaluated against the SLO source table."
+          },
+          "bad_query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Bad Query",
+            "description": "SQL boolean expression evaluated against the SLO source table. Required for every mode except 'histogram_threshold', which uses 'threshold'/'comparison' instead."
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Threshold",
+            "description": "For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise."
+          },
+          "comparison": {
+            "type": "string",
+            "enum": [
+              "less_than",
+              "greater_than"
+            ],
+            "title": "Comparison",
+            "description": "For metric_aggregation='histogram_threshold': the good side of the threshold. 'less_than' (good is below the threshold, the latency case) or 'greater_than'. Required for that mode."
+          },
+          "target_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Percent"
+          },
+          "rolling_window_seconds": {
+            "type": "integer",
+            "maximum": 7776000.0,
+            "minimum": 3600.0,
+            "title": "Rolling Window Seconds"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/SloTierDeliveryRequest",
+            "description": "Channels for each burn-rate tier alert, keyed 'fast', 'medium' and 'slow', in the alert API's 'channel_assignments' shape. A tier that is left out starts with no channels."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope_kind",
+          "scope_value",
+          "name",
+          "total_query",
+          "target_percent",
+          "rolling_window_seconds"
+        ],
+        "title": "SloCreateBody"
+      },
+      "SloTierAlert": {
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "page",
+              "ticket"
+            ],
+            "title": "Severity"
+          },
+          "viable": {
+            "type": "boolean",
+            "title": "Viable"
+          },
+          "channel_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AlertChannelAssignmentRead"
+            },
+            "type": "array",
+            "title": "Channel Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "severity",
+          "viable",
+          "channel_assignments"
+        ],
+        "title": "SloTierAlert",
+        "description": "One burn-rate tier's alert, as listed on its SLO."
+      },
+      "SloTierAlerts": {
+        "properties": {
+          "fast": {
+            "$ref": "#/components/schemas/SloTierAlert"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/SloTierAlert"
+          },
+          "slow": {
+            "$ref": "#/components/schemas/SloTierAlert"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fast",
+          "medium",
+          "slow"
+        ],
+        "title": "SloTierAlerts",
+        "description": "An SLO's burn-rate alerts keyed by tier. Every SLO has all three keys for its whole life."
+      },
+      "SloTierDelivery": {
+        "properties": {
+          "channel_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AlertChannelAssignment"
+            },
+            "type": "array",
+            "title": "Channel Assignments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "channel_assignments"
+        ],
+        "title": "SloTierDelivery",
+        "description": "One tier alert's delivery, in the alert API's shape."
+      },
+      "SloTierDeliveryRequest": {
+        "properties": {
+          "fast": {
+            "$ref": "#/components/schemas/SloTierDelivery"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/SloTierDelivery"
+          },
+          "slow": {
+            "$ref": "#/components/schemas/SloTierDelivery"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SloTierDeliveryRequest",
+        "description": "Delivery per burn-rate tier alert. An unknown tier key is rejected."
+      },
+      "SloUpdateBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "records",
+              "metrics"
+            ],
+            "title": "Source"
+          },
+          "metric_aggregation": {
+            "type": "string",
+            "enum": [
+              "additive",
+              "gauge_fraction",
+              "counter_rate",
+              "histogram_threshold"
+            ],
+            "title": "Metric Aggregation",
+            "description": "How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), or 'counter_rate' (SUM of per-series increases, for cumulative counters). Ignored when source='records'."
+          },
+          "total_query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Total Query"
+          },
+          "bad_query": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Bad Query"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "less_than",
+                  "greater_than"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison"
+          },
+          "target_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Percent"
+          },
+          "rolling_window_seconds": {
+            "type": "integer",
+            "maximum": 7776000.0,
+            "minimum": 3600.0,
+            "title": "Rolling Window Seconds"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/SloTierDeliveryRequest",
+            "description": "Channels for the named burn-rate tier alerts, keyed 'fast', 'medium' and 'slow', in the alert API's 'channel_assignments' shape. Each named tier's alert gets exactly these channels; a tier that is left out, or an update without 'alerts', keeps its channels."
+          }
+        },
+        "type": "object",
+        "title": "SloUpdateBody"
+      },
+      "SloWithAlerts": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "scope_kind": {
+            "type": "string",
+            "enum": [
+              "service",
+              "provider"
+            ],
+            "title": "Scope Kind"
+          },
+          "scope_value": {
+            "type": "string",
+            "title": "Scope Value"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "records",
+              "metrics"
+            ],
+            "title": "Source"
+          },
+          "metric_aggregation": {
+            "type": "string",
+            "enum": [
+              "additive",
+              "gauge_fraction",
+              "counter_rate",
+              "histogram_threshold"
+            ],
+            "title": "Metric Aggregation"
+          },
+          "total_query": {
+            "type": "string",
+            "title": "Total Query"
+          },
+          "bad_query": {
+            "type": "string",
+            "title": "Bad Query"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "less_than",
+                  "greater_than"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison"
+          },
+          "target_percent": {
+            "type": "string",
+            "title": "Target Percent"
+          },
+          "rolling_window": {
+            "type": "string",
+            "format": "duration",
+            "title": "Rolling Window"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "updated_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Name"
+          },
+          "current_sli_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Sli Percent"
+          },
+          "budget_remaining_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Remaining Percent"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "predicate_version": {
+            "type": "integer",
+            "title": "Predicate Version"
+          },
+          "alerts": {
+            "$ref": "#/components/schemas/SloTierAlerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "scope_kind",
+          "scope_value",
+          "name",
+          "description",
+          "source",
+          "metric_aggregation",
+          "total_query",
+          "bad_query",
+          "threshold",
+          "comparison",
+          "target_percent",
+          "rolling_window",
+          "environments",
+          "created_at",
+          "updated_at",
+          "created_by_name",
+          "updated_by_name",
+          "current_sli_percent",
+          "budget_remaining_percent",
+          "last_checked_at",
+          "predicate_version",
+          "alerts"
+        ],
+        "title": "SloWithAlerts"
       },
       "SubscriptionPlanId": {
         "type": "string",
@@ -24255,14 +25579,24 @@
       },
       "UserReasourceNameRead": {
         "properties": {
+          "formatted": {
+            "type": "string",
+            "title": "Formatted"
+          },
           "givenName": {
             "type": "string",
             "title": "Givenname"
+          },
+          "familyName": {
+            "type": "string",
+            "title": "Familyname"
           }
         },
         "type": "object",
         "required": [
-          "givenName"
+          "formatted",
+          "givenName",
+          "familyName"
         ],
         "title": "UserReasourceNameRead"
       },
@@ -24309,6 +25643,10 @@
             "type": "string",
             "title": "Username"
           },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
           "name": {
             "$ref": "#/components/schemas/UserReasourceNameRead"
           },
@@ -24330,6 +25668,7 @@
           "id",
           "meta",
           "userName",
+          "displayName",
           "name",
           "active",
           "emails"
@@ -25460,6 +26799,612 @@
           "frontend_application_deleted"
         ],
         "title": "WriteTokenRead"
+      },
+      "TimeZoneName": {
+        "type": "string",
+        "minLength": 1,
+        "title": "TimeZoneName",
+        "enum": [
+          "Africa/Abidjan",
+          "Africa/Accra",
+          "Africa/Addis_Ababa",
+          "Africa/Algiers",
+          "Africa/Asmara",
+          "Africa/Asmera",
+          "Africa/Bamako",
+          "Africa/Bangui",
+          "Africa/Banjul",
+          "Africa/Bissau",
+          "Africa/Blantyre",
+          "Africa/Brazzaville",
+          "Africa/Bujumbura",
+          "Africa/Cairo",
+          "Africa/Casablanca",
+          "Africa/Ceuta",
+          "Africa/Conakry",
+          "Africa/Dakar",
+          "Africa/Dar_es_Salaam",
+          "Africa/Djibouti",
+          "Africa/Douala",
+          "Africa/El_Aaiun",
+          "Africa/Freetown",
+          "Africa/Gaborone",
+          "Africa/Harare",
+          "Africa/Johannesburg",
+          "Africa/Juba",
+          "Africa/Kampala",
+          "Africa/Khartoum",
+          "Africa/Kigali",
+          "Africa/Kinshasa",
+          "Africa/Lagos",
+          "Africa/Libreville",
+          "Africa/Lome",
+          "Africa/Luanda",
+          "Africa/Lubumbashi",
+          "Africa/Lusaka",
+          "Africa/Malabo",
+          "Africa/Maputo",
+          "Africa/Maseru",
+          "Africa/Mbabane",
+          "Africa/Mogadishu",
+          "Africa/Monrovia",
+          "Africa/Nairobi",
+          "Africa/Ndjamena",
+          "Africa/Niamey",
+          "Africa/Nouakchott",
+          "Africa/Ouagadougou",
+          "Africa/Porto-Novo",
+          "Africa/Sao_Tome",
+          "Africa/Timbuktu",
+          "Africa/Tripoli",
+          "Africa/Tunis",
+          "Africa/Windhoek",
+          "America/Adak",
+          "America/Anchorage",
+          "America/Anguilla",
+          "America/Antigua",
+          "America/Araguaina",
+          "America/Argentina/Buenos_Aires",
+          "America/Argentina/Catamarca",
+          "America/Argentina/ComodRivadavia",
+          "America/Argentina/Cordoba",
+          "America/Argentina/Jujuy",
+          "America/Argentina/La_Rioja",
+          "America/Argentina/Mendoza",
+          "America/Argentina/Rio_Gallegos",
+          "America/Argentina/Salta",
+          "America/Argentina/San_Juan",
+          "America/Argentina/San_Luis",
+          "America/Argentina/Tucuman",
+          "America/Argentina/Ushuaia",
+          "America/Aruba",
+          "America/Asuncion",
+          "America/Atikokan",
+          "America/Atka",
+          "America/Bahia",
+          "America/Bahia_Banderas",
+          "America/Barbados",
+          "America/Belem",
+          "America/Belize",
+          "America/Blanc-Sablon",
+          "America/Boa_Vista",
+          "America/Bogota",
+          "America/Boise",
+          "America/Buenos_Aires",
+          "America/Cambridge_Bay",
+          "America/Campo_Grande",
+          "America/Cancun",
+          "America/Caracas",
+          "America/Catamarca",
+          "America/Cayenne",
+          "America/Cayman",
+          "America/Chicago",
+          "America/Chihuahua",
+          "America/Ciudad_Juarez",
+          "America/Coral_Harbour",
+          "America/Cordoba",
+          "America/Costa_Rica",
+          "America/Coyhaique",
+          "America/Creston",
+          "America/Cuiaba",
+          "America/Curacao",
+          "America/Danmarkshavn",
+          "America/Dawson",
+          "America/Dawson_Creek",
+          "America/Denver",
+          "America/Detroit",
+          "America/Dominica",
+          "America/Edmonton",
+          "America/Eirunepe",
+          "America/El_Salvador",
+          "America/Ensenada",
+          "America/Fort_Nelson",
+          "America/Fort_Wayne",
+          "America/Fortaleza",
+          "America/Glace_Bay",
+          "America/Godthab",
+          "America/Goose_Bay",
+          "America/Grand_Turk",
+          "America/Grenada",
+          "America/Guadeloupe",
+          "America/Guatemala",
+          "America/Guayaquil",
+          "America/Guyana",
+          "America/Halifax",
+          "America/Havana",
+          "America/Hermosillo",
+          "America/Indiana/Indianapolis",
+          "America/Indiana/Knox",
+          "America/Indiana/Marengo",
+          "America/Indiana/Petersburg",
+          "America/Indiana/Tell_City",
+          "America/Indiana/Vevay",
+          "America/Indiana/Vincennes",
+          "America/Indiana/Winamac",
+          "America/Indianapolis",
+          "America/Inuvik",
+          "America/Iqaluit",
+          "America/Jamaica",
+          "America/Jujuy",
+          "America/Juneau",
+          "America/Kentucky/Louisville",
+          "America/Kentucky/Monticello",
+          "America/Knox_IN",
+          "America/Kralendijk",
+          "America/La_Paz",
+          "America/Lima",
+          "America/Los_Angeles",
+          "America/Louisville",
+          "America/Lower_Princes",
+          "America/Maceio",
+          "America/Managua",
+          "America/Manaus",
+          "America/Marigot",
+          "America/Martinique",
+          "America/Matamoros",
+          "America/Mazatlan",
+          "America/Mendoza",
+          "America/Menominee",
+          "America/Merida",
+          "America/Metlakatla",
+          "America/Mexico_City",
+          "America/Miquelon",
+          "America/Moncton",
+          "America/Monterrey",
+          "America/Montevideo",
+          "America/Montreal",
+          "America/Montserrat",
+          "America/Nassau",
+          "America/New_York",
+          "America/Nipigon",
+          "America/Nome",
+          "America/Noronha",
+          "America/North_Dakota/Beulah",
+          "America/North_Dakota/Center",
+          "America/North_Dakota/New_Salem",
+          "America/Nuuk",
+          "America/Ojinaga",
+          "America/Panama",
+          "America/Pangnirtung",
+          "America/Paramaribo",
+          "America/Phoenix",
+          "America/Port-au-Prince",
+          "America/Port_of_Spain",
+          "America/Porto_Acre",
+          "America/Porto_Velho",
+          "America/Puerto_Rico",
+          "America/Punta_Arenas",
+          "America/Rainy_River",
+          "America/Rankin_Inlet",
+          "America/Recife",
+          "America/Regina",
+          "America/Resolute",
+          "America/Rio_Branco",
+          "America/Rosario",
+          "America/Santa_Isabel",
+          "America/Santarem",
+          "America/Santiago",
+          "America/Santo_Domingo",
+          "America/Sao_Paulo",
+          "America/Scoresbysund",
+          "America/Shiprock",
+          "America/Sitka",
+          "America/St_Barthelemy",
+          "America/St_Johns",
+          "America/St_Kitts",
+          "America/St_Lucia",
+          "America/St_Thomas",
+          "America/St_Vincent",
+          "America/Swift_Current",
+          "America/Tegucigalpa",
+          "America/Thule",
+          "America/Thunder_Bay",
+          "America/Tijuana",
+          "America/Toronto",
+          "America/Tortola",
+          "America/Vancouver",
+          "America/Virgin",
+          "America/Whitehorse",
+          "America/Winnipeg",
+          "America/Yakutat",
+          "America/Yellowknife",
+          "Antarctica/Casey",
+          "Antarctica/Davis",
+          "Antarctica/DumontDUrville",
+          "Antarctica/Macquarie",
+          "Antarctica/Mawson",
+          "Antarctica/McMurdo",
+          "Antarctica/Palmer",
+          "Antarctica/Rothera",
+          "Antarctica/South_Pole",
+          "Antarctica/Syowa",
+          "Antarctica/Troll",
+          "Antarctica/Vostok",
+          "Arctic/Longyearbyen",
+          "Asia/Aden",
+          "Asia/Almaty",
+          "Asia/Amman",
+          "Asia/Anadyr",
+          "Asia/Aqtau",
+          "Asia/Aqtobe",
+          "Asia/Ashgabat",
+          "Asia/Ashkhabad",
+          "Asia/Atyrau",
+          "Asia/Baghdad",
+          "Asia/Bahrain",
+          "Asia/Baku",
+          "Asia/Bangkok",
+          "Asia/Barnaul",
+          "Asia/Beirut",
+          "Asia/Bishkek",
+          "Asia/Brunei",
+          "Asia/Calcutta",
+          "Asia/Chita",
+          "Asia/Choibalsan",
+          "Asia/Chongqing",
+          "Asia/Chungking",
+          "Asia/Colombo",
+          "Asia/Dacca",
+          "Asia/Damascus",
+          "Asia/Dhaka",
+          "Asia/Dili",
+          "Asia/Dubai",
+          "Asia/Dushanbe",
+          "Asia/Famagusta",
+          "Asia/Gaza",
+          "Asia/Harbin",
+          "Asia/Hebron",
+          "Asia/Ho_Chi_Minh",
+          "Asia/Hong_Kong",
+          "Asia/Hovd",
+          "Asia/Irkutsk",
+          "Asia/Istanbul",
+          "Asia/Jakarta",
+          "Asia/Jayapura",
+          "Asia/Jerusalem",
+          "Asia/Kabul",
+          "Asia/Kamchatka",
+          "Asia/Karachi",
+          "Asia/Kashgar",
+          "Asia/Kathmandu",
+          "Asia/Katmandu",
+          "Asia/Khandyga",
+          "Asia/Kolkata",
+          "Asia/Krasnoyarsk",
+          "Asia/Kuala_Lumpur",
+          "Asia/Kuching",
+          "Asia/Kuwait",
+          "Asia/Macao",
+          "Asia/Macau",
+          "Asia/Magadan",
+          "Asia/Makassar",
+          "Asia/Manila",
+          "Asia/Muscat",
+          "Asia/Nicosia",
+          "Asia/Novokuznetsk",
+          "Asia/Novosibirsk",
+          "Asia/Omsk",
+          "Asia/Oral",
+          "Asia/Phnom_Penh",
+          "Asia/Pontianak",
+          "Asia/Pyongyang",
+          "Asia/Qatar",
+          "Asia/Qostanay",
+          "Asia/Qyzylorda",
+          "Asia/Rangoon",
+          "Asia/Riyadh",
+          "Asia/Saigon",
+          "Asia/Sakhalin",
+          "Asia/Samarkand",
+          "Asia/Seoul",
+          "Asia/Shanghai",
+          "Asia/Singapore",
+          "Asia/Srednekolymsk",
+          "Asia/Taipei",
+          "Asia/Tashkent",
+          "Asia/Tbilisi",
+          "Asia/Tehran",
+          "Asia/Tel_Aviv",
+          "Asia/Thimbu",
+          "Asia/Thimphu",
+          "Asia/Tokyo",
+          "Asia/Tomsk",
+          "Asia/Ujung_Pandang",
+          "Asia/Ulaanbaatar",
+          "Asia/Ulan_Bator",
+          "Asia/Urumqi",
+          "Asia/Ust-Nera",
+          "Asia/Vientiane",
+          "Asia/Vladivostok",
+          "Asia/Yakutsk",
+          "Asia/Yangon",
+          "Asia/Yekaterinburg",
+          "Asia/Yerevan",
+          "Atlantic/Azores",
+          "Atlantic/Bermuda",
+          "Atlantic/Canary",
+          "Atlantic/Cape_Verde",
+          "Atlantic/Faeroe",
+          "Atlantic/Faroe",
+          "Atlantic/Jan_Mayen",
+          "Atlantic/Madeira",
+          "Atlantic/Reykjavik",
+          "Atlantic/South_Georgia",
+          "Atlantic/St_Helena",
+          "Atlantic/Stanley",
+          "Australia/ACT",
+          "Australia/Adelaide",
+          "Australia/Brisbane",
+          "Australia/Broken_Hill",
+          "Australia/Canberra",
+          "Australia/Currie",
+          "Australia/Darwin",
+          "Australia/Eucla",
+          "Australia/Hobart",
+          "Australia/LHI",
+          "Australia/Lindeman",
+          "Australia/Lord_Howe",
+          "Australia/Melbourne",
+          "Australia/NSW",
+          "Australia/North",
+          "Australia/Perth",
+          "Australia/Queensland",
+          "Australia/South",
+          "Australia/Sydney",
+          "Australia/Tasmania",
+          "Australia/Victoria",
+          "Australia/West",
+          "Australia/Yancowinna",
+          "Brazil/Acre",
+          "Brazil/DeNoronha",
+          "Brazil/East",
+          "Brazil/West",
+          "CET",
+          "CST6CDT",
+          "Canada/Atlantic",
+          "Canada/Central",
+          "Canada/Eastern",
+          "Canada/Mountain",
+          "Canada/Newfoundland",
+          "Canada/Pacific",
+          "Canada/Saskatchewan",
+          "Canada/Yukon",
+          "Chile/Continental",
+          "Chile/EasterIsland",
+          "Cuba",
+          "EET",
+          "EST",
+          "EST5EDT",
+          "Egypt",
+          "Eire",
+          "Etc/GMT",
+          "Etc/GMT+0",
+          "Etc/GMT+1",
+          "Etc/GMT+10",
+          "Etc/GMT+11",
+          "Etc/GMT+12",
+          "Etc/GMT+2",
+          "Etc/GMT+3",
+          "Etc/GMT+4",
+          "Etc/GMT+5",
+          "Etc/GMT+6",
+          "Etc/GMT+7",
+          "Etc/GMT+8",
+          "Etc/GMT+9",
+          "Etc/GMT-0",
+          "Etc/GMT-1",
+          "Etc/GMT-10",
+          "Etc/GMT-11",
+          "Etc/GMT-12",
+          "Etc/GMT-13",
+          "Etc/GMT-14",
+          "Etc/GMT-2",
+          "Etc/GMT-3",
+          "Etc/GMT-4",
+          "Etc/GMT-5",
+          "Etc/GMT-6",
+          "Etc/GMT-7",
+          "Etc/GMT-8",
+          "Etc/GMT-9",
+          "Etc/GMT0",
+          "Etc/Greenwich",
+          "Etc/UCT",
+          "Etc/UTC",
+          "Etc/Universal",
+          "Etc/Zulu",
+          "Europe/Amsterdam",
+          "Europe/Andorra",
+          "Europe/Astrakhan",
+          "Europe/Athens",
+          "Europe/Belfast",
+          "Europe/Belgrade",
+          "Europe/Berlin",
+          "Europe/Bratislava",
+          "Europe/Brussels",
+          "Europe/Bucharest",
+          "Europe/Budapest",
+          "Europe/Busingen",
+          "Europe/Chisinau",
+          "Europe/Copenhagen",
+          "Europe/Dublin",
+          "Europe/Gibraltar",
+          "Europe/Guernsey",
+          "Europe/Helsinki",
+          "Europe/Isle_of_Man",
+          "Europe/Istanbul",
+          "Europe/Jersey",
+          "Europe/Kaliningrad",
+          "Europe/Kiev",
+          "Europe/Kirov",
+          "Europe/Kyiv",
+          "Europe/Lisbon",
+          "Europe/Ljubljana",
+          "Europe/London",
+          "Europe/Luxembourg",
+          "Europe/Madrid",
+          "Europe/Malta",
+          "Europe/Mariehamn",
+          "Europe/Minsk",
+          "Europe/Monaco",
+          "Europe/Moscow",
+          "Europe/Nicosia",
+          "Europe/Oslo",
+          "Europe/Paris",
+          "Europe/Podgorica",
+          "Europe/Prague",
+          "Europe/Riga",
+          "Europe/Rome",
+          "Europe/Samara",
+          "Europe/San_Marino",
+          "Europe/Sarajevo",
+          "Europe/Saratov",
+          "Europe/Simferopol",
+          "Europe/Skopje",
+          "Europe/Sofia",
+          "Europe/Stockholm",
+          "Europe/Tallinn",
+          "Europe/Tirane",
+          "Europe/Tiraspol",
+          "Europe/Ulyanovsk",
+          "Europe/Uzhgorod",
+          "Europe/Vaduz",
+          "Europe/Vatican",
+          "Europe/Vienna",
+          "Europe/Vilnius",
+          "Europe/Volgograd",
+          "Europe/Warsaw",
+          "Europe/Zagreb",
+          "Europe/Zaporozhye",
+          "Europe/Zurich",
+          "Factory",
+          "GB",
+          "GB-Eire",
+          "GMT",
+          "GMT+0",
+          "GMT-0",
+          "GMT0",
+          "Greenwich",
+          "HST",
+          "Hongkong",
+          "Iceland",
+          "Indian/Antananarivo",
+          "Indian/Chagos",
+          "Indian/Christmas",
+          "Indian/Cocos",
+          "Indian/Comoro",
+          "Indian/Kerguelen",
+          "Indian/Mahe",
+          "Indian/Maldives",
+          "Indian/Mauritius",
+          "Indian/Mayotte",
+          "Indian/Reunion",
+          "Iran",
+          "Israel",
+          "Jamaica",
+          "Japan",
+          "Kwajalein",
+          "Libya",
+          "MET",
+          "MST",
+          "MST7MDT",
+          "Mexico/BajaNorte",
+          "Mexico/BajaSur",
+          "Mexico/General",
+          "NZ",
+          "NZ-CHAT",
+          "Navajo",
+          "PRC",
+          "PST8PDT",
+          "Pacific/Apia",
+          "Pacific/Auckland",
+          "Pacific/Bougainville",
+          "Pacific/Chatham",
+          "Pacific/Chuuk",
+          "Pacific/Easter",
+          "Pacific/Efate",
+          "Pacific/Enderbury",
+          "Pacific/Fakaofo",
+          "Pacific/Fiji",
+          "Pacific/Funafuti",
+          "Pacific/Galapagos",
+          "Pacific/Gambier",
+          "Pacific/Guadalcanal",
+          "Pacific/Guam",
+          "Pacific/Honolulu",
+          "Pacific/Johnston",
+          "Pacific/Kanton",
+          "Pacific/Kiritimati",
+          "Pacific/Kosrae",
+          "Pacific/Kwajalein",
+          "Pacific/Majuro",
+          "Pacific/Marquesas",
+          "Pacific/Midway",
+          "Pacific/Nauru",
+          "Pacific/Niue",
+          "Pacific/Norfolk",
+          "Pacific/Noumea",
+          "Pacific/Pago_Pago",
+          "Pacific/Palau",
+          "Pacific/Pitcairn",
+          "Pacific/Pohnpei",
+          "Pacific/Ponape",
+          "Pacific/Port_Moresby",
+          "Pacific/Rarotonga",
+          "Pacific/Saipan",
+          "Pacific/Samoa",
+          "Pacific/Tahiti",
+          "Pacific/Tarawa",
+          "Pacific/Tongatapu",
+          "Pacific/Truk",
+          "Pacific/Wake",
+          "Pacific/Wallis",
+          "Pacific/Yap",
+          "Poland",
+          "Portugal",
+          "ROC",
+          "ROK",
+          "Singapore",
+          "Turkey",
+          "UCT",
+          "US/Alaska",
+          "US/Aleutian",
+          "US/Arizona",
+          "US/Central",
+          "US/East-Indiana",
+          "US/Eastern",
+          "US/Hawaii",
+          "US/Indiana-Starke",
+          "US/Michigan",
+          "US/Mountain",
+          "US/Pacific",
+          "US/Samoa",
+          "UTC",
+          "Universal",
+          "W-SU",
+          "WET",
+          "Zulu",
+          "localtime"
+        ]
       }
     },
     "securitySchemes": {

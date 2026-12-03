@@ -170,8 +170,25 @@ var clientContracts = []clientContract{
 	// API keys.
 	{method: http.MethodGet, path: "/v1/api-keys/", response: typeOf[[]APIKeyRead]()},
 	{method: http.MethodPost, path: "/v1/api-keys/", request: typeOf[APIKeyCreate](), response: typeOf[APIKeyCreateOutput]()},
+	{method: http.MethodGet, path: "/v1/api-keys/{api_key_id}/", response: typeOf[APIKeyRead]()},
 	{method: http.MethodPatch, path: "/v1/api-keys/{api_key_id}/", request: typeOf[APIKeyUpdate](), response: typeOf[APIKeyRead]()},
 	{method: http.MethodDelete, path: "/v1/api-keys/{api_key_id}/"},
+
+	// SLOs (beta).
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/slos/", response: typeOf[[]SloRead]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/slos/", request: typeOf[SloCreate](), response: typeOf[SloRead]()},
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/slos/{slo_id}/", response: typeOf[SloRead]()},
+	{method: http.MethodPatch, path: "/v1/projects/{project_id}/slos/{slo_id}/", request: typeOf[SloUpdate](), response: typeOf[SloRead]()},
+	{method: http.MethodDelete, path: "/v1/projects/{project_id}/slos/{slo_id}/"},
+
+	// Frontend applications (beta).
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/frontend-applications/", response: typeOf[openapi.FrontendApplicationsPage]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/frontend-applications/", request: typeOf[FrontendApplicationCreate](), response: typeOf[FrontendApplicationCreated]()},
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/frontend-applications/{application_id}/", response: typeOf[FrontendApplication]()},
+	{method: http.MethodDelete, path: "/v1/projects/{project_id}/frontend-applications/{application_id}/"},
+	{method: http.MethodGet, path: "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/", response: typeOf[openapi.FrontendApplicationTokensPageOutput]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/", response: typeOf[FrontendApplicationTokenCreated]()},
+	{method: http.MethodPost, path: "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/"},
 
 	// Integrations.
 	{method: http.MethodGet, path: "/v1/integrations/pagerduty/services/{pagerduty_service_id}/", response: typeOf[PagerDutyService]()},

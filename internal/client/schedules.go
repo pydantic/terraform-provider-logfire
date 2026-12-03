@@ -19,9 +19,9 @@ type (
 	ScheduleWindowRequest  = openapi.ScheduleWindowRequest
 	ScheduleRead           = openapi.ScheduleRead
 	ScheduleCreate         = openapi.ScheduleCreateRequest
-	ScheduleCreateTimezone = openapi.ScheduleCreateRequestTimezone
+	ScheduleCreateTimezone = openapi.TimeZoneName
 	ScheduleUpdate         = openapi.ScheduleUpdateRequest
-	ScheduleUpdateTimezone = openapi.ScheduleUpdateRequestTimezone
+	ScheduleUpdateTimezone = openapi.TimeZoneName
 )
 
 const (

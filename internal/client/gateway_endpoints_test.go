@@ -20,8 +20,8 @@ func testSmartRouting() GatewayEndpointRoutingInput {
 	return GatewayEndpointRoutingInput{
 		Strategy:       "smart",
 		ExposeDecision: &exposeDecision,
-		Groups: map[string]any{
-			"main": GatewayRoutingGroupInput{
+		Groups: map[string]GatewayRoutingGroupInput{
+			"main": {
 				Targets: []GatewayRoutingTargetInput{{ProviderId: "p1"}},
 			},
 		},

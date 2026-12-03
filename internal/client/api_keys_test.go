@@ -6,7 +6,9 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
@@ -104,13 +106,28 @@ func TestCreateAPIKeyOmitsEmptyOptionals(t *testing.T) {
 	}
 }
 
-func TestGetAPIKeyFromList(t *testing.T) {
+func TestGetAPIKey(t *testing.T) {
 	t.Parallel()
+	const keyID = "44444444-4444-4444-4444-444444444444"
 	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
-		requireRequest(t, req, http.MethodGet, "/api/v1/api-keys/")
-		return stubResponse(req, http.StatusOK, apiKeyListResponse), nil
+		switch req.URL.Path {
+		case "/api/v1/api-keys/" + keyID + "/":
+			requireRequest(t, req, http.MethodGet, "/api/v1/api-keys/"+keyID+"/")
+			return stubResponse(req, http.StatusOK, `{"id":"44444444-4444-4444-4444-444444444444","organization_id":"22222222-2222-2222-2222-222222222222",
+   "name":"gateway","description":"llm","scopes":["project:gateway_proxy"],
+   "project_id":"33333333-3333-3333-3333-333333333333","project_name":"prod","all_projects":false,
+   "created_by":null,"created_by_name":null,"created_at":"2026-01-02T00:00:00Z","last_used_at":null,
+   "expires_at":null,"user_id":null,"active":true,"updated_at":null,"updated_by":null,
+   "claims":{"project:gateway_proxy":{"spending_limit_daily":10,"spending_limit_weekly":null,
+   "spending_limit_monthly":null,"spending_limit_total":null,"cache_enabled":true}}}`), nil
+		case "/api/v1/api-keys/missing/":
+			return stubResponse(req, http.StatusNotFound, `{"detail":"API key not found"}`), nil
+		default:
+			t.Fatalf("unexpected request: %s %s", req.Method, req.URL.Path)
+			return nil, nil
+		}
 	})
-	found, err := c.GetAPIKey(context.Background(), "44444444-4444-4444-4444-444444444444")
+	found, err := c.GetAPIKey(context.Background(), keyID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +136,78 @@ func TestGetAPIKeyFromList(t *testing.T) {
 	}
 	if _, err := c.GetAPIKey(context.Background(), "missing"); !IsNotFoundError(err) {
 		t.Fatalf("expected not-found error, got %v", err)
+	}
+}
+
+func TestGetAPIKeyFallsBackToListOn405(t *testing.T) {
+	t.Parallel()
+	getByIDCalls := 0
+	listCalls := 0
+	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/api/v1/api-keys/" {
+			listCalls++
+			return stubResponse(req, http.StatusOK, apiKeyListResponse), nil
+		}
+		getByIDCalls++
+		return stubResponse(req, http.StatusMethodNotAllowed, `{"detail":"Method Not Allowed"}`), nil
+	})
+	found, err := c.GetAPIKey(context.Background(), "44444444-4444-4444-4444-444444444444")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.Name != "gateway" || found.Claims == nil || found.Claims.ProjectGatewayProxy == nil || found.Claims.ProjectGatewayProxy.SpendingLimitDaily.MustGet() != 10 {
+		t.Fatalf("unexpected key: %+v", found)
+	}
+	// Second read skips GET /api/v1/api-keys/{id}/ once 405 was observed.
+	if _, err := c.GetAPIKey(context.Background(), "missing"); !IsNotFoundError(err) {
+		t.Fatalf("expected not-found error, got %v", err)
+	}
+	if getByIDCalls != 1 || listCalls != 2 {
+		t.Fatalf("getByIDCalls=%d listCalls=%d, want 1 and 2", getByIDCalls, listCalls)
+	}
+	// Empty ID is still rejected before any network call even after latching 405.
+	if _, err := c.GetAPIKey(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "the resource ID is missing") {
+		t.Fatalf("empty id err = %v, want missing resource ID", err)
+	}
+	if listCalls != 2 {
+		t.Fatalf("empty id sent a list request: listCalls=%d", listCalls)
+	}
+	// Derived ForOrganization clients share the instance-level fallback latch.
+	if !c.ForOrganization("acme").shared.legacyAPIKeyGet.Load() {
+		t.Fatalf("expected ForOrganization client to share legacyAPIKeyGet")
+	}
+}
+
+func TestGetAPIKeyPreUnifiedAPIReturnsUnavailable(t *testing.T) {
+	t.Parallel()
+	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
+		return stubResponse(req, http.StatusNotFound, `{"detail":"Not Found"}`), nil
+	})
+	_, err := c.GetAPIKey(context.Background(), "44444444-4444-4444-4444-444444444444")
+	var unavail *EndpointUnavailableError
+	if !errors.As(err, &unavail) {
+		t.Fatalf("err = %T (%v), want *EndpointUnavailableError", err, err)
+	}
+}
+
+func TestGetAPIKeyDoesNotLatch405WhenListFails(t *testing.T) {
+	t.Parallel()
+	getByIDCalls := 0
+	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/api/v1/api-keys/" {
+			return stubResponse(req, http.StatusInternalServerError, `{"detail":"boom"}`), nil
+		}
+		getByIDCalls++
+		return stubResponse(req, http.StatusMethodNotAllowed, `{"detail":"Method Not Allowed"}`), nil
+	})
+	if _, err := c.GetAPIKey(context.Background(), "key-1"); err == nil {
+		t.Fatal("expected error from failing list fallback")
+	}
+	if _, err := c.GetAPIKey(context.Background(), "key-1"); err == nil {
+		t.Fatal("expected error on second attempt")
+	}
+	if getByIDCalls != 2 {
+		t.Fatalf("getByIDCalls = %d, want 2 (should not latch before fallback succeeds)", getByIDCalls)
 	}
 }
 
