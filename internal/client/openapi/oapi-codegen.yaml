@@ -69,8 +69,21 @@ output-options:
     - revoke_write_token_v1_projects__project_id__write_tokens__token_id___delete
     - list_organization_api_keys_v1_api_keys__get
     - create_organization_api_key_v1_api_keys__post
+    - get_organization_api_key_v1_api_keys__api_key_id___get
     - update_organization_api_key_v1_api_keys__api_key_id___patch
     - revoke_organization_api_key_v1_api_keys__api_key_id___delete
+    - list_slos_v1_projects__project_id__slos__get
+    - create_slo_v1_projects__project_id__slos__post
+    - get_slo_v1_projects__project_id__slos__slo_id___get
+    - update_slo_v1_projects__project_id__slos__slo_id___patch
+    - delete_slo_v1_projects__project_id__slos__slo_id___delete
+    - list_frontend_applications_v1_projects__project_id__frontend_applications__get
+    - create_frontend_application_v1_projects__project_id__frontend_applications__post
+    - get_frontend_application_v1_projects__project_id__frontend_applications__application_id___get
+    - delete_frontend_application_v1_projects__project_id__frontend_applications__application_id___delete
+    - list_frontend_application_tokens_v1_projects__project_id__frontend_applications__application_id__tokens__get
+    - create_frontend_application_token_v1_projects__project_id__frontend_applications__application_id__tokens__post
+    - revoke_frontend_application_token_v1_projects__project_id__frontend_applications__application_id__tokens__token_id__revoke__post
     - get_pagerduty_service_v1_integrations_pagerduty_services__pagerduty_service_id___get
     - update_gateway_settings_v1_gateway_settings__patch
     - list_gateway_providers_v1_gateway_providers__get

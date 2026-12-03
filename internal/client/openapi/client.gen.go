@@ -48,14 +48,15 @@ const (
 
 // Defines values for AlertRouteConditionOperator.
 const (
-	GreaterThan AlertRouteConditionOperator = "greater_than"
-	Is          AlertRouteConditionOperator = "is"
-	IsAnyOf     AlertRouteConditionOperator = "is_any_of"
-	IsEmpty     AlertRouteConditionOperator = "is_empty"
-	IsNot       AlertRouteConditionOperator = "is_not"
-	IsNotEmpty  AlertRouteConditionOperator = "is_not_empty"
-	LessThan    AlertRouteConditionOperator = "less_than"
-	StartsWith  AlertRouteConditionOperator = "starts_with"
+	AlertRouteConditionOperatorContains    AlertRouteConditionOperator = "contains"
+	AlertRouteConditionOperatorGreaterThan AlertRouteConditionOperator = "greater_than"
+	AlertRouteConditionOperatorIs          AlertRouteConditionOperator = "is"
+	AlertRouteConditionOperatorIsAnyOf     AlertRouteConditionOperator = "is_any_of"
+	AlertRouteConditionOperatorIsEmpty     AlertRouteConditionOperator = "is_empty"
+	AlertRouteConditionOperatorIsNot       AlertRouteConditionOperator = "is_not"
+	AlertRouteConditionOperatorIsNotEmpty  AlertRouteConditionOperator = "is_not_empty"
+	AlertRouteConditionOperatorLessThan    AlertRouteConditionOperator = "less_than"
+	AlertRouteConditionOperatorStartsWith  AlertRouteConditionOperator = "starts_with"
 )
 
 // Defines values for AlertRouteReadMatch.
@@ -276,20 +277,26 @@ const (
 	FixedApiKeyProviderReadVendorOpenai      FixedApiKeyProviderReadVendor = "openai"
 )
 
+// Defines values for FrontendApplicationTokenCreatedOutputStatus.
+const (
+	FrontendApplicationTokenCreatedOutputStatusActive  FrontendApplicationTokenCreatedOutputStatus = "active"
+	FrontendApplicationTokenCreatedOutputStatusExpired FrontendApplicationTokenCreatedOutputStatus = "expired"
+	FrontendApplicationTokenCreatedOutputStatusRevoked FrontendApplicationTokenCreatedOutputStatus = "revoked"
+)
+
+// Defines values for FrontendApplicationTokenOutputStatus.
+const (
+	FrontendApplicationTokenOutputStatusActive  FrontendApplicationTokenOutputStatus = "active"
+	FrontendApplicationTokenOutputStatusExpired FrontendApplicationTokenOutputStatus = "expired"
+	FrontendApplicationTokenOutputStatusRevoked FrontendApplicationTokenOutputStatus = "revoked"
+)
+
 // Defines values for GatewayGuardrailAction.
 const (
 	GatewayGuardrailActionBlock   GatewayGuardrailAction = "block"
 	GatewayGuardrailActionFlag    GatewayGuardrailAction = "flag"
 	GatewayGuardrailActionObserve GatewayGuardrailAction = "observe"
 	GatewayGuardrailActionRedact  GatewayGuardrailAction = "redact"
-)
-
-// Defines values for GatewayGuardrailInactiveReason.
-const (
-	ConnectionDisabled         GatewayGuardrailInactiveReason = "connection_disabled"
-	ConnectionMissing          GatewayGuardrailInactiveReason = "connection_missing"
-	ConnectionProviderMismatch GatewayGuardrailInactiveReason = "connection_provider_mismatch"
-	GuardrailDisabled          GatewayGuardrailInactiveReason = "guardrail_disabled"
 )
 
 // Defines values for GatewayGuardrailOnError.
@@ -501,6 +508,15 @@ const (
 	Us PagerdutyRegion = "us"
 )
 
+// Defines values for PresidioGuardrailInactiveReason.
+const (
+	ConnectionDisabled         PresidioGuardrailInactiveReason = "connection_disabled"
+	ConnectionMissing          PresidioGuardrailInactiveReason = "connection_missing"
+	ConnectionProviderMismatch PresidioGuardrailInactiveReason = "connection_provider_mismatch"
+	GuardrailDisabled          PresidioGuardrailInactiveReason = "guardrail_disabled"
+	NoTargets                  PresidioGuardrailInactiveReason = "no_targets"
+)
+
 // Defines values for PresidioRedactOperatorType.
 const (
 	PresidioRedactOperatorTypeRedact PresidioRedactOperatorType = "redact"
@@ -566,11 +582,6 @@ const (
 	PublicGuardrailConnectionReadProviderPresidio PublicGuardrailConnectionReadProvider = "presidio"
 )
 
-// Defines values for PublicPresidioGuardrailReadInactiveReason1.
-const (
-	NoTargets PublicPresidioGuardrailReadInactiveReason1 = "no_targets"
-)
-
 // Defines values for PublicPresidioGuardrailReadStatus.
 const (
 	PublicPresidioGuardrailReadStatusActive   PublicPresidioGuardrailReadStatus = "active"
@@ -614,1815 +625,117 @@ const (
 	PublicSmartRoutingInputStrategySmart PublicSmartRoutingInputStrategy = "smart"
 )
 
-// Defines values for ScheduleCreateRequestTimezone.
+// Defines values for ScimSchemaAttributeMutability.
 const (
-	ScheduleCreateRequestTimezoneAfricaAbidjan                  ScheduleCreateRequestTimezone = "Africa/Abidjan"
-	ScheduleCreateRequestTimezoneAfricaAccra                    ScheduleCreateRequestTimezone = "Africa/Accra"
-	ScheduleCreateRequestTimezoneAfricaAddisAbaba               ScheduleCreateRequestTimezone = "Africa/Addis_Ababa"
-	ScheduleCreateRequestTimezoneAfricaAlgiers                  ScheduleCreateRequestTimezone = "Africa/Algiers"
-	ScheduleCreateRequestTimezoneAfricaAsmara                   ScheduleCreateRequestTimezone = "Africa/Asmara"
-	ScheduleCreateRequestTimezoneAfricaAsmera                   ScheduleCreateRequestTimezone = "Africa/Asmera"
-	ScheduleCreateRequestTimezoneAfricaBamako                   ScheduleCreateRequestTimezone = "Africa/Bamako"
-	ScheduleCreateRequestTimezoneAfricaBangui                   ScheduleCreateRequestTimezone = "Africa/Bangui"
-	ScheduleCreateRequestTimezoneAfricaBanjul                   ScheduleCreateRequestTimezone = "Africa/Banjul"
-	ScheduleCreateRequestTimezoneAfricaBissau                   ScheduleCreateRequestTimezone = "Africa/Bissau"
-	ScheduleCreateRequestTimezoneAfricaBlantyre                 ScheduleCreateRequestTimezone = "Africa/Blantyre"
-	ScheduleCreateRequestTimezoneAfricaBrazzaville              ScheduleCreateRequestTimezone = "Africa/Brazzaville"
-	ScheduleCreateRequestTimezoneAfricaBujumbura                ScheduleCreateRequestTimezone = "Africa/Bujumbura"
-	ScheduleCreateRequestTimezoneAfricaCairo                    ScheduleCreateRequestTimezone = "Africa/Cairo"
-	ScheduleCreateRequestTimezoneAfricaCasablanca               ScheduleCreateRequestTimezone = "Africa/Casablanca"
-	ScheduleCreateRequestTimezoneAfricaCeuta                    ScheduleCreateRequestTimezone = "Africa/Ceuta"
-	ScheduleCreateRequestTimezoneAfricaConakry                  ScheduleCreateRequestTimezone = "Africa/Conakry"
-	ScheduleCreateRequestTimezoneAfricaDakar                    ScheduleCreateRequestTimezone = "Africa/Dakar"
-	ScheduleCreateRequestTimezoneAfricaDarEsSalaam              ScheduleCreateRequestTimezone = "Africa/Dar_es_Salaam"
-	ScheduleCreateRequestTimezoneAfricaDjibouti                 ScheduleCreateRequestTimezone = "Africa/Djibouti"
-	ScheduleCreateRequestTimezoneAfricaDouala                   ScheduleCreateRequestTimezone = "Africa/Douala"
-	ScheduleCreateRequestTimezoneAfricaElAaiun                  ScheduleCreateRequestTimezone = "Africa/El_Aaiun"
-	ScheduleCreateRequestTimezoneAfricaFreetown                 ScheduleCreateRequestTimezone = "Africa/Freetown"
-	ScheduleCreateRequestTimezoneAfricaGaborone                 ScheduleCreateRequestTimezone = "Africa/Gaborone"
-	ScheduleCreateRequestTimezoneAfricaHarare                   ScheduleCreateRequestTimezone = "Africa/Harare"
-	ScheduleCreateRequestTimezoneAfricaJohannesburg             ScheduleCreateRequestTimezone = "Africa/Johannesburg"
-	ScheduleCreateRequestTimezoneAfricaJuba                     ScheduleCreateRequestTimezone = "Africa/Juba"
-	ScheduleCreateRequestTimezoneAfricaKampala                  ScheduleCreateRequestTimezone = "Africa/Kampala"
-	ScheduleCreateRequestTimezoneAfricaKhartoum                 ScheduleCreateRequestTimezone = "Africa/Khartoum"
-	ScheduleCreateRequestTimezoneAfricaKigali                   ScheduleCreateRequestTimezone = "Africa/Kigali"
-	ScheduleCreateRequestTimezoneAfricaKinshasa                 ScheduleCreateRequestTimezone = "Africa/Kinshasa"
-	ScheduleCreateRequestTimezoneAfricaLagos                    ScheduleCreateRequestTimezone = "Africa/Lagos"
-	ScheduleCreateRequestTimezoneAfricaLibreville               ScheduleCreateRequestTimezone = "Africa/Libreville"
-	ScheduleCreateRequestTimezoneAfricaLome                     ScheduleCreateRequestTimezone = "Africa/Lome"
-	ScheduleCreateRequestTimezoneAfricaLuanda                   ScheduleCreateRequestTimezone = "Africa/Luanda"
-	ScheduleCreateRequestTimezoneAfricaLubumbashi               ScheduleCreateRequestTimezone = "Africa/Lubumbashi"
-	ScheduleCreateRequestTimezoneAfricaLusaka                   ScheduleCreateRequestTimezone = "Africa/Lusaka"
-	ScheduleCreateRequestTimezoneAfricaMalabo                   ScheduleCreateRequestTimezone = "Africa/Malabo"
-	ScheduleCreateRequestTimezoneAfricaMaputo                   ScheduleCreateRequestTimezone = "Africa/Maputo"
-	ScheduleCreateRequestTimezoneAfricaMaseru                   ScheduleCreateRequestTimezone = "Africa/Maseru"
-	ScheduleCreateRequestTimezoneAfricaMbabane                  ScheduleCreateRequestTimezone = "Africa/Mbabane"
-	ScheduleCreateRequestTimezoneAfricaMogadishu                ScheduleCreateRequestTimezone = "Africa/Mogadishu"
-	ScheduleCreateRequestTimezoneAfricaMonrovia                 ScheduleCreateRequestTimezone = "Africa/Monrovia"
-	ScheduleCreateRequestTimezoneAfricaNairobi                  ScheduleCreateRequestTimezone = "Africa/Nairobi"
-	ScheduleCreateRequestTimezoneAfricaNdjamena                 ScheduleCreateRequestTimezone = "Africa/Ndjamena"
-	ScheduleCreateRequestTimezoneAfricaNiamey                   ScheduleCreateRequestTimezone = "Africa/Niamey"
-	ScheduleCreateRequestTimezoneAfricaNouakchott               ScheduleCreateRequestTimezone = "Africa/Nouakchott"
-	ScheduleCreateRequestTimezoneAfricaOuagadougou              ScheduleCreateRequestTimezone = "Africa/Ouagadougou"
-	ScheduleCreateRequestTimezoneAfricaPortoNovo                ScheduleCreateRequestTimezone = "Africa/Porto-Novo"
-	ScheduleCreateRequestTimezoneAfricaSaoTome                  ScheduleCreateRequestTimezone = "Africa/Sao_Tome"
-	ScheduleCreateRequestTimezoneAfricaTimbuktu                 ScheduleCreateRequestTimezone = "Africa/Timbuktu"
-	ScheduleCreateRequestTimezoneAfricaTripoli                  ScheduleCreateRequestTimezone = "Africa/Tripoli"
-	ScheduleCreateRequestTimezoneAfricaTunis                    ScheduleCreateRequestTimezone = "Africa/Tunis"
-	ScheduleCreateRequestTimezoneAfricaWindhoek                 ScheduleCreateRequestTimezone = "Africa/Windhoek"
-	ScheduleCreateRequestTimezoneAmericaAdak                    ScheduleCreateRequestTimezone = "America/Adak"
-	ScheduleCreateRequestTimezoneAmericaAnchorage               ScheduleCreateRequestTimezone = "America/Anchorage"
-	ScheduleCreateRequestTimezoneAmericaAnguilla                ScheduleCreateRequestTimezone = "America/Anguilla"
-	ScheduleCreateRequestTimezoneAmericaAntigua                 ScheduleCreateRequestTimezone = "America/Antigua"
-	ScheduleCreateRequestTimezoneAmericaAraguaina               ScheduleCreateRequestTimezone = "America/Araguaina"
-	ScheduleCreateRequestTimezoneAmericaArgentinaBuenosAires    ScheduleCreateRequestTimezone = "America/Argentina/Buenos_Aires"
-	ScheduleCreateRequestTimezoneAmericaArgentinaCatamarca      ScheduleCreateRequestTimezone = "America/Argentina/Catamarca"
-	ScheduleCreateRequestTimezoneAmericaArgentinaComodRivadavia ScheduleCreateRequestTimezone = "America/Argentina/ComodRivadavia"
-	ScheduleCreateRequestTimezoneAmericaArgentinaCordoba        ScheduleCreateRequestTimezone = "America/Argentina/Cordoba"
-	ScheduleCreateRequestTimezoneAmericaArgentinaJujuy          ScheduleCreateRequestTimezone = "America/Argentina/Jujuy"
-	ScheduleCreateRequestTimezoneAmericaArgentinaLaRioja        ScheduleCreateRequestTimezone = "America/Argentina/La_Rioja"
-	ScheduleCreateRequestTimezoneAmericaArgentinaMendoza        ScheduleCreateRequestTimezone = "America/Argentina/Mendoza"
-	ScheduleCreateRequestTimezoneAmericaArgentinaRioGallegos    ScheduleCreateRequestTimezone = "America/Argentina/Rio_Gallegos"
-	ScheduleCreateRequestTimezoneAmericaArgentinaSalta          ScheduleCreateRequestTimezone = "America/Argentina/Salta"
-	ScheduleCreateRequestTimezoneAmericaArgentinaSanJuan        ScheduleCreateRequestTimezone = "America/Argentina/San_Juan"
-	ScheduleCreateRequestTimezoneAmericaArgentinaSanLuis        ScheduleCreateRequestTimezone = "America/Argentina/San_Luis"
-	ScheduleCreateRequestTimezoneAmericaArgentinaTucuman        ScheduleCreateRequestTimezone = "America/Argentina/Tucuman"
-	ScheduleCreateRequestTimezoneAmericaArgentinaUshuaia        ScheduleCreateRequestTimezone = "America/Argentina/Ushuaia"
-	ScheduleCreateRequestTimezoneAmericaAruba                   ScheduleCreateRequestTimezone = "America/Aruba"
-	ScheduleCreateRequestTimezoneAmericaAsuncion                ScheduleCreateRequestTimezone = "America/Asuncion"
-	ScheduleCreateRequestTimezoneAmericaAtikokan                ScheduleCreateRequestTimezone = "America/Atikokan"
-	ScheduleCreateRequestTimezoneAmericaAtka                    ScheduleCreateRequestTimezone = "America/Atka"
-	ScheduleCreateRequestTimezoneAmericaBahia                   ScheduleCreateRequestTimezone = "America/Bahia"
-	ScheduleCreateRequestTimezoneAmericaBahiaBanderas           ScheduleCreateRequestTimezone = "America/Bahia_Banderas"
-	ScheduleCreateRequestTimezoneAmericaBarbados                ScheduleCreateRequestTimezone = "America/Barbados"
-	ScheduleCreateRequestTimezoneAmericaBelem                   ScheduleCreateRequestTimezone = "America/Belem"
-	ScheduleCreateRequestTimezoneAmericaBelize                  ScheduleCreateRequestTimezone = "America/Belize"
-	ScheduleCreateRequestTimezoneAmericaBlancSablon             ScheduleCreateRequestTimezone = "America/Blanc-Sablon"
-	ScheduleCreateRequestTimezoneAmericaBoaVista                ScheduleCreateRequestTimezone = "America/Boa_Vista"
-	ScheduleCreateRequestTimezoneAmericaBogota                  ScheduleCreateRequestTimezone = "America/Bogota"
-	ScheduleCreateRequestTimezoneAmericaBoise                   ScheduleCreateRequestTimezone = "America/Boise"
-	ScheduleCreateRequestTimezoneAmericaBuenosAires             ScheduleCreateRequestTimezone = "America/Buenos_Aires"
-	ScheduleCreateRequestTimezoneAmericaCambridgeBay            ScheduleCreateRequestTimezone = "America/Cambridge_Bay"
-	ScheduleCreateRequestTimezoneAmericaCampoGrande             ScheduleCreateRequestTimezone = "America/Campo_Grande"
-	ScheduleCreateRequestTimezoneAmericaCancun                  ScheduleCreateRequestTimezone = "America/Cancun"
-	ScheduleCreateRequestTimezoneAmericaCaracas                 ScheduleCreateRequestTimezone = "America/Caracas"
-	ScheduleCreateRequestTimezoneAmericaCatamarca               ScheduleCreateRequestTimezone = "America/Catamarca"
-	ScheduleCreateRequestTimezoneAmericaCayenne                 ScheduleCreateRequestTimezone = "America/Cayenne"
-	ScheduleCreateRequestTimezoneAmericaCayman                  ScheduleCreateRequestTimezone = "America/Cayman"
-	ScheduleCreateRequestTimezoneAmericaChicago                 ScheduleCreateRequestTimezone = "America/Chicago"
-	ScheduleCreateRequestTimezoneAmericaChihuahua               ScheduleCreateRequestTimezone = "America/Chihuahua"
-	ScheduleCreateRequestTimezoneAmericaCiudadJuarez            ScheduleCreateRequestTimezone = "America/Ciudad_Juarez"
-	ScheduleCreateRequestTimezoneAmericaCoralHarbour            ScheduleCreateRequestTimezone = "America/Coral_Harbour"
-	ScheduleCreateRequestTimezoneAmericaCordoba                 ScheduleCreateRequestTimezone = "America/Cordoba"
-	ScheduleCreateRequestTimezoneAmericaCostaRica               ScheduleCreateRequestTimezone = "America/Costa_Rica"
-	ScheduleCreateRequestTimezoneAmericaCoyhaique               ScheduleCreateRequestTimezone = "America/Coyhaique"
-	ScheduleCreateRequestTimezoneAmericaCreston                 ScheduleCreateRequestTimezone = "America/Creston"
-	ScheduleCreateRequestTimezoneAmericaCuiaba                  ScheduleCreateRequestTimezone = "America/Cuiaba"
-	ScheduleCreateRequestTimezoneAmericaCuracao                 ScheduleCreateRequestTimezone = "America/Curacao"
-	ScheduleCreateRequestTimezoneAmericaDanmarkshavn            ScheduleCreateRequestTimezone = "America/Danmarkshavn"
-	ScheduleCreateRequestTimezoneAmericaDawson                  ScheduleCreateRequestTimezone = "America/Dawson"
-	ScheduleCreateRequestTimezoneAmericaDawsonCreek             ScheduleCreateRequestTimezone = "America/Dawson_Creek"
-	ScheduleCreateRequestTimezoneAmericaDenver                  ScheduleCreateRequestTimezone = "America/Denver"
-	ScheduleCreateRequestTimezoneAmericaDetroit                 ScheduleCreateRequestTimezone = "America/Detroit"
-	ScheduleCreateRequestTimezoneAmericaDominica                ScheduleCreateRequestTimezone = "America/Dominica"
-	ScheduleCreateRequestTimezoneAmericaEdmonton                ScheduleCreateRequestTimezone = "America/Edmonton"
-	ScheduleCreateRequestTimezoneAmericaEirunepe                ScheduleCreateRequestTimezone = "America/Eirunepe"
-	ScheduleCreateRequestTimezoneAmericaElSalvador              ScheduleCreateRequestTimezone = "America/El_Salvador"
-	ScheduleCreateRequestTimezoneAmericaEnsenada                ScheduleCreateRequestTimezone = "America/Ensenada"
-	ScheduleCreateRequestTimezoneAmericaFortNelson              ScheduleCreateRequestTimezone = "America/Fort_Nelson"
-	ScheduleCreateRequestTimezoneAmericaFortWayne               ScheduleCreateRequestTimezone = "America/Fort_Wayne"
-	ScheduleCreateRequestTimezoneAmericaFortaleza               ScheduleCreateRequestTimezone = "America/Fortaleza"
-	ScheduleCreateRequestTimezoneAmericaGlaceBay                ScheduleCreateRequestTimezone = "America/Glace_Bay"
-	ScheduleCreateRequestTimezoneAmericaGodthab                 ScheduleCreateRequestTimezone = "America/Godthab"
-	ScheduleCreateRequestTimezoneAmericaGooseBay                ScheduleCreateRequestTimezone = "America/Goose_Bay"
-	ScheduleCreateRequestTimezoneAmericaGrandTurk               ScheduleCreateRequestTimezone = "America/Grand_Turk"
-	ScheduleCreateRequestTimezoneAmericaGrenada                 ScheduleCreateRequestTimezone = "America/Grenada"
-	ScheduleCreateRequestTimezoneAmericaGuadeloupe              ScheduleCreateRequestTimezone = "America/Guadeloupe"
-	ScheduleCreateRequestTimezoneAmericaGuatemala               ScheduleCreateRequestTimezone = "America/Guatemala"
-	ScheduleCreateRequestTimezoneAmericaGuayaquil               ScheduleCreateRequestTimezone = "America/Guayaquil"
-	ScheduleCreateRequestTimezoneAmericaGuyana                  ScheduleCreateRequestTimezone = "America/Guyana"
-	ScheduleCreateRequestTimezoneAmericaHalifax                 ScheduleCreateRequestTimezone = "America/Halifax"
-	ScheduleCreateRequestTimezoneAmericaHavana                  ScheduleCreateRequestTimezone = "America/Havana"
-	ScheduleCreateRequestTimezoneAmericaHermosillo              ScheduleCreateRequestTimezone = "America/Hermosillo"
-	ScheduleCreateRequestTimezoneAmericaIndianaIndianapolis     ScheduleCreateRequestTimezone = "America/Indiana/Indianapolis"
-	ScheduleCreateRequestTimezoneAmericaIndianaKnox             ScheduleCreateRequestTimezone = "America/Indiana/Knox"
-	ScheduleCreateRequestTimezoneAmericaIndianaMarengo          ScheduleCreateRequestTimezone = "America/Indiana/Marengo"
-	ScheduleCreateRequestTimezoneAmericaIndianaPetersburg       ScheduleCreateRequestTimezone = "America/Indiana/Petersburg"
-	ScheduleCreateRequestTimezoneAmericaIndianaTellCity         ScheduleCreateRequestTimezone = "America/Indiana/Tell_City"
-	ScheduleCreateRequestTimezoneAmericaIndianaVevay            ScheduleCreateRequestTimezone = "America/Indiana/Vevay"
-	ScheduleCreateRequestTimezoneAmericaIndianaVincennes        ScheduleCreateRequestTimezone = "America/Indiana/Vincennes"
-	ScheduleCreateRequestTimezoneAmericaIndianaWinamac          ScheduleCreateRequestTimezone = "America/Indiana/Winamac"
-	ScheduleCreateRequestTimezoneAmericaIndianapolis            ScheduleCreateRequestTimezone = "America/Indianapolis"
-	ScheduleCreateRequestTimezoneAmericaInuvik                  ScheduleCreateRequestTimezone = "America/Inuvik"
-	ScheduleCreateRequestTimezoneAmericaIqaluit                 ScheduleCreateRequestTimezone = "America/Iqaluit"
-	ScheduleCreateRequestTimezoneAmericaJamaica                 ScheduleCreateRequestTimezone = "America/Jamaica"
-	ScheduleCreateRequestTimezoneAmericaJujuy                   ScheduleCreateRequestTimezone = "America/Jujuy"
-	ScheduleCreateRequestTimezoneAmericaJuneau                  ScheduleCreateRequestTimezone = "America/Juneau"
-	ScheduleCreateRequestTimezoneAmericaKentuckyLouisville      ScheduleCreateRequestTimezone = "America/Kentucky/Louisville"
-	ScheduleCreateRequestTimezoneAmericaKentuckyMonticello      ScheduleCreateRequestTimezone = "America/Kentucky/Monticello"
-	ScheduleCreateRequestTimezoneAmericaKnoxIN                  ScheduleCreateRequestTimezone = "America/Knox_IN"
-	ScheduleCreateRequestTimezoneAmericaKralendijk              ScheduleCreateRequestTimezone = "America/Kralendijk"
-	ScheduleCreateRequestTimezoneAmericaLaPaz                   ScheduleCreateRequestTimezone = "America/La_Paz"
-	ScheduleCreateRequestTimezoneAmericaLima                    ScheduleCreateRequestTimezone = "America/Lima"
-	ScheduleCreateRequestTimezoneAmericaLosAngeles              ScheduleCreateRequestTimezone = "America/Los_Angeles"
-	ScheduleCreateRequestTimezoneAmericaLouisville              ScheduleCreateRequestTimezone = "America/Louisville"
-	ScheduleCreateRequestTimezoneAmericaLowerPrinces            ScheduleCreateRequestTimezone = "America/Lower_Princes"
-	ScheduleCreateRequestTimezoneAmericaMaceio                  ScheduleCreateRequestTimezone = "America/Maceio"
-	ScheduleCreateRequestTimezoneAmericaManagua                 ScheduleCreateRequestTimezone = "America/Managua"
-	ScheduleCreateRequestTimezoneAmericaManaus                  ScheduleCreateRequestTimezone = "America/Manaus"
-	ScheduleCreateRequestTimezoneAmericaMarigot                 ScheduleCreateRequestTimezone = "America/Marigot"
-	ScheduleCreateRequestTimezoneAmericaMartinique              ScheduleCreateRequestTimezone = "America/Martinique"
-	ScheduleCreateRequestTimezoneAmericaMatamoros               ScheduleCreateRequestTimezone = "America/Matamoros"
-	ScheduleCreateRequestTimezoneAmericaMazatlan                ScheduleCreateRequestTimezone = "America/Mazatlan"
-	ScheduleCreateRequestTimezoneAmericaMendoza                 ScheduleCreateRequestTimezone = "America/Mendoza"
-	ScheduleCreateRequestTimezoneAmericaMenominee               ScheduleCreateRequestTimezone = "America/Menominee"
-	ScheduleCreateRequestTimezoneAmericaMerida                  ScheduleCreateRequestTimezone = "America/Merida"
-	ScheduleCreateRequestTimezoneAmericaMetlakatla              ScheduleCreateRequestTimezone = "America/Metlakatla"
-	ScheduleCreateRequestTimezoneAmericaMexicoCity              ScheduleCreateRequestTimezone = "America/Mexico_City"
-	ScheduleCreateRequestTimezoneAmericaMiquelon                ScheduleCreateRequestTimezone = "America/Miquelon"
-	ScheduleCreateRequestTimezoneAmericaMoncton                 ScheduleCreateRequestTimezone = "America/Moncton"
-	ScheduleCreateRequestTimezoneAmericaMonterrey               ScheduleCreateRequestTimezone = "America/Monterrey"
-	ScheduleCreateRequestTimezoneAmericaMontevideo              ScheduleCreateRequestTimezone = "America/Montevideo"
-	ScheduleCreateRequestTimezoneAmericaMontreal                ScheduleCreateRequestTimezone = "America/Montreal"
-	ScheduleCreateRequestTimezoneAmericaMontserrat              ScheduleCreateRequestTimezone = "America/Montserrat"
-	ScheduleCreateRequestTimezoneAmericaNassau                  ScheduleCreateRequestTimezone = "America/Nassau"
-	ScheduleCreateRequestTimezoneAmericaNewYork                 ScheduleCreateRequestTimezone = "America/New_York"
-	ScheduleCreateRequestTimezoneAmericaNipigon                 ScheduleCreateRequestTimezone = "America/Nipigon"
-	ScheduleCreateRequestTimezoneAmericaNome                    ScheduleCreateRequestTimezone = "America/Nome"
-	ScheduleCreateRequestTimezoneAmericaNoronha                 ScheduleCreateRequestTimezone = "America/Noronha"
-	ScheduleCreateRequestTimezoneAmericaNorthDakotaBeulah       ScheduleCreateRequestTimezone = "America/North_Dakota/Beulah"
-	ScheduleCreateRequestTimezoneAmericaNorthDakotaCenter       ScheduleCreateRequestTimezone = "America/North_Dakota/Center"
-	ScheduleCreateRequestTimezoneAmericaNorthDakotaNewSalem     ScheduleCreateRequestTimezone = "America/North_Dakota/New_Salem"
-	ScheduleCreateRequestTimezoneAmericaNuuk                    ScheduleCreateRequestTimezone = "America/Nuuk"
-	ScheduleCreateRequestTimezoneAmericaOjinaga                 ScheduleCreateRequestTimezone = "America/Ojinaga"
-	ScheduleCreateRequestTimezoneAmericaPanama                  ScheduleCreateRequestTimezone = "America/Panama"
-	ScheduleCreateRequestTimezoneAmericaPangnirtung             ScheduleCreateRequestTimezone = "America/Pangnirtung"
-	ScheduleCreateRequestTimezoneAmericaParamaribo              ScheduleCreateRequestTimezone = "America/Paramaribo"
-	ScheduleCreateRequestTimezoneAmericaPhoenix                 ScheduleCreateRequestTimezone = "America/Phoenix"
-	ScheduleCreateRequestTimezoneAmericaPortAuPrince            ScheduleCreateRequestTimezone = "America/Port-au-Prince"
-	ScheduleCreateRequestTimezoneAmericaPortOfSpain             ScheduleCreateRequestTimezone = "America/Port_of_Spain"
-	ScheduleCreateRequestTimezoneAmericaPortoAcre               ScheduleCreateRequestTimezone = "America/Porto_Acre"
-	ScheduleCreateRequestTimezoneAmericaPortoVelho              ScheduleCreateRequestTimezone = "America/Porto_Velho"
-	ScheduleCreateRequestTimezoneAmericaPuertoRico              ScheduleCreateRequestTimezone = "America/Puerto_Rico"
-	ScheduleCreateRequestTimezoneAmericaPuntaArenas             ScheduleCreateRequestTimezone = "America/Punta_Arenas"
-	ScheduleCreateRequestTimezoneAmericaRainyRiver              ScheduleCreateRequestTimezone = "America/Rainy_River"
-	ScheduleCreateRequestTimezoneAmericaRankinInlet             ScheduleCreateRequestTimezone = "America/Rankin_Inlet"
-	ScheduleCreateRequestTimezoneAmericaRecife                  ScheduleCreateRequestTimezone = "America/Recife"
-	ScheduleCreateRequestTimezoneAmericaRegina                  ScheduleCreateRequestTimezone = "America/Regina"
-	ScheduleCreateRequestTimezoneAmericaResolute                ScheduleCreateRequestTimezone = "America/Resolute"
-	ScheduleCreateRequestTimezoneAmericaRioBranco               ScheduleCreateRequestTimezone = "America/Rio_Branco"
-	ScheduleCreateRequestTimezoneAmericaRosario                 ScheduleCreateRequestTimezone = "America/Rosario"
-	ScheduleCreateRequestTimezoneAmericaSantaIsabel             ScheduleCreateRequestTimezone = "America/Santa_Isabel"
-	ScheduleCreateRequestTimezoneAmericaSantarem                ScheduleCreateRequestTimezone = "America/Santarem"
-	ScheduleCreateRequestTimezoneAmericaSantiago                ScheduleCreateRequestTimezone = "America/Santiago"
-	ScheduleCreateRequestTimezoneAmericaSantoDomingo            ScheduleCreateRequestTimezone = "America/Santo_Domingo"
-	ScheduleCreateRequestTimezoneAmericaSaoPaulo                ScheduleCreateRequestTimezone = "America/Sao_Paulo"
-	ScheduleCreateRequestTimezoneAmericaScoresbysund            ScheduleCreateRequestTimezone = "America/Scoresbysund"
-	ScheduleCreateRequestTimezoneAmericaShiprock                ScheduleCreateRequestTimezone = "America/Shiprock"
-	ScheduleCreateRequestTimezoneAmericaSitka                   ScheduleCreateRequestTimezone = "America/Sitka"
-	ScheduleCreateRequestTimezoneAmericaStBarthelemy            ScheduleCreateRequestTimezone = "America/St_Barthelemy"
-	ScheduleCreateRequestTimezoneAmericaStJohns                 ScheduleCreateRequestTimezone = "America/St_Johns"
-	ScheduleCreateRequestTimezoneAmericaStKitts                 ScheduleCreateRequestTimezone = "America/St_Kitts"
-	ScheduleCreateRequestTimezoneAmericaStLucia                 ScheduleCreateRequestTimezone = "America/St_Lucia"
-	ScheduleCreateRequestTimezoneAmericaStThomas                ScheduleCreateRequestTimezone = "America/St_Thomas"
-	ScheduleCreateRequestTimezoneAmericaStVincent               ScheduleCreateRequestTimezone = "America/St_Vincent"
-	ScheduleCreateRequestTimezoneAmericaSwiftCurrent            ScheduleCreateRequestTimezone = "America/Swift_Current"
-	ScheduleCreateRequestTimezoneAmericaTegucigalpa             ScheduleCreateRequestTimezone = "America/Tegucigalpa"
-	ScheduleCreateRequestTimezoneAmericaThule                   ScheduleCreateRequestTimezone = "America/Thule"
-	ScheduleCreateRequestTimezoneAmericaThunderBay              ScheduleCreateRequestTimezone = "America/Thunder_Bay"
-	ScheduleCreateRequestTimezoneAmericaTijuana                 ScheduleCreateRequestTimezone = "America/Tijuana"
-	ScheduleCreateRequestTimezoneAmericaToronto                 ScheduleCreateRequestTimezone = "America/Toronto"
-	ScheduleCreateRequestTimezoneAmericaTortola                 ScheduleCreateRequestTimezone = "America/Tortola"
-	ScheduleCreateRequestTimezoneAmericaVancouver               ScheduleCreateRequestTimezone = "America/Vancouver"
-	ScheduleCreateRequestTimezoneAmericaVirgin                  ScheduleCreateRequestTimezone = "America/Virgin"
-	ScheduleCreateRequestTimezoneAmericaWhitehorse              ScheduleCreateRequestTimezone = "America/Whitehorse"
-	ScheduleCreateRequestTimezoneAmericaWinnipeg                ScheduleCreateRequestTimezone = "America/Winnipeg"
-	ScheduleCreateRequestTimezoneAmericaYakutat                 ScheduleCreateRequestTimezone = "America/Yakutat"
-	ScheduleCreateRequestTimezoneAmericaYellowknife             ScheduleCreateRequestTimezone = "America/Yellowknife"
-	ScheduleCreateRequestTimezoneAntarcticaCasey                ScheduleCreateRequestTimezone = "Antarctica/Casey"
-	ScheduleCreateRequestTimezoneAntarcticaDavis                ScheduleCreateRequestTimezone = "Antarctica/Davis"
-	ScheduleCreateRequestTimezoneAntarcticaDumontDUrville       ScheduleCreateRequestTimezone = "Antarctica/DumontDUrville"
-	ScheduleCreateRequestTimezoneAntarcticaMacquarie            ScheduleCreateRequestTimezone = "Antarctica/Macquarie"
-	ScheduleCreateRequestTimezoneAntarcticaMawson               ScheduleCreateRequestTimezone = "Antarctica/Mawson"
-	ScheduleCreateRequestTimezoneAntarcticaMcMurdo              ScheduleCreateRequestTimezone = "Antarctica/McMurdo"
-	ScheduleCreateRequestTimezoneAntarcticaPalmer               ScheduleCreateRequestTimezone = "Antarctica/Palmer"
-	ScheduleCreateRequestTimezoneAntarcticaRothera              ScheduleCreateRequestTimezone = "Antarctica/Rothera"
-	ScheduleCreateRequestTimezoneAntarcticaSouthPole            ScheduleCreateRequestTimezone = "Antarctica/South_Pole"
-	ScheduleCreateRequestTimezoneAntarcticaSyowa                ScheduleCreateRequestTimezone = "Antarctica/Syowa"
-	ScheduleCreateRequestTimezoneAntarcticaTroll                ScheduleCreateRequestTimezone = "Antarctica/Troll"
-	ScheduleCreateRequestTimezoneAntarcticaVostok               ScheduleCreateRequestTimezone = "Antarctica/Vostok"
-	ScheduleCreateRequestTimezoneArcticLongyearbyen             ScheduleCreateRequestTimezone = "Arctic/Longyearbyen"
-	ScheduleCreateRequestTimezoneAsiaAden                       ScheduleCreateRequestTimezone = "Asia/Aden"
-	ScheduleCreateRequestTimezoneAsiaAlmaty                     ScheduleCreateRequestTimezone = "Asia/Almaty"
-	ScheduleCreateRequestTimezoneAsiaAmman                      ScheduleCreateRequestTimezone = "Asia/Amman"
-	ScheduleCreateRequestTimezoneAsiaAnadyr                     ScheduleCreateRequestTimezone = "Asia/Anadyr"
-	ScheduleCreateRequestTimezoneAsiaAqtau                      ScheduleCreateRequestTimezone = "Asia/Aqtau"
-	ScheduleCreateRequestTimezoneAsiaAqtobe                     ScheduleCreateRequestTimezone = "Asia/Aqtobe"
-	ScheduleCreateRequestTimezoneAsiaAshgabat                   ScheduleCreateRequestTimezone = "Asia/Ashgabat"
-	ScheduleCreateRequestTimezoneAsiaAshkhabad                  ScheduleCreateRequestTimezone = "Asia/Ashkhabad"
-	ScheduleCreateRequestTimezoneAsiaAtyrau                     ScheduleCreateRequestTimezone = "Asia/Atyrau"
-	ScheduleCreateRequestTimezoneAsiaBaghdad                    ScheduleCreateRequestTimezone = "Asia/Baghdad"
-	ScheduleCreateRequestTimezoneAsiaBahrain                    ScheduleCreateRequestTimezone = "Asia/Bahrain"
-	ScheduleCreateRequestTimezoneAsiaBaku                       ScheduleCreateRequestTimezone = "Asia/Baku"
-	ScheduleCreateRequestTimezoneAsiaBangkok                    ScheduleCreateRequestTimezone = "Asia/Bangkok"
-	ScheduleCreateRequestTimezoneAsiaBarnaul                    ScheduleCreateRequestTimezone = "Asia/Barnaul"
-	ScheduleCreateRequestTimezoneAsiaBeirut                     ScheduleCreateRequestTimezone = "Asia/Beirut"
-	ScheduleCreateRequestTimezoneAsiaBishkek                    ScheduleCreateRequestTimezone = "Asia/Bishkek"
-	ScheduleCreateRequestTimezoneAsiaBrunei                     ScheduleCreateRequestTimezone = "Asia/Brunei"
-	ScheduleCreateRequestTimezoneAsiaCalcutta                   ScheduleCreateRequestTimezone = "Asia/Calcutta"
-	ScheduleCreateRequestTimezoneAsiaChita                      ScheduleCreateRequestTimezone = "Asia/Chita"
-	ScheduleCreateRequestTimezoneAsiaChoibalsan                 ScheduleCreateRequestTimezone = "Asia/Choibalsan"
-	ScheduleCreateRequestTimezoneAsiaChongqing                  ScheduleCreateRequestTimezone = "Asia/Chongqing"
-	ScheduleCreateRequestTimezoneAsiaChungking                  ScheduleCreateRequestTimezone = "Asia/Chungking"
-	ScheduleCreateRequestTimezoneAsiaColombo                    ScheduleCreateRequestTimezone = "Asia/Colombo"
-	ScheduleCreateRequestTimezoneAsiaDacca                      ScheduleCreateRequestTimezone = "Asia/Dacca"
-	ScheduleCreateRequestTimezoneAsiaDamascus                   ScheduleCreateRequestTimezone = "Asia/Damascus"
-	ScheduleCreateRequestTimezoneAsiaDhaka                      ScheduleCreateRequestTimezone = "Asia/Dhaka"
-	ScheduleCreateRequestTimezoneAsiaDili                       ScheduleCreateRequestTimezone = "Asia/Dili"
-	ScheduleCreateRequestTimezoneAsiaDubai                      ScheduleCreateRequestTimezone = "Asia/Dubai"
-	ScheduleCreateRequestTimezoneAsiaDushanbe                   ScheduleCreateRequestTimezone = "Asia/Dushanbe"
-	ScheduleCreateRequestTimezoneAsiaFamagusta                  ScheduleCreateRequestTimezone = "Asia/Famagusta"
-	ScheduleCreateRequestTimezoneAsiaGaza                       ScheduleCreateRequestTimezone = "Asia/Gaza"
-	ScheduleCreateRequestTimezoneAsiaHarbin                     ScheduleCreateRequestTimezone = "Asia/Harbin"
-	ScheduleCreateRequestTimezoneAsiaHebron                     ScheduleCreateRequestTimezone = "Asia/Hebron"
-	ScheduleCreateRequestTimezoneAsiaHoChiMinh                  ScheduleCreateRequestTimezone = "Asia/Ho_Chi_Minh"
-	ScheduleCreateRequestTimezoneAsiaHongKong                   ScheduleCreateRequestTimezone = "Asia/Hong_Kong"
-	ScheduleCreateRequestTimezoneAsiaHovd                       ScheduleCreateRequestTimezone = "Asia/Hovd"
-	ScheduleCreateRequestTimezoneAsiaIrkutsk                    ScheduleCreateRequestTimezone = "Asia/Irkutsk"
-	ScheduleCreateRequestTimezoneAsiaIstanbul                   ScheduleCreateRequestTimezone = "Asia/Istanbul"
-	ScheduleCreateRequestTimezoneAsiaJakarta                    ScheduleCreateRequestTimezone = "Asia/Jakarta"
-	ScheduleCreateRequestTimezoneAsiaJayapura                   ScheduleCreateRequestTimezone = "Asia/Jayapura"
-	ScheduleCreateRequestTimezoneAsiaJerusalem                  ScheduleCreateRequestTimezone = "Asia/Jerusalem"
-	ScheduleCreateRequestTimezoneAsiaKabul                      ScheduleCreateRequestTimezone = "Asia/Kabul"
-	ScheduleCreateRequestTimezoneAsiaKamchatka                  ScheduleCreateRequestTimezone = "Asia/Kamchatka"
-	ScheduleCreateRequestTimezoneAsiaKarachi                    ScheduleCreateRequestTimezone = "Asia/Karachi"
-	ScheduleCreateRequestTimezoneAsiaKashgar                    ScheduleCreateRequestTimezone = "Asia/Kashgar"
-	ScheduleCreateRequestTimezoneAsiaKathmandu                  ScheduleCreateRequestTimezone = "Asia/Kathmandu"
-	ScheduleCreateRequestTimezoneAsiaKatmandu                   ScheduleCreateRequestTimezone = "Asia/Katmandu"
-	ScheduleCreateRequestTimezoneAsiaKhandyga                   ScheduleCreateRequestTimezone = "Asia/Khandyga"
-	ScheduleCreateRequestTimezoneAsiaKolkata                    ScheduleCreateRequestTimezone = "Asia/Kolkata"
-	ScheduleCreateRequestTimezoneAsiaKrasnoyarsk                ScheduleCreateRequestTimezone = "Asia/Krasnoyarsk"
-	ScheduleCreateRequestTimezoneAsiaKualaLumpur                ScheduleCreateRequestTimezone = "Asia/Kuala_Lumpur"
-	ScheduleCreateRequestTimezoneAsiaKuching                    ScheduleCreateRequestTimezone = "Asia/Kuching"
-	ScheduleCreateRequestTimezoneAsiaKuwait                     ScheduleCreateRequestTimezone = "Asia/Kuwait"
-	ScheduleCreateRequestTimezoneAsiaMacao                      ScheduleCreateRequestTimezone = "Asia/Macao"
-	ScheduleCreateRequestTimezoneAsiaMacau                      ScheduleCreateRequestTimezone = "Asia/Macau"
-	ScheduleCreateRequestTimezoneAsiaMagadan                    ScheduleCreateRequestTimezone = "Asia/Magadan"
-	ScheduleCreateRequestTimezoneAsiaMakassar                   ScheduleCreateRequestTimezone = "Asia/Makassar"
-	ScheduleCreateRequestTimezoneAsiaManila                     ScheduleCreateRequestTimezone = "Asia/Manila"
-	ScheduleCreateRequestTimezoneAsiaMuscat                     ScheduleCreateRequestTimezone = "Asia/Muscat"
-	ScheduleCreateRequestTimezoneAsiaNicosia                    ScheduleCreateRequestTimezone = "Asia/Nicosia"
-	ScheduleCreateRequestTimezoneAsiaNovokuznetsk               ScheduleCreateRequestTimezone = "Asia/Novokuznetsk"
-	ScheduleCreateRequestTimezoneAsiaNovosibirsk                ScheduleCreateRequestTimezone = "Asia/Novosibirsk"
-	ScheduleCreateRequestTimezoneAsiaOmsk                       ScheduleCreateRequestTimezone = "Asia/Omsk"
-	ScheduleCreateRequestTimezoneAsiaOral                       ScheduleCreateRequestTimezone = "Asia/Oral"
-	ScheduleCreateRequestTimezoneAsiaPhnomPenh                  ScheduleCreateRequestTimezone = "Asia/Phnom_Penh"
-	ScheduleCreateRequestTimezoneAsiaPontianak                  ScheduleCreateRequestTimezone = "Asia/Pontianak"
-	ScheduleCreateRequestTimezoneAsiaPyongyang                  ScheduleCreateRequestTimezone = "Asia/Pyongyang"
-	ScheduleCreateRequestTimezoneAsiaQatar                      ScheduleCreateRequestTimezone = "Asia/Qatar"
-	ScheduleCreateRequestTimezoneAsiaQostanay                   ScheduleCreateRequestTimezone = "Asia/Qostanay"
-	ScheduleCreateRequestTimezoneAsiaQyzylorda                  ScheduleCreateRequestTimezone = "Asia/Qyzylorda"
-	ScheduleCreateRequestTimezoneAsiaRangoon                    ScheduleCreateRequestTimezone = "Asia/Rangoon"
-	ScheduleCreateRequestTimezoneAsiaRiyadh                     ScheduleCreateRequestTimezone = "Asia/Riyadh"
-	ScheduleCreateRequestTimezoneAsiaSaigon                     ScheduleCreateRequestTimezone = "Asia/Saigon"
-	ScheduleCreateRequestTimezoneAsiaSakhalin                   ScheduleCreateRequestTimezone = "Asia/Sakhalin"
-	ScheduleCreateRequestTimezoneAsiaSamarkand                  ScheduleCreateRequestTimezone = "Asia/Samarkand"
-	ScheduleCreateRequestTimezoneAsiaSeoul                      ScheduleCreateRequestTimezone = "Asia/Seoul"
-	ScheduleCreateRequestTimezoneAsiaShanghai                   ScheduleCreateRequestTimezone = "Asia/Shanghai"
-	ScheduleCreateRequestTimezoneAsiaSingapore                  ScheduleCreateRequestTimezone = "Asia/Singapore"
-	ScheduleCreateRequestTimezoneAsiaSrednekolymsk              ScheduleCreateRequestTimezone = "Asia/Srednekolymsk"
-	ScheduleCreateRequestTimezoneAsiaTaipei                     ScheduleCreateRequestTimezone = "Asia/Taipei"
-	ScheduleCreateRequestTimezoneAsiaTashkent                   ScheduleCreateRequestTimezone = "Asia/Tashkent"
-	ScheduleCreateRequestTimezoneAsiaTbilisi                    ScheduleCreateRequestTimezone = "Asia/Tbilisi"
-	ScheduleCreateRequestTimezoneAsiaTehran                     ScheduleCreateRequestTimezone = "Asia/Tehran"
-	ScheduleCreateRequestTimezoneAsiaTelAviv                    ScheduleCreateRequestTimezone = "Asia/Tel_Aviv"
-	ScheduleCreateRequestTimezoneAsiaThimbu                     ScheduleCreateRequestTimezone = "Asia/Thimbu"
-	ScheduleCreateRequestTimezoneAsiaThimphu                    ScheduleCreateRequestTimezone = "Asia/Thimphu"
-	ScheduleCreateRequestTimezoneAsiaTokyo                      ScheduleCreateRequestTimezone = "Asia/Tokyo"
-	ScheduleCreateRequestTimezoneAsiaTomsk                      ScheduleCreateRequestTimezone = "Asia/Tomsk"
-	ScheduleCreateRequestTimezoneAsiaUjungPandang               ScheduleCreateRequestTimezone = "Asia/Ujung_Pandang"
-	ScheduleCreateRequestTimezoneAsiaUlaanbaatar                ScheduleCreateRequestTimezone = "Asia/Ulaanbaatar"
-	ScheduleCreateRequestTimezoneAsiaUlanBator                  ScheduleCreateRequestTimezone = "Asia/Ulan_Bator"
-	ScheduleCreateRequestTimezoneAsiaUrumqi                     ScheduleCreateRequestTimezone = "Asia/Urumqi"
-	ScheduleCreateRequestTimezoneAsiaUstNera                    ScheduleCreateRequestTimezone = "Asia/Ust-Nera"
-	ScheduleCreateRequestTimezoneAsiaVientiane                  ScheduleCreateRequestTimezone = "Asia/Vientiane"
-	ScheduleCreateRequestTimezoneAsiaVladivostok                ScheduleCreateRequestTimezone = "Asia/Vladivostok"
-	ScheduleCreateRequestTimezoneAsiaYakutsk                    ScheduleCreateRequestTimezone = "Asia/Yakutsk"
-	ScheduleCreateRequestTimezoneAsiaYangon                     ScheduleCreateRequestTimezone = "Asia/Yangon"
-	ScheduleCreateRequestTimezoneAsiaYekaterinburg              ScheduleCreateRequestTimezone = "Asia/Yekaterinburg"
-	ScheduleCreateRequestTimezoneAsiaYerevan                    ScheduleCreateRequestTimezone = "Asia/Yerevan"
-	ScheduleCreateRequestTimezoneAtlanticAzores                 ScheduleCreateRequestTimezone = "Atlantic/Azores"
-	ScheduleCreateRequestTimezoneAtlanticBermuda                ScheduleCreateRequestTimezone = "Atlantic/Bermuda"
-	ScheduleCreateRequestTimezoneAtlanticCanary                 ScheduleCreateRequestTimezone = "Atlantic/Canary"
-	ScheduleCreateRequestTimezoneAtlanticCapeVerde              ScheduleCreateRequestTimezone = "Atlantic/Cape_Verde"
-	ScheduleCreateRequestTimezoneAtlanticFaeroe                 ScheduleCreateRequestTimezone = "Atlantic/Faeroe"
-	ScheduleCreateRequestTimezoneAtlanticFaroe                  ScheduleCreateRequestTimezone = "Atlantic/Faroe"
-	ScheduleCreateRequestTimezoneAtlanticJanMayen               ScheduleCreateRequestTimezone = "Atlantic/Jan_Mayen"
-	ScheduleCreateRequestTimezoneAtlanticMadeira                ScheduleCreateRequestTimezone = "Atlantic/Madeira"
-	ScheduleCreateRequestTimezoneAtlanticReykjavik              ScheduleCreateRequestTimezone = "Atlantic/Reykjavik"
-	ScheduleCreateRequestTimezoneAtlanticSouthGeorgia           ScheduleCreateRequestTimezone = "Atlantic/South_Georgia"
-	ScheduleCreateRequestTimezoneAtlanticStHelena               ScheduleCreateRequestTimezone = "Atlantic/St_Helena"
-	ScheduleCreateRequestTimezoneAtlanticStanley                ScheduleCreateRequestTimezone = "Atlantic/Stanley"
-	ScheduleCreateRequestTimezoneAustraliaACT                   ScheduleCreateRequestTimezone = "Australia/ACT"
-	ScheduleCreateRequestTimezoneAustraliaAdelaide              ScheduleCreateRequestTimezone = "Australia/Adelaide"
-	ScheduleCreateRequestTimezoneAustraliaBrisbane              ScheduleCreateRequestTimezone = "Australia/Brisbane"
-	ScheduleCreateRequestTimezoneAustraliaBrokenHill            ScheduleCreateRequestTimezone = "Australia/Broken_Hill"
-	ScheduleCreateRequestTimezoneAustraliaCanberra              ScheduleCreateRequestTimezone = "Australia/Canberra"
-	ScheduleCreateRequestTimezoneAustraliaCurrie                ScheduleCreateRequestTimezone = "Australia/Currie"
-	ScheduleCreateRequestTimezoneAustraliaDarwin                ScheduleCreateRequestTimezone = "Australia/Darwin"
-	ScheduleCreateRequestTimezoneAustraliaEucla                 ScheduleCreateRequestTimezone = "Australia/Eucla"
-	ScheduleCreateRequestTimezoneAustraliaHobart                ScheduleCreateRequestTimezone = "Australia/Hobart"
-	ScheduleCreateRequestTimezoneAustraliaLHI                   ScheduleCreateRequestTimezone = "Australia/LHI"
-	ScheduleCreateRequestTimezoneAustraliaLindeman              ScheduleCreateRequestTimezone = "Australia/Lindeman"
-	ScheduleCreateRequestTimezoneAustraliaLordHowe              ScheduleCreateRequestTimezone = "Australia/Lord_Howe"
-	ScheduleCreateRequestTimezoneAustraliaMelbourne             ScheduleCreateRequestTimezone = "Australia/Melbourne"
-	ScheduleCreateRequestTimezoneAustraliaNSW                   ScheduleCreateRequestTimezone = "Australia/NSW"
-	ScheduleCreateRequestTimezoneAustraliaNorth                 ScheduleCreateRequestTimezone = "Australia/North"
-	ScheduleCreateRequestTimezoneAustraliaPerth                 ScheduleCreateRequestTimezone = "Australia/Perth"
-	ScheduleCreateRequestTimezoneAustraliaQueensland            ScheduleCreateRequestTimezone = "Australia/Queensland"
-	ScheduleCreateRequestTimezoneAustraliaSouth                 ScheduleCreateRequestTimezone = "Australia/South"
-	ScheduleCreateRequestTimezoneAustraliaSydney                ScheduleCreateRequestTimezone = "Australia/Sydney"
-	ScheduleCreateRequestTimezoneAustraliaTasmania              ScheduleCreateRequestTimezone = "Australia/Tasmania"
-	ScheduleCreateRequestTimezoneAustraliaVictoria              ScheduleCreateRequestTimezone = "Australia/Victoria"
-	ScheduleCreateRequestTimezoneAustraliaWest                  ScheduleCreateRequestTimezone = "Australia/West"
-	ScheduleCreateRequestTimezoneAustraliaYancowinna            ScheduleCreateRequestTimezone = "Australia/Yancowinna"
-	ScheduleCreateRequestTimezoneBrazilAcre                     ScheduleCreateRequestTimezone = "Brazil/Acre"
-	ScheduleCreateRequestTimezoneBrazilDeNoronha                ScheduleCreateRequestTimezone = "Brazil/DeNoronha"
-	ScheduleCreateRequestTimezoneBrazilEast                     ScheduleCreateRequestTimezone = "Brazil/East"
-	ScheduleCreateRequestTimezoneBrazilWest                     ScheduleCreateRequestTimezone = "Brazil/West"
-	ScheduleCreateRequestTimezoneCET                            ScheduleCreateRequestTimezone = "CET"
-	ScheduleCreateRequestTimezoneCST6CDT                        ScheduleCreateRequestTimezone = "CST6CDT"
-	ScheduleCreateRequestTimezoneCanadaAtlantic                 ScheduleCreateRequestTimezone = "Canada/Atlantic"
-	ScheduleCreateRequestTimezoneCanadaCentral                  ScheduleCreateRequestTimezone = "Canada/Central"
-	ScheduleCreateRequestTimezoneCanadaEastern                  ScheduleCreateRequestTimezone = "Canada/Eastern"
-	ScheduleCreateRequestTimezoneCanadaMountain                 ScheduleCreateRequestTimezone = "Canada/Mountain"
-	ScheduleCreateRequestTimezoneCanadaNewfoundland             ScheduleCreateRequestTimezone = "Canada/Newfoundland"
-	ScheduleCreateRequestTimezoneCanadaPacific                  ScheduleCreateRequestTimezone = "Canada/Pacific"
-	ScheduleCreateRequestTimezoneCanadaSaskatchewan             ScheduleCreateRequestTimezone = "Canada/Saskatchewan"
-	ScheduleCreateRequestTimezoneCanadaYukon                    ScheduleCreateRequestTimezone = "Canada/Yukon"
-	ScheduleCreateRequestTimezoneChileContinental               ScheduleCreateRequestTimezone = "Chile/Continental"
-	ScheduleCreateRequestTimezoneChileEasterIsland              ScheduleCreateRequestTimezone = "Chile/EasterIsland"
-	ScheduleCreateRequestTimezoneCuba                           ScheduleCreateRequestTimezone = "Cuba"
-	ScheduleCreateRequestTimezoneEET                            ScheduleCreateRequestTimezone = "EET"
-	ScheduleCreateRequestTimezoneEST                            ScheduleCreateRequestTimezone = "EST"
-	ScheduleCreateRequestTimezoneEST5EDT                        ScheduleCreateRequestTimezone = "EST5EDT"
-	ScheduleCreateRequestTimezoneEgypt                          ScheduleCreateRequestTimezone = "Egypt"
-	ScheduleCreateRequestTimezoneEire                           ScheduleCreateRequestTimezone = "Eire"
-	ScheduleCreateRequestTimezoneEtcGMT                         ScheduleCreateRequestTimezone = "Etc/GMT"
-	ScheduleCreateRequestTimezoneEtcGMT0                        ScheduleCreateRequestTimezone = "Etc/GMT+0"
-	ScheduleCreateRequestTimezoneEtcGMT01                       ScheduleCreateRequestTimezone = "Etc/GMT-0"
-	ScheduleCreateRequestTimezoneEtcGMT02                       ScheduleCreateRequestTimezone = "Etc/GMT0"
-	ScheduleCreateRequestTimezoneEtcGMT1                        ScheduleCreateRequestTimezone = "Etc/GMT+1"
-	ScheduleCreateRequestTimezoneEtcGMT10                       ScheduleCreateRequestTimezone = "Etc/GMT+10"
-	ScheduleCreateRequestTimezoneEtcGMT101                      ScheduleCreateRequestTimezone = "Etc/GMT-10"
-	ScheduleCreateRequestTimezoneEtcGMT11                       ScheduleCreateRequestTimezone = "Etc/GMT+11"
-	ScheduleCreateRequestTimezoneEtcGMT111                      ScheduleCreateRequestTimezone = "Etc/GMT-11"
-	ScheduleCreateRequestTimezoneEtcGMT12                       ScheduleCreateRequestTimezone = "Etc/GMT+12"
-	ScheduleCreateRequestTimezoneEtcGMT121                      ScheduleCreateRequestTimezone = "Etc/GMT-12"
-	ScheduleCreateRequestTimezoneEtcGMT13                       ScheduleCreateRequestTimezone = "Etc/GMT-13"
-	ScheduleCreateRequestTimezoneEtcGMT14                       ScheduleCreateRequestTimezone = "Etc/GMT-14"
-	ScheduleCreateRequestTimezoneEtcGMT15                       ScheduleCreateRequestTimezone = "Etc/GMT-1"
-	ScheduleCreateRequestTimezoneEtcGMT2                        ScheduleCreateRequestTimezone = "Etc/GMT+2"
-	ScheduleCreateRequestTimezoneEtcGMT21                       ScheduleCreateRequestTimezone = "Etc/GMT-2"
-	ScheduleCreateRequestTimezoneEtcGMT3                        ScheduleCreateRequestTimezone = "Etc/GMT+3"
-	ScheduleCreateRequestTimezoneEtcGMT31                       ScheduleCreateRequestTimezone = "Etc/GMT-3"
-	ScheduleCreateRequestTimezoneEtcGMT4                        ScheduleCreateRequestTimezone = "Etc/GMT+4"
-	ScheduleCreateRequestTimezoneEtcGMT41                       ScheduleCreateRequestTimezone = "Etc/GMT-4"
-	ScheduleCreateRequestTimezoneEtcGMT5                        ScheduleCreateRequestTimezone = "Etc/GMT+5"
-	ScheduleCreateRequestTimezoneEtcGMT51                       ScheduleCreateRequestTimezone = "Etc/GMT-5"
-	ScheduleCreateRequestTimezoneEtcGMT6                        ScheduleCreateRequestTimezone = "Etc/GMT+6"
-	ScheduleCreateRequestTimezoneEtcGMT61                       ScheduleCreateRequestTimezone = "Etc/GMT-6"
-	ScheduleCreateRequestTimezoneEtcGMT7                        ScheduleCreateRequestTimezone = "Etc/GMT+7"
-	ScheduleCreateRequestTimezoneEtcGMT71                       ScheduleCreateRequestTimezone = "Etc/GMT-7"
-	ScheduleCreateRequestTimezoneEtcGMT8                        ScheduleCreateRequestTimezone = "Etc/GMT+8"
-	ScheduleCreateRequestTimezoneEtcGMT81                       ScheduleCreateRequestTimezone = "Etc/GMT-8"
-	ScheduleCreateRequestTimezoneEtcGMT9                        ScheduleCreateRequestTimezone = "Etc/GMT+9"
-	ScheduleCreateRequestTimezoneEtcGMT91                       ScheduleCreateRequestTimezone = "Etc/GMT-9"
-	ScheduleCreateRequestTimezoneEtcGreenwich                   ScheduleCreateRequestTimezone = "Etc/Greenwich"
-	ScheduleCreateRequestTimezoneEtcUCT                         ScheduleCreateRequestTimezone = "Etc/UCT"
-	ScheduleCreateRequestTimezoneEtcUTC                         ScheduleCreateRequestTimezone = "Etc/UTC"
-	ScheduleCreateRequestTimezoneEtcUniversal                   ScheduleCreateRequestTimezone = "Etc/Universal"
-	ScheduleCreateRequestTimezoneEtcZulu                        ScheduleCreateRequestTimezone = "Etc/Zulu"
-	ScheduleCreateRequestTimezoneEuropeAmsterdam                ScheduleCreateRequestTimezone = "Europe/Amsterdam"
-	ScheduleCreateRequestTimezoneEuropeAndorra                  ScheduleCreateRequestTimezone = "Europe/Andorra"
-	ScheduleCreateRequestTimezoneEuropeAstrakhan                ScheduleCreateRequestTimezone = "Europe/Astrakhan"
-	ScheduleCreateRequestTimezoneEuropeAthens                   ScheduleCreateRequestTimezone = "Europe/Athens"
-	ScheduleCreateRequestTimezoneEuropeBelfast                  ScheduleCreateRequestTimezone = "Europe/Belfast"
-	ScheduleCreateRequestTimezoneEuropeBelgrade                 ScheduleCreateRequestTimezone = "Europe/Belgrade"
-	ScheduleCreateRequestTimezoneEuropeBerlin                   ScheduleCreateRequestTimezone = "Europe/Berlin"
-	ScheduleCreateRequestTimezoneEuropeBratislava               ScheduleCreateRequestTimezone = "Europe/Bratislava"
-	ScheduleCreateRequestTimezoneEuropeBrussels                 ScheduleCreateRequestTimezone = "Europe/Brussels"
-	ScheduleCreateRequestTimezoneEuropeBucharest                ScheduleCreateRequestTimezone = "Europe/Bucharest"
-	ScheduleCreateRequestTimezoneEuropeBudapest                 ScheduleCreateRequestTimezone = "Europe/Budapest"
-	ScheduleCreateRequestTimezoneEuropeBusingen                 ScheduleCreateRequestTimezone = "Europe/Busingen"
-	ScheduleCreateRequestTimezoneEuropeChisinau                 ScheduleCreateRequestTimezone = "Europe/Chisinau"
-	ScheduleCreateRequestTimezoneEuropeCopenhagen               ScheduleCreateRequestTimezone = "Europe/Copenhagen"
-	ScheduleCreateRequestTimezoneEuropeDublin                   ScheduleCreateRequestTimezone = "Europe/Dublin"
-	ScheduleCreateRequestTimezoneEuropeGibraltar                ScheduleCreateRequestTimezone = "Europe/Gibraltar"
-	ScheduleCreateRequestTimezoneEuropeGuernsey                 ScheduleCreateRequestTimezone = "Europe/Guernsey"
-	ScheduleCreateRequestTimezoneEuropeHelsinki                 ScheduleCreateRequestTimezone = "Europe/Helsinki"
-	ScheduleCreateRequestTimezoneEuropeIsleOfMan                ScheduleCreateRequestTimezone = "Europe/Isle_of_Man"
-	ScheduleCreateRequestTimezoneEuropeIstanbul                 ScheduleCreateRequestTimezone = "Europe/Istanbul"
-	ScheduleCreateRequestTimezoneEuropeJersey                   ScheduleCreateRequestTimezone = "Europe/Jersey"
-	ScheduleCreateRequestTimezoneEuropeKaliningrad              ScheduleCreateRequestTimezone = "Europe/Kaliningrad"
-	ScheduleCreateRequestTimezoneEuropeKiev                     ScheduleCreateRequestTimezone = "Europe/Kiev"
-	ScheduleCreateRequestTimezoneEuropeKirov                    ScheduleCreateRequestTimezone = "Europe/Kirov"
-	ScheduleCreateRequestTimezoneEuropeKyiv                     ScheduleCreateRequestTimezone = "Europe/Kyiv"
-	ScheduleCreateRequestTimezoneEuropeLisbon                   ScheduleCreateRequestTimezone = "Europe/Lisbon"
-	ScheduleCreateRequestTimezoneEuropeLjubljana                ScheduleCreateRequestTimezone = "Europe/Ljubljana"
-	ScheduleCreateRequestTimezoneEuropeLondon                   ScheduleCreateRequestTimezone = "Europe/London"
-	ScheduleCreateRequestTimezoneEuropeLuxembourg               ScheduleCreateRequestTimezone = "Europe/Luxembourg"
-	ScheduleCreateRequestTimezoneEuropeMadrid                   ScheduleCreateRequestTimezone = "Europe/Madrid"
-	ScheduleCreateRequestTimezoneEuropeMalta                    ScheduleCreateRequestTimezone = "Europe/Malta"
-	ScheduleCreateRequestTimezoneEuropeMariehamn                ScheduleCreateRequestTimezone = "Europe/Mariehamn"
-	ScheduleCreateRequestTimezoneEuropeMinsk                    ScheduleCreateRequestTimezone = "Europe/Minsk"
-	ScheduleCreateRequestTimezoneEuropeMonaco                   ScheduleCreateRequestTimezone = "Europe/Monaco"
-	ScheduleCreateRequestTimezoneEuropeMoscow                   ScheduleCreateRequestTimezone = "Europe/Moscow"
-	ScheduleCreateRequestTimezoneEuropeNicosia                  ScheduleCreateRequestTimezone = "Europe/Nicosia"
-	ScheduleCreateRequestTimezoneEuropeOslo                     ScheduleCreateRequestTimezone = "Europe/Oslo"
-	ScheduleCreateRequestTimezoneEuropeParis                    ScheduleCreateRequestTimezone = "Europe/Paris"
-	ScheduleCreateRequestTimezoneEuropePodgorica                ScheduleCreateRequestTimezone = "Europe/Podgorica"
-	ScheduleCreateRequestTimezoneEuropePrague                   ScheduleCreateRequestTimezone = "Europe/Prague"
-	ScheduleCreateRequestTimezoneEuropeRiga                     ScheduleCreateRequestTimezone = "Europe/Riga"
-	ScheduleCreateRequestTimezoneEuropeRome                     ScheduleCreateRequestTimezone = "Europe/Rome"
-	ScheduleCreateRequestTimezoneEuropeSamara                   ScheduleCreateRequestTimezone = "Europe/Samara"
-	ScheduleCreateRequestTimezoneEuropeSanMarino                ScheduleCreateRequestTimezone = "Europe/San_Marino"
-	ScheduleCreateRequestTimezoneEuropeSarajevo                 ScheduleCreateRequestTimezone = "Europe/Sarajevo"
-	ScheduleCreateRequestTimezoneEuropeSaratov                  ScheduleCreateRequestTimezone = "Europe/Saratov"
-	ScheduleCreateRequestTimezoneEuropeSimferopol               ScheduleCreateRequestTimezone = "Europe/Simferopol"
-	ScheduleCreateRequestTimezoneEuropeSkopje                   ScheduleCreateRequestTimezone = "Europe/Skopje"
-	ScheduleCreateRequestTimezoneEuropeSofia                    ScheduleCreateRequestTimezone = "Europe/Sofia"
-	ScheduleCreateRequestTimezoneEuropeStockholm                ScheduleCreateRequestTimezone = "Europe/Stockholm"
-	ScheduleCreateRequestTimezoneEuropeTallinn                  ScheduleCreateRequestTimezone = "Europe/Tallinn"
-	ScheduleCreateRequestTimezoneEuropeTirane                   ScheduleCreateRequestTimezone = "Europe/Tirane"
-	ScheduleCreateRequestTimezoneEuropeTiraspol                 ScheduleCreateRequestTimezone = "Europe/Tiraspol"
-	ScheduleCreateRequestTimezoneEuropeUlyanovsk                ScheduleCreateRequestTimezone = "Europe/Ulyanovsk"
-	ScheduleCreateRequestTimezoneEuropeUzhgorod                 ScheduleCreateRequestTimezone = "Europe/Uzhgorod"
-	ScheduleCreateRequestTimezoneEuropeVaduz                    ScheduleCreateRequestTimezone = "Europe/Vaduz"
-	ScheduleCreateRequestTimezoneEuropeVatican                  ScheduleCreateRequestTimezone = "Europe/Vatican"
-	ScheduleCreateRequestTimezoneEuropeVienna                   ScheduleCreateRequestTimezone = "Europe/Vienna"
-	ScheduleCreateRequestTimezoneEuropeVilnius                  ScheduleCreateRequestTimezone = "Europe/Vilnius"
-	ScheduleCreateRequestTimezoneEuropeVolgograd                ScheduleCreateRequestTimezone = "Europe/Volgograd"
-	ScheduleCreateRequestTimezoneEuropeWarsaw                   ScheduleCreateRequestTimezone = "Europe/Warsaw"
-	ScheduleCreateRequestTimezoneEuropeZagreb                   ScheduleCreateRequestTimezone = "Europe/Zagreb"
-	ScheduleCreateRequestTimezoneEuropeZaporozhye               ScheduleCreateRequestTimezone = "Europe/Zaporozhye"
-	ScheduleCreateRequestTimezoneEuropeZurich                   ScheduleCreateRequestTimezone = "Europe/Zurich"
-	ScheduleCreateRequestTimezoneFactory                        ScheduleCreateRequestTimezone = "Factory"
-	ScheduleCreateRequestTimezoneGB                             ScheduleCreateRequestTimezone = "GB"
-	ScheduleCreateRequestTimezoneGBEire                         ScheduleCreateRequestTimezone = "GB-Eire"
-	ScheduleCreateRequestTimezoneGMT                            ScheduleCreateRequestTimezone = "GMT"
-	ScheduleCreateRequestTimezoneGMT0                           ScheduleCreateRequestTimezone = "GMT+0"
-	ScheduleCreateRequestTimezoneGMT01                          ScheduleCreateRequestTimezone = "GMT-0"
-	ScheduleCreateRequestTimezoneGMT02                          ScheduleCreateRequestTimezone = "GMT0"
-	ScheduleCreateRequestTimezoneGreenwich                      ScheduleCreateRequestTimezone = "Greenwich"
-	ScheduleCreateRequestTimezoneHST                            ScheduleCreateRequestTimezone = "HST"
-	ScheduleCreateRequestTimezoneHongkong                       ScheduleCreateRequestTimezone = "Hongkong"
-	ScheduleCreateRequestTimezoneIceland                        ScheduleCreateRequestTimezone = "Iceland"
-	ScheduleCreateRequestTimezoneIndianAntananarivo             ScheduleCreateRequestTimezone = "Indian/Antananarivo"
-	ScheduleCreateRequestTimezoneIndianChagos                   ScheduleCreateRequestTimezone = "Indian/Chagos"
-	ScheduleCreateRequestTimezoneIndianChristmas                ScheduleCreateRequestTimezone = "Indian/Christmas"
-	ScheduleCreateRequestTimezoneIndianCocos                    ScheduleCreateRequestTimezone = "Indian/Cocos"
-	ScheduleCreateRequestTimezoneIndianComoro                   ScheduleCreateRequestTimezone = "Indian/Comoro"
-	ScheduleCreateRequestTimezoneIndianKerguelen                ScheduleCreateRequestTimezone = "Indian/Kerguelen"
-	ScheduleCreateRequestTimezoneIndianMahe                     ScheduleCreateRequestTimezone = "Indian/Mahe"
-	ScheduleCreateRequestTimezoneIndianMaldives                 ScheduleCreateRequestTimezone = "Indian/Maldives"
-	ScheduleCreateRequestTimezoneIndianMauritius                ScheduleCreateRequestTimezone = "Indian/Mauritius"
-	ScheduleCreateRequestTimezoneIndianMayotte                  ScheduleCreateRequestTimezone = "Indian/Mayotte"
-	ScheduleCreateRequestTimezoneIndianReunion                  ScheduleCreateRequestTimezone = "Indian/Reunion"
-	ScheduleCreateRequestTimezoneIran                           ScheduleCreateRequestTimezone = "Iran"
-	ScheduleCreateRequestTimezoneIsrael                         ScheduleCreateRequestTimezone = "Israel"
-	ScheduleCreateRequestTimezoneJamaica                        ScheduleCreateRequestTimezone = "Jamaica"
-	ScheduleCreateRequestTimezoneJapan                          ScheduleCreateRequestTimezone = "Japan"
-	ScheduleCreateRequestTimezoneKwajalein                      ScheduleCreateRequestTimezone = "Kwajalein"
-	ScheduleCreateRequestTimezoneLibya                          ScheduleCreateRequestTimezone = "Libya"
-	ScheduleCreateRequestTimezoneMET                            ScheduleCreateRequestTimezone = "MET"
-	ScheduleCreateRequestTimezoneMST                            ScheduleCreateRequestTimezone = "MST"
-	ScheduleCreateRequestTimezoneMST7MDT                        ScheduleCreateRequestTimezone = "MST7MDT"
-	ScheduleCreateRequestTimezoneMexicoBajaNorte                ScheduleCreateRequestTimezone = "Mexico/BajaNorte"
-	ScheduleCreateRequestTimezoneMexicoBajaSur                  ScheduleCreateRequestTimezone = "Mexico/BajaSur"
-	ScheduleCreateRequestTimezoneMexicoGeneral                  ScheduleCreateRequestTimezone = "Mexico/General"
-	ScheduleCreateRequestTimezoneNZ                             ScheduleCreateRequestTimezone = "NZ"
-	ScheduleCreateRequestTimezoneNZCHAT                         ScheduleCreateRequestTimezone = "NZ-CHAT"
-	ScheduleCreateRequestTimezoneNavajo                         ScheduleCreateRequestTimezone = "Navajo"
-	ScheduleCreateRequestTimezonePRC                            ScheduleCreateRequestTimezone = "PRC"
-	ScheduleCreateRequestTimezonePST8PDT                        ScheduleCreateRequestTimezone = "PST8PDT"
-	ScheduleCreateRequestTimezonePacificApia                    ScheduleCreateRequestTimezone = "Pacific/Apia"
-	ScheduleCreateRequestTimezonePacificAuckland                ScheduleCreateRequestTimezone = "Pacific/Auckland"
-	ScheduleCreateRequestTimezonePacificBougainville            ScheduleCreateRequestTimezone = "Pacific/Bougainville"
-	ScheduleCreateRequestTimezonePacificChatham                 ScheduleCreateRequestTimezone = "Pacific/Chatham"
-	ScheduleCreateRequestTimezonePacificChuuk                   ScheduleCreateRequestTimezone = "Pacific/Chuuk"
-	ScheduleCreateRequestTimezonePacificEaster                  ScheduleCreateRequestTimezone = "Pacific/Easter"
-	ScheduleCreateRequestTimezonePacificEfate                   ScheduleCreateRequestTimezone = "Pacific/Efate"
-	ScheduleCreateRequestTimezonePacificEnderbury               ScheduleCreateRequestTimezone = "Pacific/Enderbury"
-	ScheduleCreateRequestTimezonePacificFakaofo                 ScheduleCreateRequestTimezone = "Pacific/Fakaofo"
-	ScheduleCreateRequestTimezonePacificFiji                    ScheduleCreateRequestTimezone = "Pacific/Fiji"
-	ScheduleCreateRequestTimezonePacificFunafuti                ScheduleCreateRequestTimezone = "Pacific/Funafuti"
-	ScheduleCreateRequestTimezonePacificGalapagos               ScheduleCreateRequestTimezone = "Pacific/Galapagos"
-	ScheduleCreateRequestTimezonePacificGambier                 ScheduleCreateRequestTimezone = "Pacific/Gambier"
-	ScheduleCreateRequestTimezonePacificGuadalcanal             ScheduleCreateRequestTimezone = "Pacific/Guadalcanal"
-	ScheduleCreateRequestTimezonePacificGuam                    ScheduleCreateRequestTimezone = "Pacific/Guam"
-	ScheduleCreateRequestTimezonePacificHonolulu                ScheduleCreateRequestTimezone = "Pacific/Honolulu"
-	ScheduleCreateRequestTimezonePacificJohnston                ScheduleCreateRequestTimezone = "Pacific/Johnston"
-	ScheduleCreateRequestTimezonePacificKanton                  ScheduleCreateRequestTimezone = "Pacific/Kanton"
-	ScheduleCreateRequestTimezonePacificKiritimati              ScheduleCreateRequestTimezone = "Pacific/Kiritimati"
-	ScheduleCreateRequestTimezonePacificKosrae                  ScheduleCreateRequestTimezone = "Pacific/Kosrae"
-	ScheduleCreateRequestTimezonePacificKwajalein               ScheduleCreateRequestTimezone = "Pacific/Kwajalein"
-	ScheduleCreateRequestTimezonePacificMajuro                  ScheduleCreateRequestTimezone = "Pacific/Majuro"
-	ScheduleCreateRequestTimezonePacificMarquesas               ScheduleCreateRequestTimezone = "Pacific/Marquesas"
-	ScheduleCreateRequestTimezonePacificMidway                  ScheduleCreateRequestTimezone = "Pacific/Midway"
-	ScheduleCreateRequestTimezonePacificNauru                   ScheduleCreateRequestTimezone = "Pacific/Nauru"
-	ScheduleCreateRequestTimezonePacificNiue                    ScheduleCreateRequestTimezone = "Pacific/Niue"
-	ScheduleCreateRequestTimezonePacificNorfolk                 ScheduleCreateRequestTimezone = "Pacific/Norfolk"
-	ScheduleCreateRequestTimezonePacificNoumea                  ScheduleCreateRequestTimezone = "Pacific/Noumea"
-	ScheduleCreateRequestTimezonePacificPagoPago                ScheduleCreateRequestTimezone = "Pacific/Pago_Pago"
-	ScheduleCreateRequestTimezonePacificPalau                   ScheduleCreateRequestTimezone = "Pacific/Palau"
-	ScheduleCreateRequestTimezonePacificPitcairn                ScheduleCreateRequestTimezone = "Pacific/Pitcairn"
-	ScheduleCreateRequestTimezonePacificPohnpei                 ScheduleCreateRequestTimezone = "Pacific/Pohnpei"
-	ScheduleCreateRequestTimezonePacificPonape                  ScheduleCreateRequestTimezone = "Pacific/Ponape"
-	ScheduleCreateRequestTimezonePacificPortMoresby             ScheduleCreateRequestTimezone = "Pacific/Port_Moresby"
-	ScheduleCreateRequestTimezonePacificRarotonga               ScheduleCreateRequestTimezone = "Pacific/Rarotonga"
-	ScheduleCreateRequestTimezonePacificSaipan                  ScheduleCreateRequestTimezone = "Pacific/Saipan"
-	ScheduleCreateRequestTimezonePacificSamoa                   ScheduleCreateRequestTimezone = "Pacific/Samoa"
-	ScheduleCreateRequestTimezonePacificTahiti                  ScheduleCreateRequestTimezone = "Pacific/Tahiti"
-	ScheduleCreateRequestTimezonePacificTarawa                  ScheduleCreateRequestTimezone = "Pacific/Tarawa"
-	ScheduleCreateRequestTimezonePacificTongatapu               ScheduleCreateRequestTimezone = "Pacific/Tongatapu"
-	ScheduleCreateRequestTimezonePacificTruk                    ScheduleCreateRequestTimezone = "Pacific/Truk"
-	ScheduleCreateRequestTimezonePacificWake                    ScheduleCreateRequestTimezone = "Pacific/Wake"
-	ScheduleCreateRequestTimezonePacificWallis                  ScheduleCreateRequestTimezone = "Pacific/Wallis"
-	ScheduleCreateRequestTimezonePacificYap                     ScheduleCreateRequestTimezone = "Pacific/Yap"
-	ScheduleCreateRequestTimezonePoland                         ScheduleCreateRequestTimezone = "Poland"
-	ScheduleCreateRequestTimezonePortugal                       ScheduleCreateRequestTimezone = "Portugal"
-	ScheduleCreateRequestTimezoneROC                            ScheduleCreateRequestTimezone = "ROC"
-	ScheduleCreateRequestTimezoneROK                            ScheduleCreateRequestTimezone = "ROK"
-	ScheduleCreateRequestTimezoneSingapore                      ScheduleCreateRequestTimezone = "Singapore"
-	ScheduleCreateRequestTimezoneTurkey                         ScheduleCreateRequestTimezone = "Turkey"
-	ScheduleCreateRequestTimezoneUCT                            ScheduleCreateRequestTimezone = "UCT"
-	ScheduleCreateRequestTimezoneUSAlaska                       ScheduleCreateRequestTimezone = "US/Alaska"
-	ScheduleCreateRequestTimezoneUSAleutian                     ScheduleCreateRequestTimezone = "US/Aleutian"
-	ScheduleCreateRequestTimezoneUSArizona                      ScheduleCreateRequestTimezone = "US/Arizona"
-	ScheduleCreateRequestTimezoneUSCentral                      ScheduleCreateRequestTimezone = "US/Central"
-	ScheduleCreateRequestTimezoneUSEastIndiana                  ScheduleCreateRequestTimezone = "US/East-Indiana"
-	ScheduleCreateRequestTimezoneUSEastern                      ScheduleCreateRequestTimezone = "US/Eastern"
-	ScheduleCreateRequestTimezoneUSHawaii                       ScheduleCreateRequestTimezone = "US/Hawaii"
-	ScheduleCreateRequestTimezoneUSIndianaStarke                ScheduleCreateRequestTimezone = "US/Indiana-Starke"
-	ScheduleCreateRequestTimezoneUSMichigan                     ScheduleCreateRequestTimezone = "US/Michigan"
-	ScheduleCreateRequestTimezoneUSMountain                     ScheduleCreateRequestTimezone = "US/Mountain"
-	ScheduleCreateRequestTimezoneUSPacific                      ScheduleCreateRequestTimezone = "US/Pacific"
-	ScheduleCreateRequestTimezoneUSSamoa                        ScheduleCreateRequestTimezone = "US/Samoa"
-	ScheduleCreateRequestTimezoneUTC                            ScheduleCreateRequestTimezone = "UTC"
-	ScheduleCreateRequestTimezoneUniversal                      ScheduleCreateRequestTimezone = "Universal"
-	ScheduleCreateRequestTimezoneWET                            ScheduleCreateRequestTimezone = "WET"
-	ScheduleCreateRequestTimezoneWSU                            ScheduleCreateRequestTimezone = "W-SU"
-	ScheduleCreateRequestTimezoneZulu                           ScheduleCreateRequestTimezone = "Zulu"
+	Immutable ScimSchemaAttributeMutability = "immutable"
+	ReadOnly  ScimSchemaAttributeMutability = "readOnly"
+	ReadWrite ScimSchemaAttributeMutability = "readWrite"
+	WriteOnly ScimSchemaAttributeMutability = "writeOnly"
 )
 
-// Defines values for ScheduleReadTimezone.
+// Defines values for ScimSchemaAttributeReturned.
 const (
-	ScheduleReadTimezoneAfricaAbidjan                  ScheduleReadTimezone = "Africa/Abidjan"
-	ScheduleReadTimezoneAfricaAccra                    ScheduleReadTimezone = "Africa/Accra"
-	ScheduleReadTimezoneAfricaAddisAbaba               ScheduleReadTimezone = "Africa/Addis_Ababa"
-	ScheduleReadTimezoneAfricaAlgiers                  ScheduleReadTimezone = "Africa/Algiers"
-	ScheduleReadTimezoneAfricaAsmara                   ScheduleReadTimezone = "Africa/Asmara"
-	ScheduleReadTimezoneAfricaAsmera                   ScheduleReadTimezone = "Africa/Asmera"
-	ScheduleReadTimezoneAfricaBamako                   ScheduleReadTimezone = "Africa/Bamako"
-	ScheduleReadTimezoneAfricaBangui                   ScheduleReadTimezone = "Africa/Bangui"
-	ScheduleReadTimezoneAfricaBanjul                   ScheduleReadTimezone = "Africa/Banjul"
-	ScheduleReadTimezoneAfricaBissau                   ScheduleReadTimezone = "Africa/Bissau"
-	ScheduleReadTimezoneAfricaBlantyre                 ScheduleReadTimezone = "Africa/Blantyre"
-	ScheduleReadTimezoneAfricaBrazzaville              ScheduleReadTimezone = "Africa/Brazzaville"
-	ScheduleReadTimezoneAfricaBujumbura                ScheduleReadTimezone = "Africa/Bujumbura"
-	ScheduleReadTimezoneAfricaCairo                    ScheduleReadTimezone = "Africa/Cairo"
-	ScheduleReadTimezoneAfricaCasablanca               ScheduleReadTimezone = "Africa/Casablanca"
-	ScheduleReadTimezoneAfricaCeuta                    ScheduleReadTimezone = "Africa/Ceuta"
-	ScheduleReadTimezoneAfricaConakry                  ScheduleReadTimezone = "Africa/Conakry"
-	ScheduleReadTimezoneAfricaDakar                    ScheduleReadTimezone = "Africa/Dakar"
-	ScheduleReadTimezoneAfricaDarEsSalaam              ScheduleReadTimezone = "Africa/Dar_es_Salaam"
-	ScheduleReadTimezoneAfricaDjibouti                 ScheduleReadTimezone = "Africa/Djibouti"
-	ScheduleReadTimezoneAfricaDouala                   ScheduleReadTimezone = "Africa/Douala"
-	ScheduleReadTimezoneAfricaElAaiun                  ScheduleReadTimezone = "Africa/El_Aaiun"
-	ScheduleReadTimezoneAfricaFreetown                 ScheduleReadTimezone = "Africa/Freetown"
-	ScheduleReadTimezoneAfricaGaborone                 ScheduleReadTimezone = "Africa/Gaborone"
-	ScheduleReadTimezoneAfricaHarare                   ScheduleReadTimezone = "Africa/Harare"
-	ScheduleReadTimezoneAfricaJohannesburg             ScheduleReadTimezone = "Africa/Johannesburg"
-	ScheduleReadTimezoneAfricaJuba                     ScheduleReadTimezone = "Africa/Juba"
-	ScheduleReadTimezoneAfricaKampala                  ScheduleReadTimezone = "Africa/Kampala"
-	ScheduleReadTimezoneAfricaKhartoum                 ScheduleReadTimezone = "Africa/Khartoum"
-	ScheduleReadTimezoneAfricaKigali                   ScheduleReadTimezone = "Africa/Kigali"
-	ScheduleReadTimezoneAfricaKinshasa                 ScheduleReadTimezone = "Africa/Kinshasa"
-	ScheduleReadTimezoneAfricaLagos                    ScheduleReadTimezone = "Africa/Lagos"
-	ScheduleReadTimezoneAfricaLibreville               ScheduleReadTimezone = "Africa/Libreville"
-	ScheduleReadTimezoneAfricaLome                     ScheduleReadTimezone = "Africa/Lome"
-	ScheduleReadTimezoneAfricaLuanda                   ScheduleReadTimezone = "Africa/Luanda"
-	ScheduleReadTimezoneAfricaLubumbashi               ScheduleReadTimezone = "Africa/Lubumbashi"
-	ScheduleReadTimezoneAfricaLusaka                   ScheduleReadTimezone = "Africa/Lusaka"
-	ScheduleReadTimezoneAfricaMalabo                   ScheduleReadTimezone = "Africa/Malabo"
-	ScheduleReadTimezoneAfricaMaputo                   ScheduleReadTimezone = "Africa/Maputo"
-	ScheduleReadTimezoneAfricaMaseru                   ScheduleReadTimezone = "Africa/Maseru"
-	ScheduleReadTimezoneAfricaMbabane                  ScheduleReadTimezone = "Africa/Mbabane"
-	ScheduleReadTimezoneAfricaMogadishu                ScheduleReadTimezone = "Africa/Mogadishu"
-	ScheduleReadTimezoneAfricaMonrovia                 ScheduleReadTimezone = "Africa/Monrovia"
-	ScheduleReadTimezoneAfricaNairobi                  ScheduleReadTimezone = "Africa/Nairobi"
-	ScheduleReadTimezoneAfricaNdjamena                 ScheduleReadTimezone = "Africa/Ndjamena"
-	ScheduleReadTimezoneAfricaNiamey                   ScheduleReadTimezone = "Africa/Niamey"
-	ScheduleReadTimezoneAfricaNouakchott               ScheduleReadTimezone = "Africa/Nouakchott"
-	ScheduleReadTimezoneAfricaOuagadougou              ScheduleReadTimezone = "Africa/Ouagadougou"
-	ScheduleReadTimezoneAfricaPortoNovo                ScheduleReadTimezone = "Africa/Porto-Novo"
-	ScheduleReadTimezoneAfricaSaoTome                  ScheduleReadTimezone = "Africa/Sao_Tome"
-	ScheduleReadTimezoneAfricaTimbuktu                 ScheduleReadTimezone = "Africa/Timbuktu"
-	ScheduleReadTimezoneAfricaTripoli                  ScheduleReadTimezone = "Africa/Tripoli"
-	ScheduleReadTimezoneAfricaTunis                    ScheduleReadTimezone = "Africa/Tunis"
-	ScheduleReadTimezoneAfricaWindhoek                 ScheduleReadTimezone = "Africa/Windhoek"
-	ScheduleReadTimezoneAmericaAdak                    ScheduleReadTimezone = "America/Adak"
-	ScheduleReadTimezoneAmericaAnchorage               ScheduleReadTimezone = "America/Anchorage"
-	ScheduleReadTimezoneAmericaAnguilla                ScheduleReadTimezone = "America/Anguilla"
-	ScheduleReadTimezoneAmericaAntigua                 ScheduleReadTimezone = "America/Antigua"
-	ScheduleReadTimezoneAmericaAraguaina               ScheduleReadTimezone = "America/Araguaina"
-	ScheduleReadTimezoneAmericaArgentinaBuenosAires    ScheduleReadTimezone = "America/Argentina/Buenos_Aires"
-	ScheduleReadTimezoneAmericaArgentinaCatamarca      ScheduleReadTimezone = "America/Argentina/Catamarca"
-	ScheduleReadTimezoneAmericaArgentinaComodRivadavia ScheduleReadTimezone = "America/Argentina/ComodRivadavia"
-	ScheduleReadTimezoneAmericaArgentinaCordoba        ScheduleReadTimezone = "America/Argentina/Cordoba"
-	ScheduleReadTimezoneAmericaArgentinaJujuy          ScheduleReadTimezone = "America/Argentina/Jujuy"
-	ScheduleReadTimezoneAmericaArgentinaLaRioja        ScheduleReadTimezone = "America/Argentina/La_Rioja"
-	ScheduleReadTimezoneAmericaArgentinaMendoza        ScheduleReadTimezone = "America/Argentina/Mendoza"
-	ScheduleReadTimezoneAmericaArgentinaRioGallegos    ScheduleReadTimezone = "America/Argentina/Rio_Gallegos"
-	ScheduleReadTimezoneAmericaArgentinaSalta          ScheduleReadTimezone = "America/Argentina/Salta"
-	ScheduleReadTimezoneAmericaArgentinaSanJuan        ScheduleReadTimezone = "America/Argentina/San_Juan"
-	ScheduleReadTimezoneAmericaArgentinaSanLuis        ScheduleReadTimezone = "America/Argentina/San_Luis"
-	ScheduleReadTimezoneAmericaArgentinaTucuman        ScheduleReadTimezone = "America/Argentina/Tucuman"
-	ScheduleReadTimezoneAmericaArgentinaUshuaia        ScheduleReadTimezone = "America/Argentina/Ushuaia"
-	ScheduleReadTimezoneAmericaAruba                   ScheduleReadTimezone = "America/Aruba"
-	ScheduleReadTimezoneAmericaAsuncion                ScheduleReadTimezone = "America/Asuncion"
-	ScheduleReadTimezoneAmericaAtikokan                ScheduleReadTimezone = "America/Atikokan"
-	ScheduleReadTimezoneAmericaAtka                    ScheduleReadTimezone = "America/Atka"
-	ScheduleReadTimezoneAmericaBahia                   ScheduleReadTimezone = "America/Bahia"
-	ScheduleReadTimezoneAmericaBahiaBanderas           ScheduleReadTimezone = "America/Bahia_Banderas"
-	ScheduleReadTimezoneAmericaBarbados                ScheduleReadTimezone = "America/Barbados"
-	ScheduleReadTimezoneAmericaBelem                   ScheduleReadTimezone = "America/Belem"
-	ScheduleReadTimezoneAmericaBelize                  ScheduleReadTimezone = "America/Belize"
-	ScheduleReadTimezoneAmericaBlancSablon             ScheduleReadTimezone = "America/Blanc-Sablon"
-	ScheduleReadTimezoneAmericaBoaVista                ScheduleReadTimezone = "America/Boa_Vista"
-	ScheduleReadTimezoneAmericaBogota                  ScheduleReadTimezone = "America/Bogota"
-	ScheduleReadTimezoneAmericaBoise                   ScheduleReadTimezone = "America/Boise"
-	ScheduleReadTimezoneAmericaBuenosAires             ScheduleReadTimezone = "America/Buenos_Aires"
-	ScheduleReadTimezoneAmericaCambridgeBay            ScheduleReadTimezone = "America/Cambridge_Bay"
-	ScheduleReadTimezoneAmericaCampoGrande             ScheduleReadTimezone = "America/Campo_Grande"
-	ScheduleReadTimezoneAmericaCancun                  ScheduleReadTimezone = "America/Cancun"
-	ScheduleReadTimezoneAmericaCaracas                 ScheduleReadTimezone = "America/Caracas"
-	ScheduleReadTimezoneAmericaCatamarca               ScheduleReadTimezone = "America/Catamarca"
-	ScheduleReadTimezoneAmericaCayenne                 ScheduleReadTimezone = "America/Cayenne"
-	ScheduleReadTimezoneAmericaCayman                  ScheduleReadTimezone = "America/Cayman"
-	ScheduleReadTimezoneAmericaChicago                 ScheduleReadTimezone = "America/Chicago"
-	ScheduleReadTimezoneAmericaChihuahua               ScheduleReadTimezone = "America/Chihuahua"
-	ScheduleReadTimezoneAmericaCiudadJuarez            ScheduleReadTimezone = "America/Ciudad_Juarez"
-	ScheduleReadTimezoneAmericaCoralHarbour            ScheduleReadTimezone = "America/Coral_Harbour"
-	ScheduleReadTimezoneAmericaCordoba                 ScheduleReadTimezone = "America/Cordoba"
-	ScheduleReadTimezoneAmericaCostaRica               ScheduleReadTimezone = "America/Costa_Rica"
-	ScheduleReadTimezoneAmericaCoyhaique               ScheduleReadTimezone = "America/Coyhaique"
-	ScheduleReadTimezoneAmericaCreston                 ScheduleReadTimezone = "America/Creston"
-	ScheduleReadTimezoneAmericaCuiaba                  ScheduleReadTimezone = "America/Cuiaba"
-	ScheduleReadTimezoneAmericaCuracao                 ScheduleReadTimezone = "America/Curacao"
-	ScheduleReadTimezoneAmericaDanmarkshavn            ScheduleReadTimezone = "America/Danmarkshavn"
-	ScheduleReadTimezoneAmericaDawson                  ScheduleReadTimezone = "America/Dawson"
-	ScheduleReadTimezoneAmericaDawsonCreek             ScheduleReadTimezone = "America/Dawson_Creek"
-	ScheduleReadTimezoneAmericaDenver                  ScheduleReadTimezone = "America/Denver"
-	ScheduleReadTimezoneAmericaDetroit                 ScheduleReadTimezone = "America/Detroit"
-	ScheduleReadTimezoneAmericaDominica                ScheduleReadTimezone = "America/Dominica"
-	ScheduleReadTimezoneAmericaEdmonton                ScheduleReadTimezone = "America/Edmonton"
-	ScheduleReadTimezoneAmericaEirunepe                ScheduleReadTimezone = "America/Eirunepe"
-	ScheduleReadTimezoneAmericaElSalvador              ScheduleReadTimezone = "America/El_Salvador"
-	ScheduleReadTimezoneAmericaEnsenada                ScheduleReadTimezone = "America/Ensenada"
-	ScheduleReadTimezoneAmericaFortNelson              ScheduleReadTimezone = "America/Fort_Nelson"
-	ScheduleReadTimezoneAmericaFortWayne               ScheduleReadTimezone = "America/Fort_Wayne"
-	ScheduleReadTimezoneAmericaFortaleza               ScheduleReadTimezone = "America/Fortaleza"
-	ScheduleReadTimezoneAmericaGlaceBay                ScheduleReadTimezone = "America/Glace_Bay"
-	ScheduleReadTimezoneAmericaGodthab                 ScheduleReadTimezone = "America/Godthab"
-	ScheduleReadTimezoneAmericaGooseBay                ScheduleReadTimezone = "America/Goose_Bay"
-	ScheduleReadTimezoneAmericaGrandTurk               ScheduleReadTimezone = "America/Grand_Turk"
-	ScheduleReadTimezoneAmericaGrenada                 ScheduleReadTimezone = "America/Grenada"
-	ScheduleReadTimezoneAmericaGuadeloupe              ScheduleReadTimezone = "America/Guadeloupe"
-	ScheduleReadTimezoneAmericaGuatemala               ScheduleReadTimezone = "America/Guatemala"
-	ScheduleReadTimezoneAmericaGuayaquil               ScheduleReadTimezone = "America/Guayaquil"
-	ScheduleReadTimezoneAmericaGuyana                  ScheduleReadTimezone = "America/Guyana"
-	ScheduleReadTimezoneAmericaHalifax                 ScheduleReadTimezone = "America/Halifax"
-	ScheduleReadTimezoneAmericaHavana                  ScheduleReadTimezone = "America/Havana"
-	ScheduleReadTimezoneAmericaHermosillo              ScheduleReadTimezone = "America/Hermosillo"
-	ScheduleReadTimezoneAmericaIndianaIndianapolis     ScheduleReadTimezone = "America/Indiana/Indianapolis"
-	ScheduleReadTimezoneAmericaIndianaKnox             ScheduleReadTimezone = "America/Indiana/Knox"
-	ScheduleReadTimezoneAmericaIndianaMarengo          ScheduleReadTimezone = "America/Indiana/Marengo"
-	ScheduleReadTimezoneAmericaIndianaPetersburg       ScheduleReadTimezone = "America/Indiana/Petersburg"
-	ScheduleReadTimezoneAmericaIndianaTellCity         ScheduleReadTimezone = "America/Indiana/Tell_City"
-	ScheduleReadTimezoneAmericaIndianaVevay            ScheduleReadTimezone = "America/Indiana/Vevay"
-	ScheduleReadTimezoneAmericaIndianaVincennes        ScheduleReadTimezone = "America/Indiana/Vincennes"
-	ScheduleReadTimezoneAmericaIndianaWinamac          ScheduleReadTimezone = "America/Indiana/Winamac"
-	ScheduleReadTimezoneAmericaIndianapolis            ScheduleReadTimezone = "America/Indianapolis"
-	ScheduleReadTimezoneAmericaInuvik                  ScheduleReadTimezone = "America/Inuvik"
-	ScheduleReadTimezoneAmericaIqaluit                 ScheduleReadTimezone = "America/Iqaluit"
-	ScheduleReadTimezoneAmericaJamaica                 ScheduleReadTimezone = "America/Jamaica"
-	ScheduleReadTimezoneAmericaJujuy                   ScheduleReadTimezone = "America/Jujuy"
-	ScheduleReadTimezoneAmericaJuneau                  ScheduleReadTimezone = "America/Juneau"
-	ScheduleReadTimezoneAmericaKentuckyLouisville      ScheduleReadTimezone = "America/Kentucky/Louisville"
-	ScheduleReadTimezoneAmericaKentuckyMonticello      ScheduleReadTimezone = "America/Kentucky/Monticello"
-	ScheduleReadTimezoneAmericaKnoxIN                  ScheduleReadTimezone = "America/Knox_IN"
-	ScheduleReadTimezoneAmericaKralendijk              ScheduleReadTimezone = "America/Kralendijk"
-	ScheduleReadTimezoneAmericaLaPaz                   ScheduleReadTimezone = "America/La_Paz"
-	ScheduleReadTimezoneAmericaLima                    ScheduleReadTimezone = "America/Lima"
-	ScheduleReadTimezoneAmericaLosAngeles              ScheduleReadTimezone = "America/Los_Angeles"
-	ScheduleReadTimezoneAmericaLouisville              ScheduleReadTimezone = "America/Louisville"
-	ScheduleReadTimezoneAmericaLowerPrinces            ScheduleReadTimezone = "America/Lower_Princes"
-	ScheduleReadTimezoneAmericaMaceio                  ScheduleReadTimezone = "America/Maceio"
-	ScheduleReadTimezoneAmericaManagua                 ScheduleReadTimezone = "America/Managua"
-	ScheduleReadTimezoneAmericaManaus                  ScheduleReadTimezone = "America/Manaus"
-	ScheduleReadTimezoneAmericaMarigot                 ScheduleReadTimezone = "America/Marigot"
-	ScheduleReadTimezoneAmericaMartinique              ScheduleReadTimezone = "America/Martinique"
-	ScheduleReadTimezoneAmericaMatamoros               ScheduleReadTimezone = "America/Matamoros"
-	ScheduleReadTimezoneAmericaMazatlan                ScheduleReadTimezone = "America/Mazatlan"
-	ScheduleReadTimezoneAmericaMendoza                 ScheduleReadTimezone = "America/Mendoza"
-	ScheduleReadTimezoneAmericaMenominee               ScheduleReadTimezone = "America/Menominee"
-	ScheduleReadTimezoneAmericaMerida                  ScheduleReadTimezone = "America/Merida"
-	ScheduleReadTimezoneAmericaMetlakatla              ScheduleReadTimezone = "America/Metlakatla"
-	ScheduleReadTimezoneAmericaMexicoCity              ScheduleReadTimezone = "America/Mexico_City"
-	ScheduleReadTimezoneAmericaMiquelon                ScheduleReadTimezone = "America/Miquelon"
-	ScheduleReadTimezoneAmericaMoncton                 ScheduleReadTimezone = "America/Moncton"
-	ScheduleReadTimezoneAmericaMonterrey               ScheduleReadTimezone = "America/Monterrey"
-	ScheduleReadTimezoneAmericaMontevideo              ScheduleReadTimezone = "America/Montevideo"
-	ScheduleReadTimezoneAmericaMontreal                ScheduleReadTimezone = "America/Montreal"
-	ScheduleReadTimezoneAmericaMontserrat              ScheduleReadTimezone = "America/Montserrat"
-	ScheduleReadTimezoneAmericaNassau                  ScheduleReadTimezone = "America/Nassau"
-	ScheduleReadTimezoneAmericaNewYork                 ScheduleReadTimezone = "America/New_York"
-	ScheduleReadTimezoneAmericaNipigon                 ScheduleReadTimezone = "America/Nipigon"
-	ScheduleReadTimezoneAmericaNome                    ScheduleReadTimezone = "America/Nome"
-	ScheduleReadTimezoneAmericaNoronha                 ScheduleReadTimezone = "America/Noronha"
-	ScheduleReadTimezoneAmericaNorthDakotaBeulah       ScheduleReadTimezone = "America/North_Dakota/Beulah"
-	ScheduleReadTimezoneAmericaNorthDakotaCenter       ScheduleReadTimezone = "America/North_Dakota/Center"
-	ScheduleReadTimezoneAmericaNorthDakotaNewSalem     ScheduleReadTimezone = "America/North_Dakota/New_Salem"
-	ScheduleReadTimezoneAmericaNuuk                    ScheduleReadTimezone = "America/Nuuk"
-	ScheduleReadTimezoneAmericaOjinaga                 ScheduleReadTimezone = "America/Ojinaga"
-	ScheduleReadTimezoneAmericaPanama                  ScheduleReadTimezone = "America/Panama"
-	ScheduleReadTimezoneAmericaPangnirtung             ScheduleReadTimezone = "America/Pangnirtung"
-	ScheduleReadTimezoneAmericaParamaribo              ScheduleReadTimezone = "America/Paramaribo"
-	ScheduleReadTimezoneAmericaPhoenix                 ScheduleReadTimezone = "America/Phoenix"
-	ScheduleReadTimezoneAmericaPortAuPrince            ScheduleReadTimezone = "America/Port-au-Prince"
-	ScheduleReadTimezoneAmericaPortOfSpain             ScheduleReadTimezone = "America/Port_of_Spain"
-	ScheduleReadTimezoneAmericaPortoAcre               ScheduleReadTimezone = "America/Porto_Acre"
-	ScheduleReadTimezoneAmericaPortoVelho              ScheduleReadTimezone = "America/Porto_Velho"
-	ScheduleReadTimezoneAmericaPuertoRico              ScheduleReadTimezone = "America/Puerto_Rico"
-	ScheduleReadTimezoneAmericaPuntaArenas             ScheduleReadTimezone = "America/Punta_Arenas"
-	ScheduleReadTimezoneAmericaRainyRiver              ScheduleReadTimezone = "America/Rainy_River"
-	ScheduleReadTimezoneAmericaRankinInlet             ScheduleReadTimezone = "America/Rankin_Inlet"
-	ScheduleReadTimezoneAmericaRecife                  ScheduleReadTimezone = "America/Recife"
-	ScheduleReadTimezoneAmericaRegina                  ScheduleReadTimezone = "America/Regina"
-	ScheduleReadTimezoneAmericaResolute                ScheduleReadTimezone = "America/Resolute"
-	ScheduleReadTimezoneAmericaRioBranco               ScheduleReadTimezone = "America/Rio_Branco"
-	ScheduleReadTimezoneAmericaRosario                 ScheduleReadTimezone = "America/Rosario"
-	ScheduleReadTimezoneAmericaSantaIsabel             ScheduleReadTimezone = "America/Santa_Isabel"
-	ScheduleReadTimezoneAmericaSantarem                ScheduleReadTimezone = "America/Santarem"
-	ScheduleReadTimezoneAmericaSantiago                ScheduleReadTimezone = "America/Santiago"
-	ScheduleReadTimezoneAmericaSantoDomingo            ScheduleReadTimezone = "America/Santo_Domingo"
-	ScheduleReadTimezoneAmericaSaoPaulo                ScheduleReadTimezone = "America/Sao_Paulo"
-	ScheduleReadTimezoneAmericaScoresbysund            ScheduleReadTimezone = "America/Scoresbysund"
-	ScheduleReadTimezoneAmericaShiprock                ScheduleReadTimezone = "America/Shiprock"
-	ScheduleReadTimezoneAmericaSitka                   ScheduleReadTimezone = "America/Sitka"
-	ScheduleReadTimezoneAmericaStBarthelemy            ScheduleReadTimezone = "America/St_Barthelemy"
-	ScheduleReadTimezoneAmericaStJohns                 ScheduleReadTimezone = "America/St_Johns"
-	ScheduleReadTimezoneAmericaStKitts                 ScheduleReadTimezone = "America/St_Kitts"
-	ScheduleReadTimezoneAmericaStLucia                 ScheduleReadTimezone = "America/St_Lucia"
-	ScheduleReadTimezoneAmericaStThomas                ScheduleReadTimezone = "America/St_Thomas"
-	ScheduleReadTimezoneAmericaStVincent               ScheduleReadTimezone = "America/St_Vincent"
-	ScheduleReadTimezoneAmericaSwiftCurrent            ScheduleReadTimezone = "America/Swift_Current"
-	ScheduleReadTimezoneAmericaTegucigalpa             ScheduleReadTimezone = "America/Tegucigalpa"
-	ScheduleReadTimezoneAmericaThule                   ScheduleReadTimezone = "America/Thule"
-	ScheduleReadTimezoneAmericaThunderBay              ScheduleReadTimezone = "America/Thunder_Bay"
-	ScheduleReadTimezoneAmericaTijuana                 ScheduleReadTimezone = "America/Tijuana"
-	ScheduleReadTimezoneAmericaToronto                 ScheduleReadTimezone = "America/Toronto"
-	ScheduleReadTimezoneAmericaTortola                 ScheduleReadTimezone = "America/Tortola"
-	ScheduleReadTimezoneAmericaVancouver               ScheduleReadTimezone = "America/Vancouver"
-	ScheduleReadTimezoneAmericaVirgin                  ScheduleReadTimezone = "America/Virgin"
-	ScheduleReadTimezoneAmericaWhitehorse              ScheduleReadTimezone = "America/Whitehorse"
-	ScheduleReadTimezoneAmericaWinnipeg                ScheduleReadTimezone = "America/Winnipeg"
-	ScheduleReadTimezoneAmericaYakutat                 ScheduleReadTimezone = "America/Yakutat"
-	ScheduleReadTimezoneAmericaYellowknife             ScheduleReadTimezone = "America/Yellowknife"
-	ScheduleReadTimezoneAntarcticaCasey                ScheduleReadTimezone = "Antarctica/Casey"
-	ScheduleReadTimezoneAntarcticaDavis                ScheduleReadTimezone = "Antarctica/Davis"
-	ScheduleReadTimezoneAntarcticaDumontDUrville       ScheduleReadTimezone = "Antarctica/DumontDUrville"
-	ScheduleReadTimezoneAntarcticaMacquarie            ScheduleReadTimezone = "Antarctica/Macquarie"
-	ScheduleReadTimezoneAntarcticaMawson               ScheduleReadTimezone = "Antarctica/Mawson"
-	ScheduleReadTimezoneAntarcticaMcMurdo              ScheduleReadTimezone = "Antarctica/McMurdo"
-	ScheduleReadTimezoneAntarcticaPalmer               ScheduleReadTimezone = "Antarctica/Palmer"
-	ScheduleReadTimezoneAntarcticaRothera              ScheduleReadTimezone = "Antarctica/Rothera"
-	ScheduleReadTimezoneAntarcticaSouthPole            ScheduleReadTimezone = "Antarctica/South_Pole"
-	ScheduleReadTimezoneAntarcticaSyowa                ScheduleReadTimezone = "Antarctica/Syowa"
-	ScheduleReadTimezoneAntarcticaTroll                ScheduleReadTimezone = "Antarctica/Troll"
-	ScheduleReadTimezoneAntarcticaVostok               ScheduleReadTimezone = "Antarctica/Vostok"
-	ScheduleReadTimezoneArcticLongyearbyen             ScheduleReadTimezone = "Arctic/Longyearbyen"
-	ScheduleReadTimezoneAsiaAden                       ScheduleReadTimezone = "Asia/Aden"
-	ScheduleReadTimezoneAsiaAlmaty                     ScheduleReadTimezone = "Asia/Almaty"
-	ScheduleReadTimezoneAsiaAmman                      ScheduleReadTimezone = "Asia/Amman"
-	ScheduleReadTimezoneAsiaAnadyr                     ScheduleReadTimezone = "Asia/Anadyr"
-	ScheduleReadTimezoneAsiaAqtau                      ScheduleReadTimezone = "Asia/Aqtau"
-	ScheduleReadTimezoneAsiaAqtobe                     ScheduleReadTimezone = "Asia/Aqtobe"
-	ScheduleReadTimezoneAsiaAshgabat                   ScheduleReadTimezone = "Asia/Ashgabat"
-	ScheduleReadTimezoneAsiaAshkhabad                  ScheduleReadTimezone = "Asia/Ashkhabad"
-	ScheduleReadTimezoneAsiaAtyrau                     ScheduleReadTimezone = "Asia/Atyrau"
-	ScheduleReadTimezoneAsiaBaghdad                    ScheduleReadTimezone = "Asia/Baghdad"
-	ScheduleReadTimezoneAsiaBahrain                    ScheduleReadTimezone = "Asia/Bahrain"
-	ScheduleReadTimezoneAsiaBaku                       ScheduleReadTimezone = "Asia/Baku"
-	ScheduleReadTimezoneAsiaBangkok                    ScheduleReadTimezone = "Asia/Bangkok"
-	ScheduleReadTimezoneAsiaBarnaul                    ScheduleReadTimezone = "Asia/Barnaul"
-	ScheduleReadTimezoneAsiaBeirut                     ScheduleReadTimezone = "Asia/Beirut"
-	ScheduleReadTimezoneAsiaBishkek                    ScheduleReadTimezone = "Asia/Bishkek"
-	ScheduleReadTimezoneAsiaBrunei                     ScheduleReadTimezone = "Asia/Brunei"
-	ScheduleReadTimezoneAsiaCalcutta                   ScheduleReadTimezone = "Asia/Calcutta"
-	ScheduleReadTimezoneAsiaChita                      ScheduleReadTimezone = "Asia/Chita"
-	ScheduleReadTimezoneAsiaChoibalsan                 ScheduleReadTimezone = "Asia/Choibalsan"
-	ScheduleReadTimezoneAsiaChongqing                  ScheduleReadTimezone = "Asia/Chongqing"
-	ScheduleReadTimezoneAsiaChungking                  ScheduleReadTimezone = "Asia/Chungking"
-	ScheduleReadTimezoneAsiaColombo                    ScheduleReadTimezone = "Asia/Colombo"
-	ScheduleReadTimezoneAsiaDacca                      ScheduleReadTimezone = "Asia/Dacca"
-	ScheduleReadTimezoneAsiaDamascus                   ScheduleReadTimezone = "Asia/Damascus"
-	ScheduleReadTimezoneAsiaDhaka                      ScheduleReadTimezone = "Asia/Dhaka"
-	ScheduleReadTimezoneAsiaDili                       ScheduleReadTimezone = "Asia/Dili"
-	ScheduleReadTimezoneAsiaDubai                      ScheduleReadTimezone = "Asia/Dubai"
-	ScheduleReadTimezoneAsiaDushanbe                   ScheduleReadTimezone = "Asia/Dushanbe"
-	ScheduleReadTimezoneAsiaFamagusta                  ScheduleReadTimezone = "Asia/Famagusta"
-	ScheduleReadTimezoneAsiaGaza                       ScheduleReadTimezone = "Asia/Gaza"
-	ScheduleReadTimezoneAsiaHarbin                     ScheduleReadTimezone = "Asia/Harbin"
-	ScheduleReadTimezoneAsiaHebron                     ScheduleReadTimezone = "Asia/Hebron"
-	ScheduleReadTimezoneAsiaHoChiMinh                  ScheduleReadTimezone = "Asia/Ho_Chi_Minh"
-	ScheduleReadTimezoneAsiaHongKong                   ScheduleReadTimezone = "Asia/Hong_Kong"
-	ScheduleReadTimezoneAsiaHovd                       ScheduleReadTimezone = "Asia/Hovd"
-	ScheduleReadTimezoneAsiaIrkutsk                    ScheduleReadTimezone = "Asia/Irkutsk"
-	ScheduleReadTimezoneAsiaIstanbul                   ScheduleReadTimezone = "Asia/Istanbul"
-	ScheduleReadTimezoneAsiaJakarta                    ScheduleReadTimezone = "Asia/Jakarta"
-	ScheduleReadTimezoneAsiaJayapura                   ScheduleReadTimezone = "Asia/Jayapura"
-	ScheduleReadTimezoneAsiaJerusalem                  ScheduleReadTimezone = "Asia/Jerusalem"
-	ScheduleReadTimezoneAsiaKabul                      ScheduleReadTimezone = "Asia/Kabul"
-	ScheduleReadTimezoneAsiaKamchatka                  ScheduleReadTimezone = "Asia/Kamchatka"
-	ScheduleReadTimezoneAsiaKarachi                    ScheduleReadTimezone = "Asia/Karachi"
-	ScheduleReadTimezoneAsiaKashgar                    ScheduleReadTimezone = "Asia/Kashgar"
-	ScheduleReadTimezoneAsiaKathmandu                  ScheduleReadTimezone = "Asia/Kathmandu"
-	ScheduleReadTimezoneAsiaKatmandu                   ScheduleReadTimezone = "Asia/Katmandu"
-	ScheduleReadTimezoneAsiaKhandyga                   ScheduleReadTimezone = "Asia/Khandyga"
-	ScheduleReadTimezoneAsiaKolkata                    ScheduleReadTimezone = "Asia/Kolkata"
-	ScheduleReadTimezoneAsiaKrasnoyarsk                ScheduleReadTimezone = "Asia/Krasnoyarsk"
-	ScheduleReadTimezoneAsiaKualaLumpur                ScheduleReadTimezone = "Asia/Kuala_Lumpur"
-	ScheduleReadTimezoneAsiaKuching                    ScheduleReadTimezone = "Asia/Kuching"
-	ScheduleReadTimezoneAsiaKuwait                     ScheduleReadTimezone = "Asia/Kuwait"
-	ScheduleReadTimezoneAsiaMacao                      ScheduleReadTimezone = "Asia/Macao"
-	ScheduleReadTimezoneAsiaMacau                      ScheduleReadTimezone = "Asia/Macau"
-	ScheduleReadTimezoneAsiaMagadan                    ScheduleReadTimezone = "Asia/Magadan"
-	ScheduleReadTimezoneAsiaMakassar                   ScheduleReadTimezone = "Asia/Makassar"
-	ScheduleReadTimezoneAsiaManila                     ScheduleReadTimezone = "Asia/Manila"
-	ScheduleReadTimezoneAsiaMuscat                     ScheduleReadTimezone = "Asia/Muscat"
-	ScheduleReadTimezoneAsiaNicosia                    ScheduleReadTimezone = "Asia/Nicosia"
-	ScheduleReadTimezoneAsiaNovokuznetsk               ScheduleReadTimezone = "Asia/Novokuznetsk"
-	ScheduleReadTimezoneAsiaNovosibirsk                ScheduleReadTimezone = "Asia/Novosibirsk"
-	ScheduleReadTimezoneAsiaOmsk                       ScheduleReadTimezone = "Asia/Omsk"
-	ScheduleReadTimezoneAsiaOral                       ScheduleReadTimezone = "Asia/Oral"
-	ScheduleReadTimezoneAsiaPhnomPenh                  ScheduleReadTimezone = "Asia/Phnom_Penh"
-	ScheduleReadTimezoneAsiaPontianak                  ScheduleReadTimezone = "Asia/Pontianak"
-	ScheduleReadTimezoneAsiaPyongyang                  ScheduleReadTimezone = "Asia/Pyongyang"
-	ScheduleReadTimezoneAsiaQatar                      ScheduleReadTimezone = "Asia/Qatar"
-	ScheduleReadTimezoneAsiaQostanay                   ScheduleReadTimezone = "Asia/Qostanay"
-	ScheduleReadTimezoneAsiaQyzylorda                  ScheduleReadTimezone = "Asia/Qyzylorda"
-	ScheduleReadTimezoneAsiaRangoon                    ScheduleReadTimezone = "Asia/Rangoon"
-	ScheduleReadTimezoneAsiaRiyadh                     ScheduleReadTimezone = "Asia/Riyadh"
-	ScheduleReadTimezoneAsiaSaigon                     ScheduleReadTimezone = "Asia/Saigon"
-	ScheduleReadTimezoneAsiaSakhalin                   ScheduleReadTimezone = "Asia/Sakhalin"
-	ScheduleReadTimezoneAsiaSamarkand                  ScheduleReadTimezone = "Asia/Samarkand"
-	ScheduleReadTimezoneAsiaSeoul                      ScheduleReadTimezone = "Asia/Seoul"
-	ScheduleReadTimezoneAsiaShanghai                   ScheduleReadTimezone = "Asia/Shanghai"
-	ScheduleReadTimezoneAsiaSingapore                  ScheduleReadTimezone = "Asia/Singapore"
-	ScheduleReadTimezoneAsiaSrednekolymsk              ScheduleReadTimezone = "Asia/Srednekolymsk"
-	ScheduleReadTimezoneAsiaTaipei                     ScheduleReadTimezone = "Asia/Taipei"
-	ScheduleReadTimezoneAsiaTashkent                   ScheduleReadTimezone = "Asia/Tashkent"
-	ScheduleReadTimezoneAsiaTbilisi                    ScheduleReadTimezone = "Asia/Tbilisi"
-	ScheduleReadTimezoneAsiaTehran                     ScheduleReadTimezone = "Asia/Tehran"
-	ScheduleReadTimezoneAsiaTelAviv                    ScheduleReadTimezone = "Asia/Tel_Aviv"
-	ScheduleReadTimezoneAsiaThimbu                     ScheduleReadTimezone = "Asia/Thimbu"
-	ScheduleReadTimezoneAsiaThimphu                    ScheduleReadTimezone = "Asia/Thimphu"
-	ScheduleReadTimezoneAsiaTokyo                      ScheduleReadTimezone = "Asia/Tokyo"
-	ScheduleReadTimezoneAsiaTomsk                      ScheduleReadTimezone = "Asia/Tomsk"
-	ScheduleReadTimezoneAsiaUjungPandang               ScheduleReadTimezone = "Asia/Ujung_Pandang"
-	ScheduleReadTimezoneAsiaUlaanbaatar                ScheduleReadTimezone = "Asia/Ulaanbaatar"
-	ScheduleReadTimezoneAsiaUlanBator                  ScheduleReadTimezone = "Asia/Ulan_Bator"
-	ScheduleReadTimezoneAsiaUrumqi                     ScheduleReadTimezone = "Asia/Urumqi"
-	ScheduleReadTimezoneAsiaUstNera                    ScheduleReadTimezone = "Asia/Ust-Nera"
-	ScheduleReadTimezoneAsiaVientiane                  ScheduleReadTimezone = "Asia/Vientiane"
-	ScheduleReadTimezoneAsiaVladivostok                ScheduleReadTimezone = "Asia/Vladivostok"
-	ScheduleReadTimezoneAsiaYakutsk                    ScheduleReadTimezone = "Asia/Yakutsk"
-	ScheduleReadTimezoneAsiaYangon                     ScheduleReadTimezone = "Asia/Yangon"
-	ScheduleReadTimezoneAsiaYekaterinburg              ScheduleReadTimezone = "Asia/Yekaterinburg"
-	ScheduleReadTimezoneAsiaYerevan                    ScheduleReadTimezone = "Asia/Yerevan"
-	ScheduleReadTimezoneAtlanticAzores                 ScheduleReadTimezone = "Atlantic/Azores"
-	ScheduleReadTimezoneAtlanticBermuda                ScheduleReadTimezone = "Atlantic/Bermuda"
-	ScheduleReadTimezoneAtlanticCanary                 ScheduleReadTimezone = "Atlantic/Canary"
-	ScheduleReadTimezoneAtlanticCapeVerde              ScheduleReadTimezone = "Atlantic/Cape_Verde"
-	ScheduleReadTimezoneAtlanticFaeroe                 ScheduleReadTimezone = "Atlantic/Faeroe"
-	ScheduleReadTimezoneAtlanticFaroe                  ScheduleReadTimezone = "Atlantic/Faroe"
-	ScheduleReadTimezoneAtlanticJanMayen               ScheduleReadTimezone = "Atlantic/Jan_Mayen"
-	ScheduleReadTimezoneAtlanticMadeira                ScheduleReadTimezone = "Atlantic/Madeira"
-	ScheduleReadTimezoneAtlanticReykjavik              ScheduleReadTimezone = "Atlantic/Reykjavik"
-	ScheduleReadTimezoneAtlanticSouthGeorgia           ScheduleReadTimezone = "Atlantic/South_Georgia"
-	ScheduleReadTimezoneAtlanticStHelena               ScheduleReadTimezone = "Atlantic/St_Helena"
-	ScheduleReadTimezoneAtlanticStanley                ScheduleReadTimezone = "Atlantic/Stanley"
-	ScheduleReadTimezoneAustraliaACT                   ScheduleReadTimezone = "Australia/ACT"
-	ScheduleReadTimezoneAustraliaAdelaide              ScheduleReadTimezone = "Australia/Adelaide"
-	ScheduleReadTimezoneAustraliaBrisbane              ScheduleReadTimezone = "Australia/Brisbane"
-	ScheduleReadTimezoneAustraliaBrokenHill            ScheduleReadTimezone = "Australia/Broken_Hill"
-	ScheduleReadTimezoneAustraliaCanberra              ScheduleReadTimezone = "Australia/Canberra"
-	ScheduleReadTimezoneAustraliaCurrie                ScheduleReadTimezone = "Australia/Currie"
-	ScheduleReadTimezoneAustraliaDarwin                ScheduleReadTimezone = "Australia/Darwin"
-	ScheduleReadTimezoneAustraliaEucla                 ScheduleReadTimezone = "Australia/Eucla"
-	ScheduleReadTimezoneAustraliaHobart                ScheduleReadTimezone = "Australia/Hobart"
-	ScheduleReadTimezoneAustraliaLHI                   ScheduleReadTimezone = "Australia/LHI"
-	ScheduleReadTimezoneAustraliaLindeman              ScheduleReadTimezone = "Australia/Lindeman"
-	ScheduleReadTimezoneAustraliaLordHowe              ScheduleReadTimezone = "Australia/Lord_Howe"
-	ScheduleReadTimezoneAustraliaMelbourne             ScheduleReadTimezone = "Australia/Melbourne"
-	ScheduleReadTimezoneAustraliaNSW                   ScheduleReadTimezone = "Australia/NSW"
-	ScheduleReadTimezoneAustraliaNorth                 ScheduleReadTimezone = "Australia/North"
-	ScheduleReadTimezoneAustraliaPerth                 ScheduleReadTimezone = "Australia/Perth"
-	ScheduleReadTimezoneAustraliaQueensland            ScheduleReadTimezone = "Australia/Queensland"
-	ScheduleReadTimezoneAustraliaSouth                 ScheduleReadTimezone = "Australia/South"
-	ScheduleReadTimezoneAustraliaSydney                ScheduleReadTimezone = "Australia/Sydney"
-	ScheduleReadTimezoneAustraliaTasmania              ScheduleReadTimezone = "Australia/Tasmania"
-	ScheduleReadTimezoneAustraliaVictoria              ScheduleReadTimezone = "Australia/Victoria"
-	ScheduleReadTimezoneAustraliaWest                  ScheduleReadTimezone = "Australia/West"
-	ScheduleReadTimezoneAustraliaYancowinna            ScheduleReadTimezone = "Australia/Yancowinna"
-	ScheduleReadTimezoneBrazilAcre                     ScheduleReadTimezone = "Brazil/Acre"
-	ScheduleReadTimezoneBrazilDeNoronha                ScheduleReadTimezone = "Brazil/DeNoronha"
-	ScheduleReadTimezoneBrazilEast                     ScheduleReadTimezone = "Brazil/East"
-	ScheduleReadTimezoneBrazilWest                     ScheduleReadTimezone = "Brazil/West"
-	ScheduleReadTimezoneCET                            ScheduleReadTimezone = "CET"
-	ScheduleReadTimezoneCST6CDT                        ScheduleReadTimezone = "CST6CDT"
-	ScheduleReadTimezoneCanadaAtlantic                 ScheduleReadTimezone = "Canada/Atlantic"
-	ScheduleReadTimezoneCanadaCentral                  ScheduleReadTimezone = "Canada/Central"
-	ScheduleReadTimezoneCanadaEastern                  ScheduleReadTimezone = "Canada/Eastern"
-	ScheduleReadTimezoneCanadaMountain                 ScheduleReadTimezone = "Canada/Mountain"
-	ScheduleReadTimezoneCanadaNewfoundland             ScheduleReadTimezone = "Canada/Newfoundland"
-	ScheduleReadTimezoneCanadaPacific                  ScheduleReadTimezone = "Canada/Pacific"
-	ScheduleReadTimezoneCanadaSaskatchewan             ScheduleReadTimezone = "Canada/Saskatchewan"
-	ScheduleReadTimezoneCanadaYukon                    ScheduleReadTimezone = "Canada/Yukon"
-	ScheduleReadTimezoneChileContinental               ScheduleReadTimezone = "Chile/Continental"
-	ScheduleReadTimezoneChileEasterIsland              ScheduleReadTimezone = "Chile/EasterIsland"
-	ScheduleReadTimezoneCuba                           ScheduleReadTimezone = "Cuba"
-	ScheduleReadTimezoneEET                            ScheduleReadTimezone = "EET"
-	ScheduleReadTimezoneEST                            ScheduleReadTimezone = "EST"
-	ScheduleReadTimezoneEST5EDT                        ScheduleReadTimezone = "EST5EDT"
-	ScheduleReadTimezoneEgypt                          ScheduleReadTimezone = "Egypt"
-	ScheduleReadTimezoneEire                           ScheduleReadTimezone = "Eire"
-	ScheduleReadTimezoneEtcGMT                         ScheduleReadTimezone = "Etc/GMT"
-	ScheduleReadTimezoneEtcGMT0                        ScheduleReadTimezone = "Etc/GMT+0"
-	ScheduleReadTimezoneEtcGMT01                       ScheduleReadTimezone = "Etc/GMT-0"
-	ScheduleReadTimezoneEtcGMT02                       ScheduleReadTimezone = "Etc/GMT0"
-	ScheduleReadTimezoneEtcGMT1                        ScheduleReadTimezone = "Etc/GMT+1"
-	ScheduleReadTimezoneEtcGMT10                       ScheduleReadTimezone = "Etc/GMT+10"
-	ScheduleReadTimezoneEtcGMT101                      ScheduleReadTimezone = "Etc/GMT-10"
-	ScheduleReadTimezoneEtcGMT11                       ScheduleReadTimezone = "Etc/GMT+11"
-	ScheduleReadTimezoneEtcGMT111                      ScheduleReadTimezone = "Etc/GMT-11"
-	ScheduleReadTimezoneEtcGMT12                       ScheduleReadTimezone = "Etc/GMT+12"
-	ScheduleReadTimezoneEtcGMT121                      ScheduleReadTimezone = "Etc/GMT-12"
-	ScheduleReadTimezoneEtcGMT13                       ScheduleReadTimezone = "Etc/GMT-13"
-	ScheduleReadTimezoneEtcGMT14                       ScheduleReadTimezone = "Etc/GMT-14"
-	ScheduleReadTimezoneEtcGMT15                       ScheduleReadTimezone = "Etc/GMT-1"
-	ScheduleReadTimezoneEtcGMT2                        ScheduleReadTimezone = "Etc/GMT+2"
-	ScheduleReadTimezoneEtcGMT21                       ScheduleReadTimezone = "Etc/GMT-2"
-	ScheduleReadTimezoneEtcGMT3                        ScheduleReadTimezone = "Etc/GMT+3"
-	ScheduleReadTimezoneEtcGMT31                       ScheduleReadTimezone = "Etc/GMT-3"
-	ScheduleReadTimezoneEtcGMT4                        ScheduleReadTimezone = "Etc/GMT+4"
-	ScheduleReadTimezoneEtcGMT41                       ScheduleReadTimezone = "Etc/GMT-4"
-	ScheduleReadTimezoneEtcGMT5                        ScheduleReadTimezone = "Etc/GMT+5"
-	ScheduleReadTimezoneEtcGMT51                       ScheduleReadTimezone = "Etc/GMT-5"
-	ScheduleReadTimezoneEtcGMT6                        ScheduleReadTimezone = "Etc/GMT+6"
-	ScheduleReadTimezoneEtcGMT61                       ScheduleReadTimezone = "Etc/GMT-6"
-	ScheduleReadTimezoneEtcGMT7                        ScheduleReadTimezone = "Etc/GMT+7"
-	ScheduleReadTimezoneEtcGMT71                       ScheduleReadTimezone = "Etc/GMT-7"
-	ScheduleReadTimezoneEtcGMT8                        ScheduleReadTimezone = "Etc/GMT+8"
-	ScheduleReadTimezoneEtcGMT81                       ScheduleReadTimezone = "Etc/GMT-8"
-	ScheduleReadTimezoneEtcGMT9                        ScheduleReadTimezone = "Etc/GMT+9"
-	ScheduleReadTimezoneEtcGMT91                       ScheduleReadTimezone = "Etc/GMT-9"
-	ScheduleReadTimezoneEtcGreenwich                   ScheduleReadTimezone = "Etc/Greenwich"
-	ScheduleReadTimezoneEtcUCT                         ScheduleReadTimezone = "Etc/UCT"
-	ScheduleReadTimezoneEtcUTC                         ScheduleReadTimezone = "Etc/UTC"
-	ScheduleReadTimezoneEtcUniversal                   ScheduleReadTimezone = "Etc/Universal"
-	ScheduleReadTimezoneEtcZulu                        ScheduleReadTimezone = "Etc/Zulu"
-	ScheduleReadTimezoneEuropeAmsterdam                ScheduleReadTimezone = "Europe/Amsterdam"
-	ScheduleReadTimezoneEuropeAndorra                  ScheduleReadTimezone = "Europe/Andorra"
-	ScheduleReadTimezoneEuropeAstrakhan                ScheduleReadTimezone = "Europe/Astrakhan"
-	ScheduleReadTimezoneEuropeAthens                   ScheduleReadTimezone = "Europe/Athens"
-	ScheduleReadTimezoneEuropeBelfast                  ScheduleReadTimezone = "Europe/Belfast"
-	ScheduleReadTimezoneEuropeBelgrade                 ScheduleReadTimezone = "Europe/Belgrade"
-	ScheduleReadTimezoneEuropeBerlin                   ScheduleReadTimezone = "Europe/Berlin"
-	ScheduleReadTimezoneEuropeBratislava               ScheduleReadTimezone = "Europe/Bratislava"
-	ScheduleReadTimezoneEuropeBrussels                 ScheduleReadTimezone = "Europe/Brussels"
-	ScheduleReadTimezoneEuropeBucharest                ScheduleReadTimezone = "Europe/Bucharest"
-	ScheduleReadTimezoneEuropeBudapest                 ScheduleReadTimezone = "Europe/Budapest"
-	ScheduleReadTimezoneEuropeBusingen                 ScheduleReadTimezone = "Europe/Busingen"
-	ScheduleReadTimezoneEuropeChisinau                 ScheduleReadTimezone = "Europe/Chisinau"
-	ScheduleReadTimezoneEuropeCopenhagen               ScheduleReadTimezone = "Europe/Copenhagen"
-	ScheduleReadTimezoneEuropeDublin                   ScheduleReadTimezone = "Europe/Dublin"
-	ScheduleReadTimezoneEuropeGibraltar                ScheduleReadTimezone = "Europe/Gibraltar"
-	ScheduleReadTimezoneEuropeGuernsey                 ScheduleReadTimezone = "Europe/Guernsey"
-	ScheduleReadTimezoneEuropeHelsinki                 ScheduleReadTimezone = "Europe/Helsinki"
-	ScheduleReadTimezoneEuropeIsleOfMan                ScheduleReadTimezone = "Europe/Isle_of_Man"
-	ScheduleReadTimezoneEuropeIstanbul                 ScheduleReadTimezone = "Europe/Istanbul"
-	ScheduleReadTimezoneEuropeJersey                   ScheduleReadTimezone = "Europe/Jersey"
-	ScheduleReadTimezoneEuropeKaliningrad              ScheduleReadTimezone = "Europe/Kaliningrad"
-	ScheduleReadTimezoneEuropeKiev                     ScheduleReadTimezone = "Europe/Kiev"
-	ScheduleReadTimezoneEuropeKirov                    ScheduleReadTimezone = "Europe/Kirov"
-	ScheduleReadTimezoneEuropeKyiv                     ScheduleReadTimezone = "Europe/Kyiv"
-	ScheduleReadTimezoneEuropeLisbon                   ScheduleReadTimezone = "Europe/Lisbon"
-	ScheduleReadTimezoneEuropeLjubljana                ScheduleReadTimezone = "Europe/Ljubljana"
-	ScheduleReadTimezoneEuropeLondon                   ScheduleReadTimezone = "Europe/London"
-	ScheduleReadTimezoneEuropeLuxembourg               ScheduleReadTimezone = "Europe/Luxembourg"
-	ScheduleReadTimezoneEuropeMadrid                   ScheduleReadTimezone = "Europe/Madrid"
-	ScheduleReadTimezoneEuropeMalta                    ScheduleReadTimezone = "Europe/Malta"
-	ScheduleReadTimezoneEuropeMariehamn                ScheduleReadTimezone = "Europe/Mariehamn"
-	ScheduleReadTimezoneEuropeMinsk                    ScheduleReadTimezone = "Europe/Minsk"
-	ScheduleReadTimezoneEuropeMonaco                   ScheduleReadTimezone = "Europe/Monaco"
-	ScheduleReadTimezoneEuropeMoscow                   ScheduleReadTimezone = "Europe/Moscow"
-	ScheduleReadTimezoneEuropeNicosia                  ScheduleReadTimezone = "Europe/Nicosia"
-	ScheduleReadTimezoneEuropeOslo                     ScheduleReadTimezone = "Europe/Oslo"
-	ScheduleReadTimezoneEuropeParis                    ScheduleReadTimezone = "Europe/Paris"
-	ScheduleReadTimezoneEuropePodgorica                ScheduleReadTimezone = "Europe/Podgorica"
-	ScheduleReadTimezoneEuropePrague                   ScheduleReadTimezone = "Europe/Prague"
-	ScheduleReadTimezoneEuropeRiga                     ScheduleReadTimezone = "Europe/Riga"
-	ScheduleReadTimezoneEuropeRome                     ScheduleReadTimezone = "Europe/Rome"
-	ScheduleReadTimezoneEuropeSamara                   ScheduleReadTimezone = "Europe/Samara"
-	ScheduleReadTimezoneEuropeSanMarino                ScheduleReadTimezone = "Europe/San_Marino"
-	ScheduleReadTimezoneEuropeSarajevo                 ScheduleReadTimezone = "Europe/Sarajevo"
-	ScheduleReadTimezoneEuropeSaratov                  ScheduleReadTimezone = "Europe/Saratov"
-	ScheduleReadTimezoneEuropeSimferopol               ScheduleReadTimezone = "Europe/Simferopol"
-	ScheduleReadTimezoneEuropeSkopje                   ScheduleReadTimezone = "Europe/Skopje"
-	ScheduleReadTimezoneEuropeSofia                    ScheduleReadTimezone = "Europe/Sofia"
-	ScheduleReadTimezoneEuropeStockholm                ScheduleReadTimezone = "Europe/Stockholm"
-	ScheduleReadTimezoneEuropeTallinn                  ScheduleReadTimezone = "Europe/Tallinn"
-	ScheduleReadTimezoneEuropeTirane                   ScheduleReadTimezone = "Europe/Tirane"
-	ScheduleReadTimezoneEuropeTiraspol                 ScheduleReadTimezone = "Europe/Tiraspol"
-	ScheduleReadTimezoneEuropeUlyanovsk                ScheduleReadTimezone = "Europe/Ulyanovsk"
-	ScheduleReadTimezoneEuropeUzhgorod                 ScheduleReadTimezone = "Europe/Uzhgorod"
-	ScheduleReadTimezoneEuropeVaduz                    ScheduleReadTimezone = "Europe/Vaduz"
-	ScheduleReadTimezoneEuropeVatican                  ScheduleReadTimezone = "Europe/Vatican"
-	ScheduleReadTimezoneEuropeVienna                   ScheduleReadTimezone = "Europe/Vienna"
-	ScheduleReadTimezoneEuropeVilnius                  ScheduleReadTimezone = "Europe/Vilnius"
-	ScheduleReadTimezoneEuropeVolgograd                ScheduleReadTimezone = "Europe/Volgograd"
-	ScheduleReadTimezoneEuropeWarsaw                   ScheduleReadTimezone = "Europe/Warsaw"
-	ScheduleReadTimezoneEuropeZagreb                   ScheduleReadTimezone = "Europe/Zagreb"
-	ScheduleReadTimezoneEuropeZaporozhye               ScheduleReadTimezone = "Europe/Zaporozhye"
-	ScheduleReadTimezoneEuropeZurich                   ScheduleReadTimezone = "Europe/Zurich"
-	ScheduleReadTimezoneFactory                        ScheduleReadTimezone = "Factory"
-	ScheduleReadTimezoneGB                             ScheduleReadTimezone = "GB"
-	ScheduleReadTimezoneGBEire                         ScheduleReadTimezone = "GB-Eire"
-	ScheduleReadTimezoneGMT                            ScheduleReadTimezone = "GMT"
-	ScheduleReadTimezoneGMT0                           ScheduleReadTimezone = "GMT+0"
-	ScheduleReadTimezoneGMT01                          ScheduleReadTimezone = "GMT-0"
-	ScheduleReadTimezoneGMT02                          ScheduleReadTimezone = "GMT0"
-	ScheduleReadTimezoneGreenwich                      ScheduleReadTimezone = "Greenwich"
-	ScheduleReadTimezoneHST                            ScheduleReadTimezone = "HST"
-	ScheduleReadTimezoneHongkong                       ScheduleReadTimezone = "Hongkong"
-	ScheduleReadTimezoneIceland                        ScheduleReadTimezone = "Iceland"
-	ScheduleReadTimezoneIndianAntananarivo             ScheduleReadTimezone = "Indian/Antananarivo"
-	ScheduleReadTimezoneIndianChagos                   ScheduleReadTimezone = "Indian/Chagos"
-	ScheduleReadTimezoneIndianChristmas                ScheduleReadTimezone = "Indian/Christmas"
-	ScheduleReadTimezoneIndianCocos                    ScheduleReadTimezone = "Indian/Cocos"
-	ScheduleReadTimezoneIndianComoro                   ScheduleReadTimezone = "Indian/Comoro"
-	ScheduleReadTimezoneIndianKerguelen                ScheduleReadTimezone = "Indian/Kerguelen"
-	ScheduleReadTimezoneIndianMahe                     ScheduleReadTimezone = "Indian/Mahe"
-	ScheduleReadTimezoneIndianMaldives                 ScheduleReadTimezone = "Indian/Maldives"
-	ScheduleReadTimezoneIndianMauritius                ScheduleReadTimezone = "Indian/Mauritius"
-	ScheduleReadTimezoneIndianMayotte                  ScheduleReadTimezone = "Indian/Mayotte"
-	ScheduleReadTimezoneIndianReunion                  ScheduleReadTimezone = "Indian/Reunion"
-	ScheduleReadTimezoneIran                           ScheduleReadTimezone = "Iran"
-	ScheduleReadTimezoneIsrael                         ScheduleReadTimezone = "Israel"
-	ScheduleReadTimezoneJamaica                        ScheduleReadTimezone = "Jamaica"
-	ScheduleReadTimezoneJapan                          ScheduleReadTimezone = "Japan"
-	ScheduleReadTimezoneKwajalein                      ScheduleReadTimezone = "Kwajalein"
-	ScheduleReadTimezoneLibya                          ScheduleReadTimezone = "Libya"
-	ScheduleReadTimezoneMET                            ScheduleReadTimezone = "MET"
-	ScheduleReadTimezoneMST                            ScheduleReadTimezone = "MST"
-	ScheduleReadTimezoneMST7MDT                        ScheduleReadTimezone = "MST7MDT"
-	ScheduleReadTimezoneMexicoBajaNorte                ScheduleReadTimezone = "Mexico/BajaNorte"
-	ScheduleReadTimezoneMexicoBajaSur                  ScheduleReadTimezone = "Mexico/BajaSur"
-	ScheduleReadTimezoneMexicoGeneral                  ScheduleReadTimezone = "Mexico/General"
-	ScheduleReadTimezoneNZ                             ScheduleReadTimezone = "NZ"
-	ScheduleReadTimezoneNZCHAT                         ScheduleReadTimezone = "NZ-CHAT"
-	ScheduleReadTimezoneNavajo                         ScheduleReadTimezone = "Navajo"
-	ScheduleReadTimezonePRC                            ScheduleReadTimezone = "PRC"
-	ScheduleReadTimezonePST8PDT                        ScheduleReadTimezone = "PST8PDT"
-	ScheduleReadTimezonePacificApia                    ScheduleReadTimezone = "Pacific/Apia"
-	ScheduleReadTimezonePacificAuckland                ScheduleReadTimezone = "Pacific/Auckland"
-	ScheduleReadTimezonePacificBougainville            ScheduleReadTimezone = "Pacific/Bougainville"
-	ScheduleReadTimezonePacificChatham                 ScheduleReadTimezone = "Pacific/Chatham"
-	ScheduleReadTimezonePacificChuuk                   ScheduleReadTimezone = "Pacific/Chuuk"
-	ScheduleReadTimezonePacificEaster                  ScheduleReadTimezone = "Pacific/Easter"
-	ScheduleReadTimezonePacificEfate                   ScheduleReadTimezone = "Pacific/Efate"
-	ScheduleReadTimezonePacificEnderbury               ScheduleReadTimezone = "Pacific/Enderbury"
-	ScheduleReadTimezonePacificFakaofo                 ScheduleReadTimezone = "Pacific/Fakaofo"
-	ScheduleReadTimezonePacificFiji                    ScheduleReadTimezone = "Pacific/Fiji"
-	ScheduleReadTimezonePacificFunafuti                ScheduleReadTimezone = "Pacific/Funafuti"
-	ScheduleReadTimezonePacificGalapagos               ScheduleReadTimezone = "Pacific/Galapagos"
-	ScheduleReadTimezonePacificGambier                 ScheduleReadTimezone = "Pacific/Gambier"
-	ScheduleReadTimezonePacificGuadalcanal             ScheduleReadTimezone = "Pacific/Guadalcanal"
-	ScheduleReadTimezonePacificGuam                    ScheduleReadTimezone = "Pacific/Guam"
-	ScheduleReadTimezonePacificHonolulu                ScheduleReadTimezone = "Pacific/Honolulu"
-	ScheduleReadTimezonePacificJohnston                ScheduleReadTimezone = "Pacific/Johnston"
-	ScheduleReadTimezonePacificKanton                  ScheduleReadTimezone = "Pacific/Kanton"
-	ScheduleReadTimezonePacificKiritimati              ScheduleReadTimezone = "Pacific/Kiritimati"
-	ScheduleReadTimezonePacificKosrae                  ScheduleReadTimezone = "Pacific/Kosrae"
-	ScheduleReadTimezonePacificKwajalein               ScheduleReadTimezone = "Pacific/Kwajalein"
-	ScheduleReadTimezonePacificMajuro                  ScheduleReadTimezone = "Pacific/Majuro"
-	ScheduleReadTimezonePacificMarquesas               ScheduleReadTimezone = "Pacific/Marquesas"
-	ScheduleReadTimezonePacificMidway                  ScheduleReadTimezone = "Pacific/Midway"
-	ScheduleReadTimezonePacificNauru                   ScheduleReadTimezone = "Pacific/Nauru"
-	ScheduleReadTimezonePacificNiue                    ScheduleReadTimezone = "Pacific/Niue"
-	ScheduleReadTimezonePacificNorfolk                 ScheduleReadTimezone = "Pacific/Norfolk"
-	ScheduleReadTimezonePacificNoumea                  ScheduleReadTimezone = "Pacific/Noumea"
-	ScheduleReadTimezonePacificPagoPago                ScheduleReadTimezone = "Pacific/Pago_Pago"
-	ScheduleReadTimezonePacificPalau                   ScheduleReadTimezone = "Pacific/Palau"
-	ScheduleReadTimezonePacificPitcairn                ScheduleReadTimezone = "Pacific/Pitcairn"
-	ScheduleReadTimezonePacificPohnpei                 ScheduleReadTimezone = "Pacific/Pohnpei"
-	ScheduleReadTimezonePacificPonape                  ScheduleReadTimezone = "Pacific/Ponape"
-	ScheduleReadTimezonePacificPortMoresby             ScheduleReadTimezone = "Pacific/Port_Moresby"
-	ScheduleReadTimezonePacificRarotonga               ScheduleReadTimezone = "Pacific/Rarotonga"
-	ScheduleReadTimezonePacificSaipan                  ScheduleReadTimezone = "Pacific/Saipan"
-	ScheduleReadTimezonePacificSamoa                   ScheduleReadTimezone = "Pacific/Samoa"
-	ScheduleReadTimezonePacificTahiti                  ScheduleReadTimezone = "Pacific/Tahiti"
-	ScheduleReadTimezonePacificTarawa                  ScheduleReadTimezone = "Pacific/Tarawa"
-	ScheduleReadTimezonePacificTongatapu               ScheduleReadTimezone = "Pacific/Tongatapu"
-	ScheduleReadTimezonePacificTruk                    ScheduleReadTimezone = "Pacific/Truk"
-	ScheduleReadTimezonePacificWake                    ScheduleReadTimezone = "Pacific/Wake"
-	ScheduleReadTimezonePacificWallis                  ScheduleReadTimezone = "Pacific/Wallis"
-	ScheduleReadTimezonePacificYap                     ScheduleReadTimezone = "Pacific/Yap"
-	ScheduleReadTimezonePoland                         ScheduleReadTimezone = "Poland"
-	ScheduleReadTimezonePortugal                       ScheduleReadTimezone = "Portugal"
-	ScheduleReadTimezoneROC                            ScheduleReadTimezone = "ROC"
-	ScheduleReadTimezoneROK                            ScheduleReadTimezone = "ROK"
-	ScheduleReadTimezoneSingapore                      ScheduleReadTimezone = "Singapore"
-	ScheduleReadTimezoneTurkey                         ScheduleReadTimezone = "Turkey"
-	ScheduleReadTimezoneUCT                            ScheduleReadTimezone = "UCT"
-	ScheduleReadTimezoneUSAlaska                       ScheduleReadTimezone = "US/Alaska"
-	ScheduleReadTimezoneUSAleutian                     ScheduleReadTimezone = "US/Aleutian"
-	ScheduleReadTimezoneUSArizona                      ScheduleReadTimezone = "US/Arizona"
-	ScheduleReadTimezoneUSCentral                      ScheduleReadTimezone = "US/Central"
-	ScheduleReadTimezoneUSEastIndiana                  ScheduleReadTimezone = "US/East-Indiana"
-	ScheduleReadTimezoneUSEastern                      ScheduleReadTimezone = "US/Eastern"
-	ScheduleReadTimezoneUSHawaii                       ScheduleReadTimezone = "US/Hawaii"
-	ScheduleReadTimezoneUSIndianaStarke                ScheduleReadTimezone = "US/Indiana-Starke"
-	ScheduleReadTimezoneUSMichigan                     ScheduleReadTimezone = "US/Michigan"
-	ScheduleReadTimezoneUSMountain                     ScheduleReadTimezone = "US/Mountain"
-	ScheduleReadTimezoneUSPacific                      ScheduleReadTimezone = "US/Pacific"
-	ScheduleReadTimezoneUSSamoa                        ScheduleReadTimezone = "US/Samoa"
-	ScheduleReadTimezoneUTC                            ScheduleReadTimezone = "UTC"
-	ScheduleReadTimezoneUniversal                      ScheduleReadTimezone = "Universal"
-	ScheduleReadTimezoneWET                            ScheduleReadTimezone = "WET"
-	ScheduleReadTimezoneWSU                            ScheduleReadTimezone = "W-SU"
-	ScheduleReadTimezoneZulu                           ScheduleReadTimezone = "Zulu"
+	Always  ScimSchemaAttributeReturned = "always"
+	Default ScimSchemaAttributeReturned = "default"
+	Never   ScimSchemaAttributeReturned = "never"
+	Request ScimSchemaAttributeReturned = "request"
 )
 
-// Defines values for ScheduleUpdateRequestTimezone.
+// Defines values for ScimSchemaAttributeType.
 const (
-	ScheduleUpdateRequestTimezoneAfricaAbidjan                  ScheduleUpdateRequestTimezone = "Africa/Abidjan"
-	ScheduleUpdateRequestTimezoneAfricaAccra                    ScheduleUpdateRequestTimezone = "Africa/Accra"
-	ScheduleUpdateRequestTimezoneAfricaAddisAbaba               ScheduleUpdateRequestTimezone = "Africa/Addis_Ababa"
-	ScheduleUpdateRequestTimezoneAfricaAlgiers                  ScheduleUpdateRequestTimezone = "Africa/Algiers"
-	ScheduleUpdateRequestTimezoneAfricaAsmara                   ScheduleUpdateRequestTimezone = "Africa/Asmara"
-	ScheduleUpdateRequestTimezoneAfricaAsmera                   ScheduleUpdateRequestTimezone = "Africa/Asmera"
-	ScheduleUpdateRequestTimezoneAfricaBamako                   ScheduleUpdateRequestTimezone = "Africa/Bamako"
-	ScheduleUpdateRequestTimezoneAfricaBangui                   ScheduleUpdateRequestTimezone = "Africa/Bangui"
-	ScheduleUpdateRequestTimezoneAfricaBanjul                   ScheduleUpdateRequestTimezone = "Africa/Banjul"
-	ScheduleUpdateRequestTimezoneAfricaBissau                   ScheduleUpdateRequestTimezone = "Africa/Bissau"
-	ScheduleUpdateRequestTimezoneAfricaBlantyre                 ScheduleUpdateRequestTimezone = "Africa/Blantyre"
-	ScheduleUpdateRequestTimezoneAfricaBrazzaville              ScheduleUpdateRequestTimezone = "Africa/Brazzaville"
-	ScheduleUpdateRequestTimezoneAfricaBujumbura                ScheduleUpdateRequestTimezone = "Africa/Bujumbura"
-	ScheduleUpdateRequestTimezoneAfricaCairo                    ScheduleUpdateRequestTimezone = "Africa/Cairo"
-	ScheduleUpdateRequestTimezoneAfricaCasablanca               ScheduleUpdateRequestTimezone = "Africa/Casablanca"
-	ScheduleUpdateRequestTimezoneAfricaCeuta                    ScheduleUpdateRequestTimezone = "Africa/Ceuta"
-	ScheduleUpdateRequestTimezoneAfricaConakry                  ScheduleUpdateRequestTimezone = "Africa/Conakry"
-	ScheduleUpdateRequestTimezoneAfricaDakar                    ScheduleUpdateRequestTimezone = "Africa/Dakar"
-	ScheduleUpdateRequestTimezoneAfricaDarEsSalaam              ScheduleUpdateRequestTimezone = "Africa/Dar_es_Salaam"
-	ScheduleUpdateRequestTimezoneAfricaDjibouti                 ScheduleUpdateRequestTimezone = "Africa/Djibouti"
-	ScheduleUpdateRequestTimezoneAfricaDouala                   ScheduleUpdateRequestTimezone = "Africa/Douala"
-	ScheduleUpdateRequestTimezoneAfricaElAaiun                  ScheduleUpdateRequestTimezone = "Africa/El_Aaiun"
-	ScheduleUpdateRequestTimezoneAfricaFreetown                 ScheduleUpdateRequestTimezone = "Africa/Freetown"
-	ScheduleUpdateRequestTimezoneAfricaGaborone                 ScheduleUpdateRequestTimezone = "Africa/Gaborone"
-	ScheduleUpdateRequestTimezoneAfricaHarare                   ScheduleUpdateRequestTimezone = "Africa/Harare"
-	ScheduleUpdateRequestTimezoneAfricaJohannesburg             ScheduleUpdateRequestTimezone = "Africa/Johannesburg"
-	ScheduleUpdateRequestTimezoneAfricaJuba                     ScheduleUpdateRequestTimezone = "Africa/Juba"
-	ScheduleUpdateRequestTimezoneAfricaKampala                  ScheduleUpdateRequestTimezone = "Africa/Kampala"
-	ScheduleUpdateRequestTimezoneAfricaKhartoum                 ScheduleUpdateRequestTimezone = "Africa/Khartoum"
-	ScheduleUpdateRequestTimezoneAfricaKigali                   ScheduleUpdateRequestTimezone = "Africa/Kigali"
-	ScheduleUpdateRequestTimezoneAfricaKinshasa                 ScheduleUpdateRequestTimezone = "Africa/Kinshasa"
-	ScheduleUpdateRequestTimezoneAfricaLagos                    ScheduleUpdateRequestTimezone = "Africa/Lagos"
-	ScheduleUpdateRequestTimezoneAfricaLibreville               ScheduleUpdateRequestTimezone = "Africa/Libreville"
-	ScheduleUpdateRequestTimezoneAfricaLome                     ScheduleUpdateRequestTimezone = "Africa/Lome"
-	ScheduleUpdateRequestTimezoneAfricaLuanda                   ScheduleUpdateRequestTimezone = "Africa/Luanda"
-	ScheduleUpdateRequestTimezoneAfricaLubumbashi               ScheduleUpdateRequestTimezone = "Africa/Lubumbashi"
-	ScheduleUpdateRequestTimezoneAfricaLusaka                   ScheduleUpdateRequestTimezone = "Africa/Lusaka"
-	ScheduleUpdateRequestTimezoneAfricaMalabo                   ScheduleUpdateRequestTimezone = "Africa/Malabo"
-	ScheduleUpdateRequestTimezoneAfricaMaputo                   ScheduleUpdateRequestTimezone = "Africa/Maputo"
-	ScheduleUpdateRequestTimezoneAfricaMaseru                   ScheduleUpdateRequestTimezone = "Africa/Maseru"
-	ScheduleUpdateRequestTimezoneAfricaMbabane                  ScheduleUpdateRequestTimezone = "Africa/Mbabane"
-	ScheduleUpdateRequestTimezoneAfricaMogadishu                ScheduleUpdateRequestTimezone = "Africa/Mogadishu"
-	ScheduleUpdateRequestTimezoneAfricaMonrovia                 ScheduleUpdateRequestTimezone = "Africa/Monrovia"
-	ScheduleUpdateRequestTimezoneAfricaNairobi                  ScheduleUpdateRequestTimezone = "Africa/Nairobi"
-	ScheduleUpdateRequestTimezoneAfricaNdjamena                 ScheduleUpdateRequestTimezone = "Africa/Ndjamena"
-	ScheduleUpdateRequestTimezoneAfricaNiamey                   ScheduleUpdateRequestTimezone = "Africa/Niamey"
-	ScheduleUpdateRequestTimezoneAfricaNouakchott               ScheduleUpdateRequestTimezone = "Africa/Nouakchott"
-	ScheduleUpdateRequestTimezoneAfricaOuagadougou              ScheduleUpdateRequestTimezone = "Africa/Ouagadougou"
-	ScheduleUpdateRequestTimezoneAfricaPortoNovo                ScheduleUpdateRequestTimezone = "Africa/Porto-Novo"
-	ScheduleUpdateRequestTimezoneAfricaSaoTome                  ScheduleUpdateRequestTimezone = "Africa/Sao_Tome"
-	ScheduleUpdateRequestTimezoneAfricaTimbuktu                 ScheduleUpdateRequestTimezone = "Africa/Timbuktu"
-	ScheduleUpdateRequestTimezoneAfricaTripoli                  ScheduleUpdateRequestTimezone = "Africa/Tripoli"
-	ScheduleUpdateRequestTimezoneAfricaTunis                    ScheduleUpdateRequestTimezone = "Africa/Tunis"
-	ScheduleUpdateRequestTimezoneAfricaWindhoek                 ScheduleUpdateRequestTimezone = "Africa/Windhoek"
-	ScheduleUpdateRequestTimezoneAmericaAdak                    ScheduleUpdateRequestTimezone = "America/Adak"
-	ScheduleUpdateRequestTimezoneAmericaAnchorage               ScheduleUpdateRequestTimezone = "America/Anchorage"
-	ScheduleUpdateRequestTimezoneAmericaAnguilla                ScheduleUpdateRequestTimezone = "America/Anguilla"
-	ScheduleUpdateRequestTimezoneAmericaAntigua                 ScheduleUpdateRequestTimezone = "America/Antigua"
-	ScheduleUpdateRequestTimezoneAmericaAraguaina               ScheduleUpdateRequestTimezone = "America/Araguaina"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaBuenosAires    ScheduleUpdateRequestTimezone = "America/Argentina/Buenos_Aires"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaCatamarca      ScheduleUpdateRequestTimezone = "America/Argentina/Catamarca"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaComodRivadavia ScheduleUpdateRequestTimezone = "America/Argentina/ComodRivadavia"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaCordoba        ScheduleUpdateRequestTimezone = "America/Argentina/Cordoba"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaJujuy          ScheduleUpdateRequestTimezone = "America/Argentina/Jujuy"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaLaRioja        ScheduleUpdateRequestTimezone = "America/Argentina/La_Rioja"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaMendoza        ScheduleUpdateRequestTimezone = "America/Argentina/Mendoza"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaRioGallegos    ScheduleUpdateRequestTimezone = "America/Argentina/Rio_Gallegos"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaSalta          ScheduleUpdateRequestTimezone = "America/Argentina/Salta"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaSanJuan        ScheduleUpdateRequestTimezone = "America/Argentina/San_Juan"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaSanLuis        ScheduleUpdateRequestTimezone = "America/Argentina/San_Luis"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaTucuman        ScheduleUpdateRequestTimezone = "America/Argentina/Tucuman"
-	ScheduleUpdateRequestTimezoneAmericaArgentinaUshuaia        ScheduleUpdateRequestTimezone = "America/Argentina/Ushuaia"
-	ScheduleUpdateRequestTimezoneAmericaAruba                   ScheduleUpdateRequestTimezone = "America/Aruba"
-	ScheduleUpdateRequestTimezoneAmericaAsuncion                ScheduleUpdateRequestTimezone = "America/Asuncion"
-	ScheduleUpdateRequestTimezoneAmericaAtikokan                ScheduleUpdateRequestTimezone = "America/Atikokan"
-	ScheduleUpdateRequestTimezoneAmericaAtka                    ScheduleUpdateRequestTimezone = "America/Atka"
-	ScheduleUpdateRequestTimezoneAmericaBahia                   ScheduleUpdateRequestTimezone = "America/Bahia"
-	ScheduleUpdateRequestTimezoneAmericaBahiaBanderas           ScheduleUpdateRequestTimezone = "America/Bahia_Banderas"
-	ScheduleUpdateRequestTimezoneAmericaBarbados                ScheduleUpdateRequestTimezone = "America/Barbados"
-	ScheduleUpdateRequestTimezoneAmericaBelem                   ScheduleUpdateRequestTimezone = "America/Belem"
-	ScheduleUpdateRequestTimezoneAmericaBelize                  ScheduleUpdateRequestTimezone = "America/Belize"
-	ScheduleUpdateRequestTimezoneAmericaBlancSablon             ScheduleUpdateRequestTimezone = "America/Blanc-Sablon"
-	ScheduleUpdateRequestTimezoneAmericaBoaVista                ScheduleUpdateRequestTimezone = "America/Boa_Vista"
-	ScheduleUpdateRequestTimezoneAmericaBogota                  ScheduleUpdateRequestTimezone = "America/Bogota"
-	ScheduleUpdateRequestTimezoneAmericaBoise                   ScheduleUpdateRequestTimezone = "America/Boise"
-	ScheduleUpdateRequestTimezoneAmericaBuenosAires             ScheduleUpdateRequestTimezone = "America/Buenos_Aires"
-	ScheduleUpdateRequestTimezoneAmericaCambridgeBay            ScheduleUpdateRequestTimezone = "America/Cambridge_Bay"
-	ScheduleUpdateRequestTimezoneAmericaCampoGrande             ScheduleUpdateRequestTimezone = "America/Campo_Grande"
-	ScheduleUpdateRequestTimezoneAmericaCancun                  ScheduleUpdateRequestTimezone = "America/Cancun"
-	ScheduleUpdateRequestTimezoneAmericaCaracas                 ScheduleUpdateRequestTimezone = "America/Caracas"
-	ScheduleUpdateRequestTimezoneAmericaCatamarca               ScheduleUpdateRequestTimezone = "America/Catamarca"
-	ScheduleUpdateRequestTimezoneAmericaCayenne                 ScheduleUpdateRequestTimezone = "America/Cayenne"
-	ScheduleUpdateRequestTimezoneAmericaCayman                  ScheduleUpdateRequestTimezone = "America/Cayman"
-	ScheduleUpdateRequestTimezoneAmericaChicago                 ScheduleUpdateRequestTimezone = "America/Chicago"
-	ScheduleUpdateRequestTimezoneAmericaChihuahua               ScheduleUpdateRequestTimezone = "America/Chihuahua"
-	ScheduleUpdateRequestTimezoneAmericaCiudadJuarez            ScheduleUpdateRequestTimezone = "America/Ciudad_Juarez"
-	ScheduleUpdateRequestTimezoneAmericaCoralHarbour            ScheduleUpdateRequestTimezone = "America/Coral_Harbour"
-	ScheduleUpdateRequestTimezoneAmericaCordoba                 ScheduleUpdateRequestTimezone = "America/Cordoba"
-	ScheduleUpdateRequestTimezoneAmericaCostaRica               ScheduleUpdateRequestTimezone = "America/Costa_Rica"
-	ScheduleUpdateRequestTimezoneAmericaCoyhaique               ScheduleUpdateRequestTimezone = "America/Coyhaique"
-	ScheduleUpdateRequestTimezoneAmericaCreston                 ScheduleUpdateRequestTimezone = "America/Creston"
-	ScheduleUpdateRequestTimezoneAmericaCuiaba                  ScheduleUpdateRequestTimezone = "America/Cuiaba"
-	ScheduleUpdateRequestTimezoneAmericaCuracao                 ScheduleUpdateRequestTimezone = "America/Curacao"
-	ScheduleUpdateRequestTimezoneAmericaDanmarkshavn            ScheduleUpdateRequestTimezone = "America/Danmarkshavn"
-	ScheduleUpdateRequestTimezoneAmericaDawson                  ScheduleUpdateRequestTimezone = "America/Dawson"
-	ScheduleUpdateRequestTimezoneAmericaDawsonCreek             ScheduleUpdateRequestTimezone = "America/Dawson_Creek"
-	ScheduleUpdateRequestTimezoneAmericaDenver                  ScheduleUpdateRequestTimezone = "America/Denver"
-	ScheduleUpdateRequestTimezoneAmericaDetroit                 ScheduleUpdateRequestTimezone = "America/Detroit"
-	ScheduleUpdateRequestTimezoneAmericaDominica                ScheduleUpdateRequestTimezone = "America/Dominica"
-	ScheduleUpdateRequestTimezoneAmericaEdmonton                ScheduleUpdateRequestTimezone = "America/Edmonton"
-	ScheduleUpdateRequestTimezoneAmericaEirunepe                ScheduleUpdateRequestTimezone = "America/Eirunepe"
-	ScheduleUpdateRequestTimezoneAmericaElSalvador              ScheduleUpdateRequestTimezone = "America/El_Salvador"
-	ScheduleUpdateRequestTimezoneAmericaEnsenada                ScheduleUpdateRequestTimezone = "America/Ensenada"
-	ScheduleUpdateRequestTimezoneAmericaFortNelson              ScheduleUpdateRequestTimezone = "America/Fort_Nelson"
-	ScheduleUpdateRequestTimezoneAmericaFortWayne               ScheduleUpdateRequestTimezone = "America/Fort_Wayne"
-	ScheduleUpdateRequestTimezoneAmericaFortaleza               ScheduleUpdateRequestTimezone = "America/Fortaleza"
-	ScheduleUpdateRequestTimezoneAmericaGlaceBay                ScheduleUpdateRequestTimezone = "America/Glace_Bay"
-	ScheduleUpdateRequestTimezoneAmericaGodthab                 ScheduleUpdateRequestTimezone = "America/Godthab"
-	ScheduleUpdateRequestTimezoneAmericaGooseBay                ScheduleUpdateRequestTimezone = "America/Goose_Bay"
-	ScheduleUpdateRequestTimezoneAmericaGrandTurk               ScheduleUpdateRequestTimezone = "America/Grand_Turk"
-	ScheduleUpdateRequestTimezoneAmericaGrenada                 ScheduleUpdateRequestTimezone = "America/Grenada"
-	ScheduleUpdateRequestTimezoneAmericaGuadeloupe              ScheduleUpdateRequestTimezone = "America/Guadeloupe"
-	ScheduleUpdateRequestTimezoneAmericaGuatemala               ScheduleUpdateRequestTimezone = "America/Guatemala"
-	ScheduleUpdateRequestTimezoneAmericaGuayaquil               ScheduleUpdateRequestTimezone = "America/Guayaquil"
-	ScheduleUpdateRequestTimezoneAmericaGuyana                  ScheduleUpdateRequestTimezone = "America/Guyana"
-	ScheduleUpdateRequestTimezoneAmericaHalifax                 ScheduleUpdateRequestTimezone = "America/Halifax"
-	ScheduleUpdateRequestTimezoneAmericaHavana                  ScheduleUpdateRequestTimezone = "America/Havana"
-	ScheduleUpdateRequestTimezoneAmericaHermosillo              ScheduleUpdateRequestTimezone = "America/Hermosillo"
-	ScheduleUpdateRequestTimezoneAmericaIndianaIndianapolis     ScheduleUpdateRequestTimezone = "America/Indiana/Indianapolis"
-	ScheduleUpdateRequestTimezoneAmericaIndianaKnox             ScheduleUpdateRequestTimezone = "America/Indiana/Knox"
-	ScheduleUpdateRequestTimezoneAmericaIndianaMarengo          ScheduleUpdateRequestTimezone = "America/Indiana/Marengo"
-	ScheduleUpdateRequestTimezoneAmericaIndianaPetersburg       ScheduleUpdateRequestTimezone = "America/Indiana/Petersburg"
-	ScheduleUpdateRequestTimezoneAmericaIndianaTellCity         ScheduleUpdateRequestTimezone = "America/Indiana/Tell_City"
-	ScheduleUpdateRequestTimezoneAmericaIndianaVevay            ScheduleUpdateRequestTimezone = "America/Indiana/Vevay"
-	ScheduleUpdateRequestTimezoneAmericaIndianaVincennes        ScheduleUpdateRequestTimezone = "America/Indiana/Vincennes"
-	ScheduleUpdateRequestTimezoneAmericaIndianaWinamac          ScheduleUpdateRequestTimezone = "America/Indiana/Winamac"
-	ScheduleUpdateRequestTimezoneAmericaIndianapolis            ScheduleUpdateRequestTimezone = "America/Indianapolis"
-	ScheduleUpdateRequestTimezoneAmericaInuvik                  ScheduleUpdateRequestTimezone = "America/Inuvik"
-	ScheduleUpdateRequestTimezoneAmericaIqaluit                 ScheduleUpdateRequestTimezone = "America/Iqaluit"
-	ScheduleUpdateRequestTimezoneAmericaJamaica                 ScheduleUpdateRequestTimezone = "America/Jamaica"
-	ScheduleUpdateRequestTimezoneAmericaJujuy                   ScheduleUpdateRequestTimezone = "America/Jujuy"
-	ScheduleUpdateRequestTimezoneAmericaJuneau                  ScheduleUpdateRequestTimezone = "America/Juneau"
-	ScheduleUpdateRequestTimezoneAmericaKentuckyLouisville      ScheduleUpdateRequestTimezone = "America/Kentucky/Louisville"
-	ScheduleUpdateRequestTimezoneAmericaKentuckyMonticello      ScheduleUpdateRequestTimezone = "America/Kentucky/Monticello"
-	ScheduleUpdateRequestTimezoneAmericaKnoxIN                  ScheduleUpdateRequestTimezone = "America/Knox_IN"
-	ScheduleUpdateRequestTimezoneAmericaKralendijk              ScheduleUpdateRequestTimezone = "America/Kralendijk"
-	ScheduleUpdateRequestTimezoneAmericaLaPaz                   ScheduleUpdateRequestTimezone = "America/La_Paz"
-	ScheduleUpdateRequestTimezoneAmericaLima                    ScheduleUpdateRequestTimezone = "America/Lima"
-	ScheduleUpdateRequestTimezoneAmericaLosAngeles              ScheduleUpdateRequestTimezone = "America/Los_Angeles"
-	ScheduleUpdateRequestTimezoneAmericaLouisville              ScheduleUpdateRequestTimezone = "America/Louisville"
-	ScheduleUpdateRequestTimezoneAmericaLowerPrinces            ScheduleUpdateRequestTimezone = "America/Lower_Princes"
-	ScheduleUpdateRequestTimezoneAmericaMaceio                  ScheduleUpdateRequestTimezone = "America/Maceio"
-	ScheduleUpdateRequestTimezoneAmericaManagua                 ScheduleUpdateRequestTimezone = "America/Managua"
-	ScheduleUpdateRequestTimezoneAmericaManaus                  ScheduleUpdateRequestTimezone = "America/Manaus"
-	ScheduleUpdateRequestTimezoneAmericaMarigot                 ScheduleUpdateRequestTimezone = "America/Marigot"
-	ScheduleUpdateRequestTimezoneAmericaMartinique              ScheduleUpdateRequestTimezone = "America/Martinique"
-	ScheduleUpdateRequestTimezoneAmericaMatamoros               ScheduleUpdateRequestTimezone = "America/Matamoros"
-	ScheduleUpdateRequestTimezoneAmericaMazatlan                ScheduleUpdateRequestTimezone = "America/Mazatlan"
-	ScheduleUpdateRequestTimezoneAmericaMendoza                 ScheduleUpdateRequestTimezone = "America/Mendoza"
-	ScheduleUpdateRequestTimezoneAmericaMenominee               ScheduleUpdateRequestTimezone = "America/Menominee"
-	ScheduleUpdateRequestTimezoneAmericaMerida                  ScheduleUpdateRequestTimezone = "America/Merida"
-	ScheduleUpdateRequestTimezoneAmericaMetlakatla              ScheduleUpdateRequestTimezone = "America/Metlakatla"
-	ScheduleUpdateRequestTimezoneAmericaMexicoCity              ScheduleUpdateRequestTimezone = "America/Mexico_City"
-	ScheduleUpdateRequestTimezoneAmericaMiquelon                ScheduleUpdateRequestTimezone = "America/Miquelon"
-	ScheduleUpdateRequestTimezoneAmericaMoncton                 ScheduleUpdateRequestTimezone = "America/Moncton"
-	ScheduleUpdateRequestTimezoneAmericaMonterrey               ScheduleUpdateRequestTimezone = "America/Monterrey"
-	ScheduleUpdateRequestTimezoneAmericaMontevideo              ScheduleUpdateRequestTimezone = "America/Montevideo"
-	ScheduleUpdateRequestTimezoneAmericaMontreal                ScheduleUpdateRequestTimezone = "America/Montreal"
-	ScheduleUpdateRequestTimezoneAmericaMontserrat              ScheduleUpdateRequestTimezone = "America/Montserrat"
-	ScheduleUpdateRequestTimezoneAmericaNassau                  ScheduleUpdateRequestTimezone = "America/Nassau"
-	ScheduleUpdateRequestTimezoneAmericaNewYork                 ScheduleUpdateRequestTimezone = "America/New_York"
-	ScheduleUpdateRequestTimezoneAmericaNipigon                 ScheduleUpdateRequestTimezone = "America/Nipigon"
-	ScheduleUpdateRequestTimezoneAmericaNome                    ScheduleUpdateRequestTimezone = "America/Nome"
-	ScheduleUpdateRequestTimezoneAmericaNoronha                 ScheduleUpdateRequestTimezone = "America/Noronha"
-	ScheduleUpdateRequestTimezoneAmericaNorthDakotaBeulah       ScheduleUpdateRequestTimezone = "America/North_Dakota/Beulah"
-	ScheduleUpdateRequestTimezoneAmericaNorthDakotaCenter       ScheduleUpdateRequestTimezone = "America/North_Dakota/Center"
-	ScheduleUpdateRequestTimezoneAmericaNorthDakotaNewSalem     ScheduleUpdateRequestTimezone = "America/North_Dakota/New_Salem"
-	ScheduleUpdateRequestTimezoneAmericaNuuk                    ScheduleUpdateRequestTimezone = "America/Nuuk"
-	ScheduleUpdateRequestTimezoneAmericaOjinaga                 ScheduleUpdateRequestTimezone = "America/Ojinaga"
-	ScheduleUpdateRequestTimezoneAmericaPanama                  ScheduleUpdateRequestTimezone = "America/Panama"
-	ScheduleUpdateRequestTimezoneAmericaPangnirtung             ScheduleUpdateRequestTimezone = "America/Pangnirtung"
-	ScheduleUpdateRequestTimezoneAmericaParamaribo              ScheduleUpdateRequestTimezone = "America/Paramaribo"
-	ScheduleUpdateRequestTimezoneAmericaPhoenix                 ScheduleUpdateRequestTimezone = "America/Phoenix"
-	ScheduleUpdateRequestTimezoneAmericaPortAuPrince            ScheduleUpdateRequestTimezone = "America/Port-au-Prince"
-	ScheduleUpdateRequestTimezoneAmericaPortOfSpain             ScheduleUpdateRequestTimezone = "America/Port_of_Spain"
-	ScheduleUpdateRequestTimezoneAmericaPortoAcre               ScheduleUpdateRequestTimezone = "America/Porto_Acre"
-	ScheduleUpdateRequestTimezoneAmericaPortoVelho              ScheduleUpdateRequestTimezone = "America/Porto_Velho"
-	ScheduleUpdateRequestTimezoneAmericaPuertoRico              ScheduleUpdateRequestTimezone = "America/Puerto_Rico"
-	ScheduleUpdateRequestTimezoneAmericaPuntaArenas             ScheduleUpdateRequestTimezone = "America/Punta_Arenas"
-	ScheduleUpdateRequestTimezoneAmericaRainyRiver              ScheduleUpdateRequestTimezone = "America/Rainy_River"
-	ScheduleUpdateRequestTimezoneAmericaRankinInlet             ScheduleUpdateRequestTimezone = "America/Rankin_Inlet"
-	ScheduleUpdateRequestTimezoneAmericaRecife                  ScheduleUpdateRequestTimezone = "America/Recife"
-	ScheduleUpdateRequestTimezoneAmericaRegina                  ScheduleUpdateRequestTimezone = "America/Regina"
-	ScheduleUpdateRequestTimezoneAmericaResolute                ScheduleUpdateRequestTimezone = "America/Resolute"
-	ScheduleUpdateRequestTimezoneAmericaRioBranco               ScheduleUpdateRequestTimezone = "America/Rio_Branco"
-	ScheduleUpdateRequestTimezoneAmericaRosario                 ScheduleUpdateRequestTimezone = "America/Rosario"
-	ScheduleUpdateRequestTimezoneAmericaSantaIsabel             ScheduleUpdateRequestTimezone = "America/Santa_Isabel"
-	ScheduleUpdateRequestTimezoneAmericaSantarem                ScheduleUpdateRequestTimezone = "America/Santarem"
-	ScheduleUpdateRequestTimezoneAmericaSantiago                ScheduleUpdateRequestTimezone = "America/Santiago"
-	ScheduleUpdateRequestTimezoneAmericaSantoDomingo            ScheduleUpdateRequestTimezone = "America/Santo_Domingo"
-	ScheduleUpdateRequestTimezoneAmericaSaoPaulo                ScheduleUpdateRequestTimezone = "America/Sao_Paulo"
-	ScheduleUpdateRequestTimezoneAmericaScoresbysund            ScheduleUpdateRequestTimezone = "America/Scoresbysund"
-	ScheduleUpdateRequestTimezoneAmericaShiprock                ScheduleUpdateRequestTimezone = "America/Shiprock"
-	ScheduleUpdateRequestTimezoneAmericaSitka                   ScheduleUpdateRequestTimezone = "America/Sitka"
-	ScheduleUpdateRequestTimezoneAmericaStBarthelemy            ScheduleUpdateRequestTimezone = "America/St_Barthelemy"
-	ScheduleUpdateRequestTimezoneAmericaStJohns                 ScheduleUpdateRequestTimezone = "America/St_Johns"
-	ScheduleUpdateRequestTimezoneAmericaStKitts                 ScheduleUpdateRequestTimezone = "America/St_Kitts"
-	ScheduleUpdateRequestTimezoneAmericaStLucia                 ScheduleUpdateRequestTimezone = "America/St_Lucia"
-	ScheduleUpdateRequestTimezoneAmericaStThomas                ScheduleUpdateRequestTimezone = "America/St_Thomas"
-	ScheduleUpdateRequestTimezoneAmericaStVincent               ScheduleUpdateRequestTimezone = "America/St_Vincent"
-	ScheduleUpdateRequestTimezoneAmericaSwiftCurrent            ScheduleUpdateRequestTimezone = "America/Swift_Current"
-	ScheduleUpdateRequestTimezoneAmericaTegucigalpa             ScheduleUpdateRequestTimezone = "America/Tegucigalpa"
-	ScheduleUpdateRequestTimezoneAmericaThule                   ScheduleUpdateRequestTimezone = "America/Thule"
-	ScheduleUpdateRequestTimezoneAmericaThunderBay              ScheduleUpdateRequestTimezone = "America/Thunder_Bay"
-	ScheduleUpdateRequestTimezoneAmericaTijuana                 ScheduleUpdateRequestTimezone = "America/Tijuana"
-	ScheduleUpdateRequestTimezoneAmericaToronto                 ScheduleUpdateRequestTimezone = "America/Toronto"
-	ScheduleUpdateRequestTimezoneAmericaTortola                 ScheduleUpdateRequestTimezone = "America/Tortola"
-	ScheduleUpdateRequestTimezoneAmericaVancouver               ScheduleUpdateRequestTimezone = "America/Vancouver"
-	ScheduleUpdateRequestTimezoneAmericaVirgin                  ScheduleUpdateRequestTimezone = "America/Virgin"
-	ScheduleUpdateRequestTimezoneAmericaWhitehorse              ScheduleUpdateRequestTimezone = "America/Whitehorse"
-	ScheduleUpdateRequestTimezoneAmericaWinnipeg                ScheduleUpdateRequestTimezone = "America/Winnipeg"
-	ScheduleUpdateRequestTimezoneAmericaYakutat                 ScheduleUpdateRequestTimezone = "America/Yakutat"
-	ScheduleUpdateRequestTimezoneAmericaYellowknife             ScheduleUpdateRequestTimezone = "America/Yellowknife"
-	ScheduleUpdateRequestTimezoneAntarcticaCasey                ScheduleUpdateRequestTimezone = "Antarctica/Casey"
-	ScheduleUpdateRequestTimezoneAntarcticaDavis                ScheduleUpdateRequestTimezone = "Antarctica/Davis"
-	ScheduleUpdateRequestTimezoneAntarcticaDumontDUrville       ScheduleUpdateRequestTimezone = "Antarctica/DumontDUrville"
-	ScheduleUpdateRequestTimezoneAntarcticaMacquarie            ScheduleUpdateRequestTimezone = "Antarctica/Macquarie"
-	ScheduleUpdateRequestTimezoneAntarcticaMawson               ScheduleUpdateRequestTimezone = "Antarctica/Mawson"
-	ScheduleUpdateRequestTimezoneAntarcticaMcMurdo              ScheduleUpdateRequestTimezone = "Antarctica/McMurdo"
-	ScheduleUpdateRequestTimezoneAntarcticaPalmer               ScheduleUpdateRequestTimezone = "Antarctica/Palmer"
-	ScheduleUpdateRequestTimezoneAntarcticaRothera              ScheduleUpdateRequestTimezone = "Antarctica/Rothera"
-	ScheduleUpdateRequestTimezoneAntarcticaSouthPole            ScheduleUpdateRequestTimezone = "Antarctica/South_Pole"
-	ScheduleUpdateRequestTimezoneAntarcticaSyowa                ScheduleUpdateRequestTimezone = "Antarctica/Syowa"
-	ScheduleUpdateRequestTimezoneAntarcticaTroll                ScheduleUpdateRequestTimezone = "Antarctica/Troll"
-	ScheduleUpdateRequestTimezoneAntarcticaVostok               ScheduleUpdateRequestTimezone = "Antarctica/Vostok"
-	ScheduleUpdateRequestTimezoneArcticLongyearbyen             ScheduleUpdateRequestTimezone = "Arctic/Longyearbyen"
-	ScheduleUpdateRequestTimezoneAsiaAden                       ScheduleUpdateRequestTimezone = "Asia/Aden"
-	ScheduleUpdateRequestTimezoneAsiaAlmaty                     ScheduleUpdateRequestTimezone = "Asia/Almaty"
-	ScheduleUpdateRequestTimezoneAsiaAmman                      ScheduleUpdateRequestTimezone = "Asia/Amman"
-	ScheduleUpdateRequestTimezoneAsiaAnadyr                     ScheduleUpdateRequestTimezone = "Asia/Anadyr"
-	ScheduleUpdateRequestTimezoneAsiaAqtau                      ScheduleUpdateRequestTimezone = "Asia/Aqtau"
-	ScheduleUpdateRequestTimezoneAsiaAqtobe                     ScheduleUpdateRequestTimezone = "Asia/Aqtobe"
-	ScheduleUpdateRequestTimezoneAsiaAshgabat                   ScheduleUpdateRequestTimezone = "Asia/Ashgabat"
-	ScheduleUpdateRequestTimezoneAsiaAshkhabad                  ScheduleUpdateRequestTimezone = "Asia/Ashkhabad"
-	ScheduleUpdateRequestTimezoneAsiaAtyrau                     ScheduleUpdateRequestTimezone = "Asia/Atyrau"
-	ScheduleUpdateRequestTimezoneAsiaBaghdad                    ScheduleUpdateRequestTimezone = "Asia/Baghdad"
-	ScheduleUpdateRequestTimezoneAsiaBahrain                    ScheduleUpdateRequestTimezone = "Asia/Bahrain"
-	ScheduleUpdateRequestTimezoneAsiaBaku                       ScheduleUpdateRequestTimezone = "Asia/Baku"
-	ScheduleUpdateRequestTimezoneAsiaBangkok                    ScheduleUpdateRequestTimezone = "Asia/Bangkok"
-	ScheduleUpdateRequestTimezoneAsiaBarnaul                    ScheduleUpdateRequestTimezone = "Asia/Barnaul"
-	ScheduleUpdateRequestTimezoneAsiaBeirut                     ScheduleUpdateRequestTimezone = "Asia/Beirut"
-	ScheduleUpdateRequestTimezoneAsiaBishkek                    ScheduleUpdateRequestTimezone = "Asia/Bishkek"
-	ScheduleUpdateRequestTimezoneAsiaBrunei                     ScheduleUpdateRequestTimezone = "Asia/Brunei"
-	ScheduleUpdateRequestTimezoneAsiaCalcutta                   ScheduleUpdateRequestTimezone = "Asia/Calcutta"
-	ScheduleUpdateRequestTimezoneAsiaChita                      ScheduleUpdateRequestTimezone = "Asia/Chita"
-	ScheduleUpdateRequestTimezoneAsiaChoibalsan                 ScheduleUpdateRequestTimezone = "Asia/Choibalsan"
-	ScheduleUpdateRequestTimezoneAsiaChongqing                  ScheduleUpdateRequestTimezone = "Asia/Chongqing"
-	ScheduleUpdateRequestTimezoneAsiaChungking                  ScheduleUpdateRequestTimezone = "Asia/Chungking"
-	ScheduleUpdateRequestTimezoneAsiaColombo                    ScheduleUpdateRequestTimezone = "Asia/Colombo"
-	ScheduleUpdateRequestTimezoneAsiaDacca                      ScheduleUpdateRequestTimezone = "Asia/Dacca"
-	ScheduleUpdateRequestTimezoneAsiaDamascus                   ScheduleUpdateRequestTimezone = "Asia/Damascus"
-	ScheduleUpdateRequestTimezoneAsiaDhaka                      ScheduleUpdateRequestTimezone = "Asia/Dhaka"
-	ScheduleUpdateRequestTimezoneAsiaDili                       ScheduleUpdateRequestTimezone = "Asia/Dili"
-	ScheduleUpdateRequestTimezoneAsiaDubai                      ScheduleUpdateRequestTimezone = "Asia/Dubai"
-	ScheduleUpdateRequestTimezoneAsiaDushanbe                   ScheduleUpdateRequestTimezone = "Asia/Dushanbe"
-	ScheduleUpdateRequestTimezoneAsiaFamagusta                  ScheduleUpdateRequestTimezone = "Asia/Famagusta"
-	ScheduleUpdateRequestTimezoneAsiaGaza                       ScheduleUpdateRequestTimezone = "Asia/Gaza"
-	ScheduleUpdateRequestTimezoneAsiaHarbin                     ScheduleUpdateRequestTimezone = "Asia/Harbin"
-	ScheduleUpdateRequestTimezoneAsiaHebron                     ScheduleUpdateRequestTimezone = "Asia/Hebron"
-	ScheduleUpdateRequestTimezoneAsiaHoChiMinh                  ScheduleUpdateRequestTimezone = "Asia/Ho_Chi_Minh"
-	ScheduleUpdateRequestTimezoneAsiaHongKong                   ScheduleUpdateRequestTimezone = "Asia/Hong_Kong"
-	ScheduleUpdateRequestTimezoneAsiaHovd                       ScheduleUpdateRequestTimezone = "Asia/Hovd"
-	ScheduleUpdateRequestTimezoneAsiaIrkutsk                    ScheduleUpdateRequestTimezone = "Asia/Irkutsk"
-	ScheduleUpdateRequestTimezoneAsiaIstanbul                   ScheduleUpdateRequestTimezone = "Asia/Istanbul"
-	ScheduleUpdateRequestTimezoneAsiaJakarta                    ScheduleUpdateRequestTimezone = "Asia/Jakarta"
-	ScheduleUpdateRequestTimezoneAsiaJayapura                   ScheduleUpdateRequestTimezone = "Asia/Jayapura"
-	ScheduleUpdateRequestTimezoneAsiaJerusalem                  ScheduleUpdateRequestTimezone = "Asia/Jerusalem"
-	ScheduleUpdateRequestTimezoneAsiaKabul                      ScheduleUpdateRequestTimezone = "Asia/Kabul"
-	ScheduleUpdateRequestTimezoneAsiaKamchatka                  ScheduleUpdateRequestTimezone = "Asia/Kamchatka"
-	ScheduleUpdateRequestTimezoneAsiaKarachi                    ScheduleUpdateRequestTimezone = "Asia/Karachi"
-	ScheduleUpdateRequestTimezoneAsiaKashgar                    ScheduleUpdateRequestTimezone = "Asia/Kashgar"
-	ScheduleUpdateRequestTimezoneAsiaKathmandu                  ScheduleUpdateRequestTimezone = "Asia/Kathmandu"
-	ScheduleUpdateRequestTimezoneAsiaKatmandu                   ScheduleUpdateRequestTimezone = "Asia/Katmandu"
-	ScheduleUpdateRequestTimezoneAsiaKhandyga                   ScheduleUpdateRequestTimezone = "Asia/Khandyga"
-	ScheduleUpdateRequestTimezoneAsiaKolkata                    ScheduleUpdateRequestTimezone = "Asia/Kolkata"
-	ScheduleUpdateRequestTimezoneAsiaKrasnoyarsk                ScheduleUpdateRequestTimezone = "Asia/Krasnoyarsk"
-	ScheduleUpdateRequestTimezoneAsiaKualaLumpur                ScheduleUpdateRequestTimezone = "Asia/Kuala_Lumpur"
-	ScheduleUpdateRequestTimezoneAsiaKuching                    ScheduleUpdateRequestTimezone = "Asia/Kuching"
-	ScheduleUpdateRequestTimezoneAsiaKuwait                     ScheduleUpdateRequestTimezone = "Asia/Kuwait"
-	ScheduleUpdateRequestTimezoneAsiaMacao                      ScheduleUpdateRequestTimezone = "Asia/Macao"
-	ScheduleUpdateRequestTimezoneAsiaMacau                      ScheduleUpdateRequestTimezone = "Asia/Macau"
-	ScheduleUpdateRequestTimezoneAsiaMagadan                    ScheduleUpdateRequestTimezone = "Asia/Magadan"
-	ScheduleUpdateRequestTimezoneAsiaMakassar                   ScheduleUpdateRequestTimezone = "Asia/Makassar"
-	ScheduleUpdateRequestTimezoneAsiaManila                     ScheduleUpdateRequestTimezone = "Asia/Manila"
-	ScheduleUpdateRequestTimezoneAsiaMuscat                     ScheduleUpdateRequestTimezone = "Asia/Muscat"
-	ScheduleUpdateRequestTimezoneAsiaNicosia                    ScheduleUpdateRequestTimezone = "Asia/Nicosia"
-	ScheduleUpdateRequestTimezoneAsiaNovokuznetsk               ScheduleUpdateRequestTimezone = "Asia/Novokuznetsk"
-	ScheduleUpdateRequestTimezoneAsiaNovosibirsk                ScheduleUpdateRequestTimezone = "Asia/Novosibirsk"
-	ScheduleUpdateRequestTimezoneAsiaOmsk                       ScheduleUpdateRequestTimezone = "Asia/Omsk"
-	ScheduleUpdateRequestTimezoneAsiaOral                       ScheduleUpdateRequestTimezone = "Asia/Oral"
-	ScheduleUpdateRequestTimezoneAsiaPhnomPenh                  ScheduleUpdateRequestTimezone = "Asia/Phnom_Penh"
-	ScheduleUpdateRequestTimezoneAsiaPontianak                  ScheduleUpdateRequestTimezone = "Asia/Pontianak"
-	ScheduleUpdateRequestTimezoneAsiaPyongyang                  ScheduleUpdateRequestTimezone = "Asia/Pyongyang"
-	ScheduleUpdateRequestTimezoneAsiaQatar                      ScheduleUpdateRequestTimezone = "Asia/Qatar"
-	ScheduleUpdateRequestTimezoneAsiaQostanay                   ScheduleUpdateRequestTimezone = "Asia/Qostanay"
-	ScheduleUpdateRequestTimezoneAsiaQyzylorda                  ScheduleUpdateRequestTimezone = "Asia/Qyzylorda"
-	ScheduleUpdateRequestTimezoneAsiaRangoon                    ScheduleUpdateRequestTimezone = "Asia/Rangoon"
-	ScheduleUpdateRequestTimezoneAsiaRiyadh                     ScheduleUpdateRequestTimezone = "Asia/Riyadh"
-	ScheduleUpdateRequestTimezoneAsiaSaigon                     ScheduleUpdateRequestTimezone = "Asia/Saigon"
-	ScheduleUpdateRequestTimezoneAsiaSakhalin                   ScheduleUpdateRequestTimezone = "Asia/Sakhalin"
-	ScheduleUpdateRequestTimezoneAsiaSamarkand                  ScheduleUpdateRequestTimezone = "Asia/Samarkand"
-	ScheduleUpdateRequestTimezoneAsiaSeoul                      ScheduleUpdateRequestTimezone = "Asia/Seoul"
-	ScheduleUpdateRequestTimezoneAsiaShanghai                   ScheduleUpdateRequestTimezone = "Asia/Shanghai"
-	ScheduleUpdateRequestTimezoneAsiaSingapore                  ScheduleUpdateRequestTimezone = "Asia/Singapore"
-	ScheduleUpdateRequestTimezoneAsiaSrednekolymsk              ScheduleUpdateRequestTimezone = "Asia/Srednekolymsk"
-	ScheduleUpdateRequestTimezoneAsiaTaipei                     ScheduleUpdateRequestTimezone = "Asia/Taipei"
-	ScheduleUpdateRequestTimezoneAsiaTashkent                   ScheduleUpdateRequestTimezone = "Asia/Tashkent"
-	ScheduleUpdateRequestTimezoneAsiaTbilisi                    ScheduleUpdateRequestTimezone = "Asia/Tbilisi"
-	ScheduleUpdateRequestTimezoneAsiaTehran                     ScheduleUpdateRequestTimezone = "Asia/Tehran"
-	ScheduleUpdateRequestTimezoneAsiaTelAviv                    ScheduleUpdateRequestTimezone = "Asia/Tel_Aviv"
-	ScheduleUpdateRequestTimezoneAsiaThimbu                     ScheduleUpdateRequestTimezone = "Asia/Thimbu"
-	ScheduleUpdateRequestTimezoneAsiaThimphu                    ScheduleUpdateRequestTimezone = "Asia/Thimphu"
-	ScheduleUpdateRequestTimezoneAsiaTokyo                      ScheduleUpdateRequestTimezone = "Asia/Tokyo"
-	ScheduleUpdateRequestTimezoneAsiaTomsk                      ScheduleUpdateRequestTimezone = "Asia/Tomsk"
-	ScheduleUpdateRequestTimezoneAsiaUjungPandang               ScheduleUpdateRequestTimezone = "Asia/Ujung_Pandang"
-	ScheduleUpdateRequestTimezoneAsiaUlaanbaatar                ScheduleUpdateRequestTimezone = "Asia/Ulaanbaatar"
-	ScheduleUpdateRequestTimezoneAsiaUlanBator                  ScheduleUpdateRequestTimezone = "Asia/Ulan_Bator"
-	ScheduleUpdateRequestTimezoneAsiaUrumqi                     ScheduleUpdateRequestTimezone = "Asia/Urumqi"
-	ScheduleUpdateRequestTimezoneAsiaUstNera                    ScheduleUpdateRequestTimezone = "Asia/Ust-Nera"
-	ScheduleUpdateRequestTimezoneAsiaVientiane                  ScheduleUpdateRequestTimezone = "Asia/Vientiane"
-	ScheduleUpdateRequestTimezoneAsiaVladivostok                ScheduleUpdateRequestTimezone = "Asia/Vladivostok"
-	ScheduleUpdateRequestTimezoneAsiaYakutsk                    ScheduleUpdateRequestTimezone = "Asia/Yakutsk"
-	ScheduleUpdateRequestTimezoneAsiaYangon                     ScheduleUpdateRequestTimezone = "Asia/Yangon"
-	ScheduleUpdateRequestTimezoneAsiaYekaterinburg              ScheduleUpdateRequestTimezone = "Asia/Yekaterinburg"
-	ScheduleUpdateRequestTimezoneAsiaYerevan                    ScheduleUpdateRequestTimezone = "Asia/Yerevan"
-	ScheduleUpdateRequestTimezoneAtlanticAzores                 ScheduleUpdateRequestTimezone = "Atlantic/Azores"
-	ScheduleUpdateRequestTimezoneAtlanticBermuda                ScheduleUpdateRequestTimezone = "Atlantic/Bermuda"
-	ScheduleUpdateRequestTimezoneAtlanticCanary                 ScheduleUpdateRequestTimezone = "Atlantic/Canary"
-	ScheduleUpdateRequestTimezoneAtlanticCapeVerde              ScheduleUpdateRequestTimezone = "Atlantic/Cape_Verde"
-	ScheduleUpdateRequestTimezoneAtlanticFaeroe                 ScheduleUpdateRequestTimezone = "Atlantic/Faeroe"
-	ScheduleUpdateRequestTimezoneAtlanticFaroe                  ScheduleUpdateRequestTimezone = "Atlantic/Faroe"
-	ScheduleUpdateRequestTimezoneAtlanticJanMayen               ScheduleUpdateRequestTimezone = "Atlantic/Jan_Mayen"
-	ScheduleUpdateRequestTimezoneAtlanticMadeira                ScheduleUpdateRequestTimezone = "Atlantic/Madeira"
-	ScheduleUpdateRequestTimezoneAtlanticReykjavik              ScheduleUpdateRequestTimezone = "Atlantic/Reykjavik"
-	ScheduleUpdateRequestTimezoneAtlanticSouthGeorgia           ScheduleUpdateRequestTimezone = "Atlantic/South_Georgia"
-	ScheduleUpdateRequestTimezoneAtlanticStHelena               ScheduleUpdateRequestTimezone = "Atlantic/St_Helena"
-	ScheduleUpdateRequestTimezoneAtlanticStanley                ScheduleUpdateRequestTimezone = "Atlantic/Stanley"
-	ScheduleUpdateRequestTimezoneAustraliaACT                   ScheduleUpdateRequestTimezone = "Australia/ACT"
-	ScheduleUpdateRequestTimezoneAustraliaAdelaide              ScheduleUpdateRequestTimezone = "Australia/Adelaide"
-	ScheduleUpdateRequestTimezoneAustraliaBrisbane              ScheduleUpdateRequestTimezone = "Australia/Brisbane"
-	ScheduleUpdateRequestTimezoneAustraliaBrokenHill            ScheduleUpdateRequestTimezone = "Australia/Broken_Hill"
-	ScheduleUpdateRequestTimezoneAustraliaCanberra              ScheduleUpdateRequestTimezone = "Australia/Canberra"
-	ScheduleUpdateRequestTimezoneAustraliaCurrie                ScheduleUpdateRequestTimezone = "Australia/Currie"
-	ScheduleUpdateRequestTimezoneAustraliaDarwin                ScheduleUpdateRequestTimezone = "Australia/Darwin"
-	ScheduleUpdateRequestTimezoneAustraliaEucla                 ScheduleUpdateRequestTimezone = "Australia/Eucla"
-	ScheduleUpdateRequestTimezoneAustraliaHobart                ScheduleUpdateRequestTimezone = "Australia/Hobart"
-	ScheduleUpdateRequestTimezoneAustraliaLHI                   ScheduleUpdateRequestTimezone = "Australia/LHI"
-	ScheduleUpdateRequestTimezoneAustraliaLindeman              ScheduleUpdateRequestTimezone = "Australia/Lindeman"
-	ScheduleUpdateRequestTimezoneAustraliaLordHowe              ScheduleUpdateRequestTimezone = "Australia/Lord_Howe"
-	ScheduleUpdateRequestTimezoneAustraliaMelbourne             ScheduleUpdateRequestTimezone = "Australia/Melbourne"
-	ScheduleUpdateRequestTimezoneAustraliaNSW                   ScheduleUpdateRequestTimezone = "Australia/NSW"
-	ScheduleUpdateRequestTimezoneAustraliaNorth                 ScheduleUpdateRequestTimezone = "Australia/North"
-	ScheduleUpdateRequestTimezoneAustraliaPerth                 ScheduleUpdateRequestTimezone = "Australia/Perth"
-	ScheduleUpdateRequestTimezoneAustraliaQueensland            ScheduleUpdateRequestTimezone = "Australia/Queensland"
-	ScheduleUpdateRequestTimezoneAustraliaSouth                 ScheduleUpdateRequestTimezone = "Australia/South"
-	ScheduleUpdateRequestTimezoneAustraliaSydney                ScheduleUpdateRequestTimezone = "Australia/Sydney"
-	ScheduleUpdateRequestTimezoneAustraliaTasmania              ScheduleUpdateRequestTimezone = "Australia/Tasmania"
-	ScheduleUpdateRequestTimezoneAustraliaVictoria              ScheduleUpdateRequestTimezone = "Australia/Victoria"
-	ScheduleUpdateRequestTimezoneAustraliaWest                  ScheduleUpdateRequestTimezone = "Australia/West"
-	ScheduleUpdateRequestTimezoneAustraliaYancowinna            ScheduleUpdateRequestTimezone = "Australia/Yancowinna"
-	ScheduleUpdateRequestTimezoneBrazilAcre                     ScheduleUpdateRequestTimezone = "Brazil/Acre"
-	ScheduleUpdateRequestTimezoneBrazilDeNoronha                ScheduleUpdateRequestTimezone = "Brazil/DeNoronha"
-	ScheduleUpdateRequestTimezoneBrazilEast                     ScheduleUpdateRequestTimezone = "Brazil/East"
-	ScheduleUpdateRequestTimezoneBrazilWest                     ScheduleUpdateRequestTimezone = "Brazil/West"
-	ScheduleUpdateRequestTimezoneCET                            ScheduleUpdateRequestTimezone = "CET"
-	ScheduleUpdateRequestTimezoneCST6CDT                        ScheduleUpdateRequestTimezone = "CST6CDT"
-	ScheduleUpdateRequestTimezoneCanadaAtlantic                 ScheduleUpdateRequestTimezone = "Canada/Atlantic"
-	ScheduleUpdateRequestTimezoneCanadaCentral                  ScheduleUpdateRequestTimezone = "Canada/Central"
-	ScheduleUpdateRequestTimezoneCanadaEastern                  ScheduleUpdateRequestTimezone = "Canada/Eastern"
-	ScheduleUpdateRequestTimezoneCanadaMountain                 ScheduleUpdateRequestTimezone = "Canada/Mountain"
-	ScheduleUpdateRequestTimezoneCanadaNewfoundland             ScheduleUpdateRequestTimezone = "Canada/Newfoundland"
-	ScheduleUpdateRequestTimezoneCanadaPacific                  ScheduleUpdateRequestTimezone = "Canada/Pacific"
-	ScheduleUpdateRequestTimezoneCanadaSaskatchewan             ScheduleUpdateRequestTimezone = "Canada/Saskatchewan"
-	ScheduleUpdateRequestTimezoneCanadaYukon                    ScheduleUpdateRequestTimezone = "Canada/Yukon"
-	ScheduleUpdateRequestTimezoneChileContinental               ScheduleUpdateRequestTimezone = "Chile/Continental"
-	ScheduleUpdateRequestTimezoneChileEasterIsland              ScheduleUpdateRequestTimezone = "Chile/EasterIsland"
-	ScheduleUpdateRequestTimezoneCuba                           ScheduleUpdateRequestTimezone = "Cuba"
-	ScheduleUpdateRequestTimezoneEET                            ScheduleUpdateRequestTimezone = "EET"
-	ScheduleUpdateRequestTimezoneEST                            ScheduleUpdateRequestTimezone = "EST"
-	ScheduleUpdateRequestTimezoneEST5EDT                        ScheduleUpdateRequestTimezone = "EST5EDT"
-	ScheduleUpdateRequestTimezoneEgypt                          ScheduleUpdateRequestTimezone = "Egypt"
-	ScheduleUpdateRequestTimezoneEire                           ScheduleUpdateRequestTimezone = "Eire"
-	ScheduleUpdateRequestTimezoneEtcGMT                         ScheduleUpdateRequestTimezone = "Etc/GMT"
-	ScheduleUpdateRequestTimezoneEtcGMT0                        ScheduleUpdateRequestTimezone = "Etc/GMT+0"
-	ScheduleUpdateRequestTimezoneEtcGMT01                       ScheduleUpdateRequestTimezone = "Etc/GMT-0"
-	ScheduleUpdateRequestTimezoneEtcGMT02                       ScheduleUpdateRequestTimezone = "Etc/GMT0"
-	ScheduleUpdateRequestTimezoneEtcGMT1                        ScheduleUpdateRequestTimezone = "Etc/GMT+1"
-	ScheduleUpdateRequestTimezoneEtcGMT10                       ScheduleUpdateRequestTimezone = "Etc/GMT+10"
-	ScheduleUpdateRequestTimezoneEtcGMT101                      ScheduleUpdateRequestTimezone = "Etc/GMT-10"
-	ScheduleUpdateRequestTimezoneEtcGMT11                       ScheduleUpdateRequestTimezone = "Etc/GMT+11"
-	ScheduleUpdateRequestTimezoneEtcGMT111                      ScheduleUpdateRequestTimezone = "Etc/GMT-11"
-	ScheduleUpdateRequestTimezoneEtcGMT12                       ScheduleUpdateRequestTimezone = "Etc/GMT+12"
-	ScheduleUpdateRequestTimezoneEtcGMT121                      ScheduleUpdateRequestTimezone = "Etc/GMT-12"
-	ScheduleUpdateRequestTimezoneEtcGMT13                       ScheduleUpdateRequestTimezone = "Etc/GMT-13"
-	ScheduleUpdateRequestTimezoneEtcGMT14                       ScheduleUpdateRequestTimezone = "Etc/GMT-14"
-	ScheduleUpdateRequestTimezoneEtcGMT15                       ScheduleUpdateRequestTimezone = "Etc/GMT-1"
-	ScheduleUpdateRequestTimezoneEtcGMT2                        ScheduleUpdateRequestTimezone = "Etc/GMT+2"
-	ScheduleUpdateRequestTimezoneEtcGMT21                       ScheduleUpdateRequestTimezone = "Etc/GMT-2"
-	ScheduleUpdateRequestTimezoneEtcGMT3                        ScheduleUpdateRequestTimezone = "Etc/GMT+3"
-	ScheduleUpdateRequestTimezoneEtcGMT31                       ScheduleUpdateRequestTimezone = "Etc/GMT-3"
-	ScheduleUpdateRequestTimezoneEtcGMT4                        ScheduleUpdateRequestTimezone = "Etc/GMT+4"
-	ScheduleUpdateRequestTimezoneEtcGMT41                       ScheduleUpdateRequestTimezone = "Etc/GMT-4"
-	ScheduleUpdateRequestTimezoneEtcGMT5                        ScheduleUpdateRequestTimezone = "Etc/GMT+5"
-	ScheduleUpdateRequestTimezoneEtcGMT51                       ScheduleUpdateRequestTimezone = "Etc/GMT-5"
-	ScheduleUpdateRequestTimezoneEtcGMT6                        ScheduleUpdateRequestTimezone = "Etc/GMT+6"
-	ScheduleUpdateRequestTimezoneEtcGMT61                       ScheduleUpdateRequestTimezone = "Etc/GMT-6"
-	ScheduleUpdateRequestTimezoneEtcGMT7                        ScheduleUpdateRequestTimezone = "Etc/GMT+7"
-	ScheduleUpdateRequestTimezoneEtcGMT71                       ScheduleUpdateRequestTimezone = "Etc/GMT-7"
-	ScheduleUpdateRequestTimezoneEtcGMT8                        ScheduleUpdateRequestTimezone = "Etc/GMT+8"
-	ScheduleUpdateRequestTimezoneEtcGMT81                       ScheduleUpdateRequestTimezone = "Etc/GMT-8"
-	ScheduleUpdateRequestTimezoneEtcGMT9                        ScheduleUpdateRequestTimezone = "Etc/GMT+9"
-	ScheduleUpdateRequestTimezoneEtcGMT91                       ScheduleUpdateRequestTimezone = "Etc/GMT-9"
-	ScheduleUpdateRequestTimezoneEtcGreenwich                   ScheduleUpdateRequestTimezone = "Etc/Greenwich"
-	ScheduleUpdateRequestTimezoneEtcUCT                         ScheduleUpdateRequestTimezone = "Etc/UCT"
-	ScheduleUpdateRequestTimezoneEtcUTC                         ScheduleUpdateRequestTimezone = "Etc/UTC"
-	ScheduleUpdateRequestTimezoneEtcUniversal                   ScheduleUpdateRequestTimezone = "Etc/Universal"
-	ScheduleUpdateRequestTimezoneEtcZulu                        ScheduleUpdateRequestTimezone = "Etc/Zulu"
-	ScheduleUpdateRequestTimezoneEuropeAmsterdam                ScheduleUpdateRequestTimezone = "Europe/Amsterdam"
-	ScheduleUpdateRequestTimezoneEuropeAndorra                  ScheduleUpdateRequestTimezone = "Europe/Andorra"
-	ScheduleUpdateRequestTimezoneEuropeAstrakhan                ScheduleUpdateRequestTimezone = "Europe/Astrakhan"
-	ScheduleUpdateRequestTimezoneEuropeAthens                   ScheduleUpdateRequestTimezone = "Europe/Athens"
-	ScheduleUpdateRequestTimezoneEuropeBelfast                  ScheduleUpdateRequestTimezone = "Europe/Belfast"
-	ScheduleUpdateRequestTimezoneEuropeBelgrade                 ScheduleUpdateRequestTimezone = "Europe/Belgrade"
-	ScheduleUpdateRequestTimezoneEuropeBerlin                   ScheduleUpdateRequestTimezone = "Europe/Berlin"
-	ScheduleUpdateRequestTimezoneEuropeBratislava               ScheduleUpdateRequestTimezone = "Europe/Bratislava"
-	ScheduleUpdateRequestTimezoneEuropeBrussels                 ScheduleUpdateRequestTimezone = "Europe/Brussels"
-	ScheduleUpdateRequestTimezoneEuropeBucharest                ScheduleUpdateRequestTimezone = "Europe/Bucharest"
-	ScheduleUpdateRequestTimezoneEuropeBudapest                 ScheduleUpdateRequestTimezone = "Europe/Budapest"
-	ScheduleUpdateRequestTimezoneEuropeBusingen                 ScheduleUpdateRequestTimezone = "Europe/Busingen"
-	ScheduleUpdateRequestTimezoneEuropeChisinau                 ScheduleUpdateRequestTimezone = "Europe/Chisinau"
-	ScheduleUpdateRequestTimezoneEuropeCopenhagen               ScheduleUpdateRequestTimezone = "Europe/Copenhagen"
-	ScheduleUpdateRequestTimezoneEuropeDublin                   ScheduleUpdateRequestTimezone = "Europe/Dublin"
-	ScheduleUpdateRequestTimezoneEuropeGibraltar                ScheduleUpdateRequestTimezone = "Europe/Gibraltar"
-	ScheduleUpdateRequestTimezoneEuropeGuernsey                 ScheduleUpdateRequestTimezone = "Europe/Guernsey"
-	ScheduleUpdateRequestTimezoneEuropeHelsinki                 ScheduleUpdateRequestTimezone = "Europe/Helsinki"
-	ScheduleUpdateRequestTimezoneEuropeIsleOfMan                ScheduleUpdateRequestTimezone = "Europe/Isle_of_Man"
-	ScheduleUpdateRequestTimezoneEuropeIstanbul                 ScheduleUpdateRequestTimezone = "Europe/Istanbul"
-	ScheduleUpdateRequestTimezoneEuropeJersey                   ScheduleUpdateRequestTimezone = "Europe/Jersey"
-	ScheduleUpdateRequestTimezoneEuropeKaliningrad              ScheduleUpdateRequestTimezone = "Europe/Kaliningrad"
-	ScheduleUpdateRequestTimezoneEuropeKiev                     ScheduleUpdateRequestTimezone = "Europe/Kiev"
-	ScheduleUpdateRequestTimezoneEuropeKirov                    ScheduleUpdateRequestTimezone = "Europe/Kirov"
-	ScheduleUpdateRequestTimezoneEuropeKyiv                     ScheduleUpdateRequestTimezone = "Europe/Kyiv"
-	ScheduleUpdateRequestTimezoneEuropeLisbon                   ScheduleUpdateRequestTimezone = "Europe/Lisbon"
-	ScheduleUpdateRequestTimezoneEuropeLjubljana                ScheduleUpdateRequestTimezone = "Europe/Ljubljana"
-	ScheduleUpdateRequestTimezoneEuropeLondon                   ScheduleUpdateRequestTimezone = "Europe/London"
-	ScheduleUpdateRequestTimezoneEuropeLuxembourg               ScheduleUpdateRequestTimezone = "Europe/Luxembourg"
-	ScheduleUpdateRequestTimezoneEuropeMadrid                   ScheduleUpdateRequestTimezone = "Europe/Madrid"
-	ScheduleUpdateRequestTimezoneEuropeMalta                    ScheduleUpdateRequestTimezone = "Europe/Malta"
-	ScheduleUpdateRequestTimezoneEuropeMariehamn                ScheduleUpdateRequestTimezone = "Europe/Mariehamn"
-	ScheduleUpdateRequestTimezoneEuropeMinsk                    ScheduleUpdateRequestTimezone = "Europe/Minsk"
-	ScheduleUpdateRequestTimezoneEuropeMonaco                   ScheduleUpdateRequestTimezone = "Europe/Monaco"
-	ScheduleUpdateRequestTimezoneEuropeMoscow                   ScheduleUpdateRequestTimezone = "Europe/Moscow"
-	ScheduleUpdateRequestTimezoneEuropeNicosia                  ScheduleUpdateRequestTimezone = "Europe/Nicosia"
-	ScheduleUpdateRequestTimezoneEuropeOslo                     ScheduleUpdateRequestTimezone = "Europe/Oslo"
-	ScheduleUpdateRequestTimezoneEuropeParis                    ScheduleUpdateRequestTimezone = "Europe/Paris"
-	ScheduleUpdateRequestTimezoneEuropePodgorica                ScheduleUpdateRequestTimezone = "Europe/Podgorica"
-	ScheduleUpdateRequestTimezoneEuropePrague                   ScheduleUpdateRequestTimezone = "Europe/Prague"
-	ScheduleUpdateRequestTimezoneEuropeRiga                     ScheduleUpdateRequestTimezone = "Europe/Riga"
-	ScheduleUpdateRequestTimezoneEuropeRome                     ScheduleUpdateRequestTimezone = "Europe/Rome"
-	ScheduleUpdateRequestTimezoneEuropeSamara                   ScheduleUpdateRequestTimezone = "Europe/Samara"
-	ScheduleUpdateRequestTimezoneEuropeSanMarino                ScheduleUpdateRequestTimezone = "Europe/San_Marino"
-	ScheduleUpdateRequestTimezoneEuropeSarajevo                 ScheduleUpdateRequestTimezone = "Europe/Sarajevo"
-	ScheduleUpdateRequestTimezoneEuropeSaratov                  ScheduleUpdateRequestTimezone = "Europe/Saratov"
-	ScheduleUpdateRequestTimezoneEuropeSimferopol               ScheduleUpdateRequestTimezone = "Europe/Simferopol"
-	ScheduleUpdateRequestTimezoneEuropeSkopje                   ScheduleUpdateRequestTimezone = "Europe/Skopje"
-	ScheduleUpdateRequestTimezoneEuropeSofia                    ScheduleUpdateRequestTimezone = "Europe/Sofia"
-	ScheduleUpdateRequestTimezoneEuropeStockholm                ScheduleUpdateRequestTimezone = "Europe/Stockholm"
-	ScheduleUpdateRequestTimezoneEuropeTallinn                  ScheduleUpdateRequestTimezone = "Europe/Tallinn"
-	ScheduleUpdateRequestTimezoneEuropeTirane                   ScheduleUpdateRequestTimezone = "Europe/Tirane"
-	ScheduleUpdateRequestTimezoneEuropeTiraspol                 ScheduleUpdateRequestTimezone = "Europe/Tiraspol"
-	ScheduleUpdateRequestTimezoneEuropeUlyanovsk                ScheduleUpdateRequestTimezone = "Europe/Ulyanovsk"
-	ScheduleUpdateRequestTimezoneEuropeUzhgorod                 ScheduleUpdateRequestTimezone = "Europe/Uzhgorod"
-	ScheduleUpdateRequestTimezoneEuropeVaduz                    ScheduleUpdateRequestTimezone = "Europe/Vaduz"
-	ScheduleUpdateRequestTimezoneEuropeVatican                  ScheduleUpdateRequestTimezone = "Europe/Vatican"
-	ScheduleUpdateRequestTimezoneEuropeVienna                   ScheduleUpdateRequestTimezone = "Europe/Vienna"
-	ScheduleUpdateRequestTimezoneEuropeVilnius                  ScheduleUpdateRequestTimezone = "Europe/Vilnius"
-	ScheduleUpdateRequestTimezoneEuropeVolgograd                ScheduleUpdateRequestTimezone = "Europe/Volgograd"
-	ScheduleUpdateRequestTimezoneEuropeWarsaw                   ScheduleUpdateRequestTimezone = "Europe/Warsaw"
-	ScheduleUpdateRequestTimezoneEuropeZagreb                   ScheduleUpdateRequestTimezone = "Europe/Zagreb"
-	ScheduleUpdateRequestTimezoneEuropeZaporozhye               ScheduleUpdateRequestTimezone = "Europe/Zaporozhye"
-	ScheduleUpdateRequestTimezoneEuropeZurich                   ScheduleUpdateRequestTimezone = "Europe/Zurich"
-	ScheduleUpdateRequestTimezoneFactory                        ScheduleUpdateRequestTimezone = "Factory"
-	ScheduleUpdateRequestTimezoneGB                             ScheduleUpdateRequestTimezone = "GB"
-	ScheduleUpdateRequestTimezoneGBEire                         ScheduleUpdateRequestTimezone = "GB-Eire"
-	ScheduleUpdateRequestTimezoneGMT                            ScheduleUpdateRequestTimezone = "GMT"
-	ScheduleUpdateRequestTimezoneGMT0                           ScheduleUpdateRequestTimezone = "GMT+0"
-	ScheduleUpdateRequestTimezoneGMT01                          ScheduleUpdateRequestTimezone = "GMT-0"
-	ScheduleUpdateRequestTimezoneGMT02                          ScheduleUpdateRequestTimezone = "GMT0"
-	ScheduleUpdateRequestTimezoneGreenwich                      ScheduleUpdateRequestTimezone = "Greenwich"
-	ScheduleUpdateRequestTimezoneHST                            ScheduleUpdateRequestTimezone = "HST"
-	ScheduleUpdateRequestTimezoneHongkong                       ScheduleUpdateRequestTimezone = "Hongkong"
-	ScheduleUpdateRequestTimezoneIceland                        ScheduleUpdateRequestTimezone = "Iceland"
-	ScheduleUpdateRequestTimezoneIndianAntananarivo             ScheduleUpdateRequestTimezone = "Indian/Antananarivo"
-	ScheduleUpdateRequestTimezoneIndianChagos                   ScheduleUpdateRequestTimezone = "Indian/Chagos"
-	ScheduleUpdateRequestTimezoneIndianChristmas                ScheduleUpdateRequestTimezone = "Indian/Christmas"
-	ScheduleUpdateRequestTimezoneIndianCocos                    ScheduleUpdateRequestTimezone = "Indian/Cocos"
-	ScheduleUpdateRequestTimezoneIndianComoro                   ScheduleUpdateRequestTimezone = "Indian/Comoro"
-	ScheduleUpdateRequestTimezoneIndianKerguelen                ScheduleUpdateRequestTimezone = "Indian/Kerguelen"
-	ScheduleUpdateRequestTimezoneIndianMahe                     ScheduleUpdateRequestTimezone = "Indian/Mahe"
-	ScheduleUpdateRequestTimezoneIndianMaldives                 ScheduleUpdateRequestTimezone = "Indian/Maldives"
-	ScheduleUpdateRequestTimezoneIndianMauritius                ScheduleUpdateRequestTimezone = "Indian/Mauritius"
-	ScheduleUpdateRequestTimezoneIndianMayotte                  ScheduleUpdateRequestTimezone = "Indian/Mayotte"
-	ScheduleUpdateRequestTimezoneIndianReunion                  ScheduleUpdateRequestTimezone = "Indian/Reunion"
-	ScheduleUpdateRequestTimezoneIran                           ScheduleUpdateRequestTimezone = "Iran"
-	ScheduleUpdateRequestTimezoneIsrael                         ScheduleUpdateRequestTimezone = "Israel"
-	ScheduleUpdateRequestTimezoneJamaica                        ScheduleUpdateRequestTimezone = "Jamaica"
-	ScheduleUpdateRequestTimezoneJapan                          ScheduleUpdateRequestTimezone = "Japan"
-	ScheduleUpdateRequestTimezoneKwajalein                      ScheduleUpdateRequestTimezone = "Kwajalein"
-	ScheduleUpdateRequestTimezoneLibya                          ScheduleUpdateRequestTimezone = "Libya"
-	ScheduleUpdateRequestTimezoneMET                            ScheduleUpdateRequestTimezone = "MET"
-	ScheduleUpdateRequestTimezoneMST                            ScheduleUpdateRequestTimezone = "MST"
-	ScheduleUpdateRequestTimezoneMST7MDT                        ScheduleUpdateRequestTimezone = "MST7MDT"
-	ScheduleUpdateRequestTimezoneMexicoBajaNorte                ScheduleUpdateRequestTimezone = "Mexico/BajaNorte"
-	ScheduleUpdateRequestTimezoneMexicoBajaSur                  ScheduleUpdateRequestTimezone = "Mexico/BajaSur"
-	ScheduleUpdateRequestTimezoneMexicoGeneral                  ScheduleUpdateRequestTimezone = "Mexico/General"
-	ScheduleUpdateRequestTimezoneNZ                             ScheduleUpdateRequestTimezone = "NZ"
-	ScheduleUpdateRequestTimezoneNZCHAT                         ScheduleUpdateRequestTimezone = "NZ-CHAT"
-	ScheduleUpdateRequestTimezoneNavajo                         ScheduleUpdateRequestTimezone = "Navajo"
-	ScheduleUpdateRequestTimezonePRC                            ScheduleUpdateRequestTimezone = "PRC"
-	ScheduleUpdateRequestTimezonePST8PDT                        ScheduleUpdateRequestTimezone = "PST8PDT"
-	ScheduleUpdateRequestTimezonePacificApia                    ScheduleUpdateRequestTimezone = "Pacific/Apia"
-	ScheduleUpdateRequestTimezonePacificAuckland                ScheduleUpdateRequestTimezone = "Pacific/Auckland"
-	ScheduleUpdateRequestTimezonePacificBougainville            ScheduleUpdateRequestTimezone = "Pacific/Bougainville"
-	ScheduleUpdateRequestTimezonePacificChatham                 ScheduleUpdateRequestTimezone = "Pacific/Chatham"
-	ScheduleUpdateRequestTimezonePacificChuuk                   ScheduleUpdateRequestTimezone = "Pacific/Chuuk"
-	ScheduleUpdateRequestTimezonePacificEaster                  ScheduleUpdateRequestTimezone = "Pacific/Easter"
-	ScheduleUpdateRequestTimezonePacificEfate                   ScheduleUpdateRequestTimezone = "Pacific/Efate"
-	ScheduleUpdateRequestTimezonePacificEnderbury               ScheduleUpdateRequestTimezone = "Pacific/Enderbury"
-	ScheduleUpdateRequestTimezonePacificFakaofo                 ScheduleUpdateRequestTimezone = "Pacific/Fakaofo"
-	ScheduleUpdateRequestTimezonePacificFiji                    ScheduleUpdateRequestTimezone = "Pacific/Fiji"
-	ScheduleUpdateRequestTimezonePacificFunafuti                ScheduleUpdateRequestTimezone = "Pacific/Funafuti"
-	ScheduleUpdateRequestTimezonePacificGalapagos               ScheduleUpdateRequestTimezone = "Pacific/Galapagos"
-	ScheduleUpdateRequestTimezonePacificGambier                 ScheduleUpdateRequestTimezone = "Pacific/Gambier"
-	ScheduleUpdateRequestTimezonePacificGuadalcanal             ScheduleUpdateRequestTimezone = "Pacific/Guadalcanal"
-	ScheduleUpdateRequestTimezonePacificGuam                    ScheduleUpdateRequestTimezone = "Pacific/Guam"
-	ScheduleUpdateRequestTimezonePacificHonolulu                ScheduleUpdateRequestTimezone = "Pacific/Honolulu"
-	ScheduleUpdateRequestTimezonePacificJohnston                ScheduleUpdateRequestTimezone = "Pacific/Johnston"
-	ScheduleUpdateRequestTimezonePacificKanton                  ScheduleUpdateRequestTimezone = "Pacific/Kanton"
-	ScheduleUpdateRequestTimezonePacificKiritimati              ScheduleUpdateRequestTimezone = "Pacific/Kiritimati"
-	ScheduleUpdateRequestTimezonePacificKosrae                  ScheduleUpdateRequestTimezone = "Pacific/Kosrae"
-	ScheduleUpdateRequestTimezonePacificKwajalein               ScheduleUpdateRequestTimezone = "Pacific/Kwajalein"
-	ScheduleUpdateRequestTimezonePacificMajuro                  ScheduleUpdateRequestTimezone = "Pacific/Majuro"
-	ScheduleUpdateRequestTimezonePacificMarquesas               ScheduleUpdateRequestTimezone = "Pacific/Marquesas"
-	ScheduleUpdateRequestTimezonePacificMidway                  ScheduleUpdateRequestTimezone = "Pacific/Midway"
-	ScheduleUpdateRequestTimezonePacificNauru                   ScheduleUpdateRequestTimezone = "Pacific/Nauru"
-	ScheduleUpdateRequestTimezonePacificNiue                    ScheduleUpdateRequestTimezone = "Pacific/Niue"
-	ScheduleUpdateRequestTimezonePacificNorfolk                 ScheduleUpdateRequestTimezone = "Pacific/Norfolk"
-	ScheduleUpdateRequestTimezonePacificNoumea                  ScheduleUpdateRequestTimezone = "Pacific/Noumea"
-	ScheduleUpdateRequestTimezonePacificPagoPago                ScheduleUpdateRequestTimezone = "Pacific/Pago_Pago"
-	ScheduleUpdateRequestTimezonePacificPalau                   ScheduleUpdateRequestTimezone = "Pacific/Palau"
-	ScheduleUpdateRequestTimezonePacificPitcairn                ScheduleUpdateRequestTimezone = "Pacific/Pitcairn"
-	ScheduleUpdateRequestTimezonePacificPohnpei                 ScheduleUpdateRequestTimezone = "Pacific/Pohnpei"
-	ScheduleUpdateRequestTimezonePacificPonape                  ScheduleUpdateRequestTimezone = "Pacific/Ponape"
-	ScheduleUpdateRequestTimezonePacificPortMoresby             ScheduleUpdateRequestTimezone = "Pacific/Port_Moresby"
-	ScheduleUpdateRequestTimezonePacificRarotonga               ScheduleUpdateRequestTimezone = "Pacific/Rarotonga"
-	ScheduleUpdateRequestTimezonePacificSaipan                  ScheduleUpdateRequestTimezone = "Pacific/Saipan"
-	ScheduleUpdateRequestTimezonePacificSamoa                   ScheduleUpdateRequestTimezone = "Pacific/Samoa"
-	ScheduleUpdateRequestTimezonePacificTahiti                  ScheduleUpdateRequestTimezone = "Pacific/Tahiti"
-	ScheduleUpdateRequestTimezonePacificTarawa                  ScheduleUpdateRequestTimezone = "Pacific/Tarawa"
-	ScheduleUpdateRequestTimezonePacificTongatapu               ScheduleUpdateRequestTimezone = "Pacific/Tongatapu"
-	ScheduleUpdateRequestTimezonePacificTruk                    ScheduleUpdateRequestTimezone = "Pacific/Truk"
-	ScheduleUpdateRequestTimezonePacificWake                    ScheduleUpdateRequestTimezone = "Pacific/Wake"
-	ScheduleUpdateRequestTimezonePacificWallis                  ScheduleUpdateRequestTimezone = "Pacific/Wallis"
-	ScheduleUpdateRequestTimezonePacificYap                     ScheduleUpdateRequestTimezone = "Pacific/Yap"
-	ScheduleUpdateRequestTimezonePoland                         ScheduleUpdateRequestTimezone = "Poland"
-	ScheduleUpdateRequestTimezonePortugal                       ScheduleUpdateRequestTimezone = "Portugal"
-	ScheduleUpdateRequestTimezoneROC                            ScheduleUpdateRequestTimezone = "ROC"
-	ScheduleUpdateRequestTimezoneROK                            ScheduleUpdateRequestTimezone = "ROK"
-	ScheduleUpdateRequestTimezoneSingapore                      ScheduleUpdateRequestTimezone = "Singapore"
-	ScheduleUpdateRequestTimezoneTurkey                         ScheduleUpdateRequestTimezone = "Turkey"
-	ScheduleUpdateRequestTimezoneUCT                            ScheduleUpdateRequestTimezone = "UCT"
-	ScheduleUpdateRequestTimezoneUSAlaska                       ScheduleUpdateRequestTimezone = "US/Alaska"
-	ScheduleUpdateRequestTimezoneUSAleutian                     ScheduleUpdateRequestTimezone = "US/Aleutian"
-	ScheduleUpdateRequestTimezoneUSArizona                      ScheduleUpdateRequestTimezone = "US/Arizona"
-	ScheduleUpdateRequestTimezoneUSCentral                      ScheduleUpdateRequestTimezone = "US/Central"
-	ScheduleUpdateRequestTimezoneUSEastIndiana                  ScheduleUpdateRequestTimezone = "US/East-Indiana"
-	ScheduleUpdateRequestTimezoneUSEastern                      ScheduleUpdateRequestTimezone = "US/Eastern"
-	ScheduleUpdateRequestTimezoneUSHawaii                       ScheduleUpdateRequestTimezone = "US/Hawaii"
-	ScheduleUpdateRequestTimezoneUSIndianaStarke                ScheduleUpdateRequestTimezone = "US/Indiana-Starke"
-	ScheduleUpdateRequestTimezoneUSMichigan                     ScheduleUpdateRequestTimezone = "US/Michigan"
-	ScheduleUpdateRequestTimezoneUSMountain                     ScheduleUpdateRequestTimezone = "US/Mountain"
-	ScheduleUpdateRequestTimezoneUSPacific                      ScheduleUpdateRequestTimezone = "US/Pacific"
-	ScheduleUpdateRequestTimezoneUSSamoa                        ScheduleUpdateRequestTimezone = "US/Samoa"
-	ScheduleUpdateRequestTimezoneUTC                            ScheduleUpdateRequestTimezone = "UTC"
-	ScheduleUpdateRequestTimezoneUniversal                      ScheduleUpdateRequestTimezone = "Universal"
-	ScheduleUpdateRequestTimezoneWET                            ScheduleUpdateRequestTimezone = "WET"
-	ScheduleUpdateRequestTimezoneWSU                            ScheduleUpdateRequestTimezone = "W-SU"
-	ScheduleUpdateRequestTimezoneZulu                           ScheduleUpdateRequestTimezone = "Zulu"
+	Boolean ScimSchemaAttributeType = "boolean"
+	Complex ScimSchemaAttributeType = "complex"
+	String  ScimSchemaAttributeType = "string"
+)
+
+// Defines values for ScimSchemaAttributeUniqueness.
+const (
+	ScimSchemaAttributeUniquenessGlobal ScimSchemaAttributeUniqueness = "global"
+	ScimSchemaAttributeUniquenessNone   ScimSchemaAttributeUniqueness = "none"
+	ScimSchemaAttributeUniquenessServer ScimSchemaAttributeUniqueness = "server"
 )
 
 // Defines values for SlackIntegrationType.
 const (
 	SlackIntegrationTypeSlackIntegration SlackIntegrationType = "slack-integration"
+)
+
+// Defines values for SloCreateBodyComparison.
+const (
+	SloCreateBodyComparisonGreaterThan SloCreateBodyComparison = "greater_than"
+	SloCreateBodyComparisonLessThan    SloCreateBodyComparison = "less_than"
+)
+
+// Defines values for SloCreateBodyMetricAggregation.
+const (
+	SloCreateBodyMetricAggregationAdditive           SloCreateBodyMetricAggregation = "additive"
+	SloCreateBodyMetricAggregationCounterRate        SloCreateBodyMetricAggregation = "counter_rate"
+	SloCreateBodyMetricAggregationGaugeFraction      SloCreateBodyMetricAggregation = "gauge_fraction"
+	SloCreateBodyMetricAggregationHistogramThreshold SloCreateBodyMetricAggregation = "histogram_threshold"
+)
+
+// Defines values for SloCreateBodyScopeKind.
+const (
+	SloCreateBodyScopeKindProvider SloCreateBodyScopeKind = "provider"
+	SloCreateBodyScopeKindService  SloCreateBodyScopeKind = "service"
+)
+
+// Defines values for SloCreateBodySource.
+const (
+	SloCreateBodySourceMetrics SloCreateBodySource = "metrics"
+	SloCreateBodySourceRecords SloCreateBodySource = "records"
+)
+
+// Defines values for SloTierAlertSeverity.
+const (
+	Page   SloTierAlertSeverity = "page"
+	Ticket SloTierAlertSeverity = "ticket"
+)
+
+// Defines values for SloUpdateBodyComparison.
+const (
+	SloUpdateBodyComparisonGreaterThan SloUpdateBodyComparison = "greater_than"
+	SloUpdateBodyComparisonLessThan    SloUpdateBodyComparison = "less_than"
+)
+
+// Defines values for SloUpdateBodyMetricAggregation.
+const (
+	SloUpdateBodyMetricAggregationAdditive           SloUpdateBodyMetricAggregation = "additive"
+	SloUpdateBodyMetricAggregationCounterRate        SloUpdateBodyMetricAggregation = "counter_rate"
+	SloUpdateBodyMetricAggregationGaugeFraction      SloUpdateBodyMetricAggregation = "gauge_fraction"
+	SloUpdateBodyMetricAggregationHistogramThreshold SloUpdateBodyMetricAggregation = "histogram_threshold"
+)
+
+// Defines values for SloUpdateBodySource.
+const (
+	SloUpdateBodySourceMetrics SloUpdateBodySource = "metrics"
+	SloUpdateBodySourceRecords SloUpdateBodySource = "records"
+)
+
+// Defines values for SloWithAlertsComparison.
+const (
+	SloWithAlertsComparisonGreaterThan SloWithAlertsComparison = "greater_than"
+	SloWithAlertsComparisonLessThan    SloWithAlertsComparison = "less_than"
+)
+
+// Defines values for SloWithAlertsMetricAggregation.
+const (
+	SloWithAlertsMetricAggregationAdditive           SloWithAlertsMetricAggregation = "additive"
+	SloWithAlertsMetricAggregationCounterRate        SloWithAlertsMetricAggregation = "counter_rate"
+	SloWithAlertsMetricAggregationGaugeFraction      SloWithAlertsMetricAggregation = "gauge_fraction"
+	SloWithAlertsMetricAggregationHistogramThreshold SloWithAlertsMetricAggregation = "histogram_threshold"
+)
+
+// Defines values for SloWithAlertsScopeKind.
+const (
+	SloWithAlertsScopeKindProvider SloWithAlertsScopeKind = "provider"
+	SloWithAlertsScopeKindService  SloWithAlertsScopeKind = "service"
+)
+
+// Defines values for SloWithAlertsSource.
+const (
+	SloWithAlertsSourceMetrics SloWithAlertsSource = "metrics"
+	SloWithAlertsSourceRecords SloWithAlertsSource = "records"
 )
 
 // Defines values for SubscriptionPlanId.
@@ -2434,6 +747,609 @@ const (
 	SubscriptionPlanIdNonStripe       SubscriptionPlanId = "non_stripe"
 	SubscriptionPlanIdPersonal        SubscriptionPlanId = "personal"
 	SubscriptionPlanIdTeam            SubscriptionPlanId = "team"
+)
+
+// Defines values for TimeZoneName.
+const (
+	AfricaAbidjan                  TimeZoneName = "Africa/Abidjan"
+	AfricaAccra                    TimeZoneName = "Africa/Accra"
+	AfricaAddisAbaba               TimeZoneName = "Africa/Addis_Ababa"
+	AfricaAlgiers                  TimeZoneName = "Africa/Algiers"
+	AfricaAsmara                   TimeZoneName = "Africa/Asmara"
+	AfricaAsmera                   TimeZoneName = "Africa/Asmera"
+	AfricaBamako                   TimeZoneName = "Africa/Bamako"
+	AfricaBangui                   TimeZoneName = "Africa/Bangui"
+	AfricaBanjul                   TimeZoneName = "Africa/Banjul"
+	AfricaBissau                   TimeZoneName = "Africa/Bissau"
+	AfricaBlantyre                 TimeZoneName = "Africa/Blantyre"
+	AfricaBrazzaville              TimeZoneName = "Africa/Brazzaville"
+	AfricaBujumbura                TimeZoneName = "Africa/Bujumbura"
+	AfricaCairo                    TimeZoneName = "Africa/Cairo"
+	AfricaCasablanca               TimeZoneName = "Africa/Casablanca"
+	AfricaCeuta                    TimeZoneName = "Africa/Ceuta"
+	AfricaConakry                  TimeZoneName = "Africa/Conakry"
+	AfricaDakar                    TimeZoneName = "Africa/Dakar"
+	AfricaDarEsSalaam              TimeZoneName = "Africa/Dar_es_Salaam"
+	AfricaDjibouti                 TimeZoneName = "Africa/Djibouti"
+	AfricaDouala                   TimeZoneName = "Africa/Douala"
+	AfricaElAaiun                  TimeZoneName = "Africa/El_Aaiun"
+	AfricaFreetown                 TimeZoneName = "Africa/Freetown"
+	AfricaGaborone                 TimeZoneName = "Africa/Gaborone"
+	AfricaHarare                   TimeZoneName = "Africa/Harare"
+	AfricaJohannesburg             TimeZoneName = "Africa/Johannesburg"
+	AfricaJuba                     TimeZoneName = "Africa/Juba"
+	AfricaKampala                  TimeZoneName = "Africa/Kampala"
+	AfricaKhartoum                 TimeZoneName = "Africa/Khartoum"
+	AfricaKigali                   TimeZoneName = "Africa/Kigali"
+	AfricaKinshasa                 TimeZoneName = "Africa/Kinshasa"
+	AfricaLagos                    TimeZoneName = "Africa/Lagos"
+	AfricaLibreville               TimeZoneName = "Africa/Libreville"
+	AfricaLome                     TimeZoneName = "Africa/Lome"
+	AfricaLuanda                   TimeZoneName = "Africa/Luanda"
+	AfricaLubumbashi               TimeZoneName = "Africa/Lubumbashi"
+	AfricaLusaka                   TimeZoneName = "Africa/Lusaka"
+	AfricaMalabo                   TimeZoneName = "Africa/Malabo"
+	AfricaMaputo                   TimeZoneName = "Africa/Maputo"
+	AfricaMaseru                   TimeZoneName = "Africa/Maseru"
+	AfricaMbabane                  TimeZoneName = "Africa/Mbabane"
+	AfricaMogadishu                TimeZoneName = "Africa/Mogadishu"
+	AfricaMonrovia                 TimeZoneName = "Africa/Monrovia"
+	AfricaNairobi                  TimeZoneName = "Africa/Nairobi"
+	AfricaNdjamena                 TimeZoneName = "Africa/Ndjamena"
+	AfricaNiamey                   TimeZoneName = "Africa/Niamey"
+	AfricaNouakchott               TimeZoneName = "Africa/Nouakchott"
+	AfricaOuagadougou              TimeZoneName = "Africa/Ouagadougou"
+	AfricaPortoNovo                TimeZoneName = "Africa/Porto-Novo"
+	AfricaSaoTome                  TimeZoneName = "Africa/Sao_Tome"
+	AfricaTimbuktu                 TimeZoneName = "Africa/Timbuktu"
+	AfricaTripoli                  TimeZoneName = "Africa/Tripoli"
+	AfricaTunis                    TimeZoneName = "Africa/Tunis"
+	AfricaWindhoek                 TimeZoneName = "Africa/Windhoek"
+	AmericaAdak                    TimeZoneName = "America/Adak"
+	AmericaAnchorage               TimeZoneName = "America/Anchorage"
+	AmericaAnguilla                TimeZoneName = "America/Anguilla"
+	AmericaAntigua                 TimeZoneName = "America/Antigua"
+	AmericaAraguaina               TimeZoneName = "America/Araguaina"
+	AmericaArgentinaBuenosAires    TimeZoneName = "America/Argentina/Buenos_Aires"
+	AmericaArgentinaCatamarca      TimeZoneName = "America/Argentina/Catamarca"
+	AmericaArgentinaComodRivadavia TimeZoneName = "America/Argentina/ComodRivadavia"
+	AmericaArgentinaCordoba        TimeZoneName = "America/Argentina/Cordoba"
+	AmericaArgentinaJujuy          TimeZoneName = "America/Argentina/Jujuy"
+	AmericaArgentinaLaRioja        TimeZoneName = "America/Argentina/La_Rioja"
+	AmericaArgentinaMendoza        TimeZoneName = "America/Argentina/Mendoza"
+	AmericaArgentinaRioGallegos    TimeZoneName = "America/Argentina/Rio_Gallegos"
+	AmericaArgentinaSalta          TimeZoneName = "America/Argentina/Salta"
+	AmericaArgentinaSanJuan        TimeZoneName = "America/Argentina/San_Juan"
+	AmericaArgentinaSanLuis        TimeZoneName = "America/Argentina/San_Luis"
+	AmericaArgentinaTucuman        TimeZoneName = "America/Argentina/Tucuman"
+	AmericaArgentinaUshuaia        TimeZoneName = "America/Argentina/Ushuaia"
+	AmericaAruba                   TimeZoneName = "America/Aruba"
+	AmericaAsuncion                TimeZoneName = "America/Asuncion"
+	AmericaAtikokan                TimeZoneName = "America/Atikokan"
+	AmericaAtka                    TimeZoneName = "America/Atka"
+	AmericaBahia                   TimeZoneName = "America/Bahia"
+	AmericaBahiaBanderas           TimeZoneName = "America/Bahia_Banderas"
+	AmericaBarbados                TimeZoneName = "America/Barbados"
+	AmericaBelem                   TimeZoneName = "America/Belem"
+	AmericaBelize                  TimeZoneName = "America/Belize"
+	AmericaBlancSablon             TimeZoneName = "America/Blanc-Sablon"
+	AmericaBoaVista                TimeZoneName = "America/Boa_Vista"
+	AmericaBogota                  TimeZoneName = "America/Bogota"
+	AmericaBoise                   TimeZoneName = "America/Boise"
+	AmericaBuenosAires             TimeZoneName = "America/Buenos_Aires"
+	AmericaCambridgeBay            TimeZoneName = "America/Cambridge_Bay"
+	AmericaCampoGrande             TimeZoneName = "America/Campo_Grande"
+	AmericaCancun                  TimeZoneName = "America/Cancun"
+	AmericaCaracas                 TimeZoneName = "America/Caracas"
+	AmericaCatamarca               TimeZoneName = "America/Catamarca"
+	AmericaCayenne                 TimeZoneName = "America/Cayenne"
+	AmericaCayman                  TimeZoneName = "America/Cayman"
+	AmericaChicago                 TimeZoneName = "America/Chicago"
+	AmericaChihuahua               TimeZoneName = "America/Chihuahua"
+	AmericaCiudadJuarez            TimeZoneName = "America/Ciudad_Juarez"
+	AmericaCoralHarbour            TimeZoneName = "America/Coral_Harbour"
+	AmericaCordoba                 TimeZoneName = "America/Cordoba"
+	AmericaCostaRica               TimeZoneName = "America/Costa_Rica"
+	AmericaCoyhaique               TimeZoneName = "America/Coyhaique"
+	AmericaCreston                 TimeZoneName = "America/Creston"
+	AmericaCuiaba                  TimeZoneName = "America/Cuiaba"
+	AmericaCuracao                 TimeZoneName = "America/Curacao"
+	AmericaDanmarkshavn            TimeZoneName = "America/Danmarkshavn"
+	AmericaDawson                  TimeZoneName = "America/Dawson"
+	AmericaDawsonCreek             TimeZoneName = "America/Dawson_Creek"
+	AmericaDenver                  TimeZoneName = "America/Denver"
+	AmericaDetroit                 TimeZoneName = "America/Detroit"
+	AmericaDominica                TimeZoneName = "America/Dominica"
+	AmericaEdmonton                TimeZoneName = "America/Edmonton"
+	AmericaEirunepe                TimeZoneName = "America/Eirunepe"
+	AmericaElSalvador              TimeZoneName = "America/El_Salvador"
+	AmericaEnsenada                TimeZoneName = "America/Ensenada"
+	AmericaFortNelson              TimeZoneName = "America/Fort_Nelson"
+	AmericaFortWayne               TimeZoneName = "America/Fort_Wayne"
+	AmericaFortaleza               TimeZoneName = "America/Fortaleza"
+	AmericaGlaceBay                TimeZoneName = "America/Glace_Bay"
+	AmericaGodthab                 TimeZoneName = "America/Godthab"
+	AmericaGooseBay                TimeZoneName = "America/Goose_Bay"
+	AmericaGrandTurk               TimeZoneName = "America/Grand_Turk"
+	AmericaGrenada                 TimeZoneName = "America/Grenada"
+	AmericaGuadeloupe              TimeZoneName = "America/Guadeloupe"
+	AmericaGuatemala               TimeZoneName = "America/Guatemala"
+	AmericaGuayaquil               TimeZoneName = "America/Guayaquil"
+	AmericaGuyana                  TimeZoneName = "America/Guyana"
+	AmericaHalifax                 TimeZoneName = "America/Halifax"
+	AmericaHavana                  TimeZoneName = "America/Havana"
+	AmericaHermosillo              TimeZoneName = "America/Hermosillo"
+	AmericaIndianaIndianapolis     TimeZoneName = "America/Indiana/Indianapolis"
+	AmericaIndianaKnox             TimeZoneName = "America/Indiana/Knox"
+	AmericaIndianaMarengo          TimeZoneName = "America/Indiana/Marengo"
+	AmericaIndianaPetersburg       TimeZoneName = "America/Indiana/Petersburg"
+	AmericaIndianaTellCity         TimeZoneName = "America/Indiana/Tell_City"
+	AmericaIndianaVevay            TimeZoneName = "America/Indiana/Vevay"
+	AmericaIndianaVincennes        TimeZoneName = "America/Indiana/Vincennes"
+	AmericaIndianaWinamac          TimeZoneName = "America/Indiana/Winamac"
+	AmericaIndianapolis            TimeZoneName = "America/Indianapolis"
+	AmericaInuvik                  TimeZoneName = "America/Inuvik"
+	AmericaIqaluit                 TimeZoneName = "America/Iqaluit"
+	AmericaJamaica                 TimeZoneName = "America/Jamaica"
+	AmericaJujuy                   TimeZoneName = "America/Jujuy"
+	AmericaJuneau                  TimeZoneName = "America/Juneau"
+	AmericaKentuckyLouisville      TimeZoneName = "America/Kentucky/Louisville"
+	AmericaKentuckyMonticello      TimeZoneName = "America/Kentucky/Monticello"
+	AmericaKnoxIN                  TimeZoneName = "America/Knox_IN"
+	AmericaKralendijk              TimeZoneName = "America/Kralendijk"
+	AmericaLaPaz                   TimeZoneName = "America/La_Paz"
+	AmericaLima                    TimeZoneName = "America/Lima"
+	AmericaLosAngeles              TimeZoneName = "America/Los_Angeles"
+	AmericaLouisville              TimeZoneName = "America/Louisville"
+	AmericaLowerPrinces            TimeZoneName = "America/Lower_Princes"
+	AmericaMaceio                  TimeZoneName = "America/Maceio"
+	AmericaManagua                 TimeZoneName = "America/Managua"
+	AmericaManaus                  TimeZoneName = "America/Manaus"
+	AmericaMarigot                 TimeZoneName = "America/Marigot"
+	AmericaMartinique              TimeZoneName = "America/Martinique"
+	AmericaMatamoros               TimeZoneName = "America/Matamoros"
+	AmericaMazatlan                TimeZoneName = "America/Mazatlan"
+	AmericaMendoza                 TimeZoneName = "America/Mendoza"
+	AmericaMenominee               TimeZoneName = "America/Menominee"
+	AmericaMerida                  TimeZoneName = "America/Merida"
+	AmericaMetlakatla              TimeZoneName = "America/Metlakatla"
+	AmericaMexicoCity              TimeZoneName = "America/Mexico_City"
+	AmericaMiquelon                TimeZoneName = "America/Miquelon"
+	AmericaMoncton                 TimeZoneName = "America/Moncton"
+	AmericaMonterrey               TimeZoneName = "America/Monterrey"
+	AmericaMontevideo              TimeZoneName = "America/Montevideo"
+	AmericaMontreal                TimeZoneName = "America/Montreal"
+	AmericaMontserrat              TimeZoneName = "America/Montserrat"
+	AmericaNassau                  TimeZoneName = "America/Nassau"
+	AmericaNewYork                 TimeZoneName = "America/New_York"
+	AmericaNipigon                 TimeZoneName = "America/Nipigon"
+	AmericaNome                    TimeZoneName = "America/Nome"
+	AmericaNoronha                 TimeZoneName = "America/Noronha"
+	AmericaNorthDakotaBeulah       TimeZoneName = "America/North_Dakota/Beulah"
+	AmericaNorthDakotaCenter       TimeZoneName = "America/North_Dakota/Center"
+	AmericaNorthDakotaNewSalem     TimeZoneName = "America/North_Dakota/New_Salem"
+	AmericaNuuk                    TimeZoneName = "America/Nuuk"
+	AmericaOjinaga                 TimeZoneName = "America/Ojinaga"
+	AmericaPanama                  TimeZoneName = "America/Panama"
+	AmericaPangnirtung             TimeZoneName = "America/Pangnirtung"
+	AmericaParamaribo              TimeZoneName = "America/Paramaribo"
+	AmericaPhoenix                 TimeZoneName = "America/Phoenix"
+	AmericaPortAuPrince            TimeZoneName = "America/Port-au-Prince"
+	AmericaPortOfSpain             TimeZoneName = "America/Port_of_Spain"
+	AmericaPortoAcre               TimeZoneName = "America/Porto_Acre"
+	AmericaPortoVelho              TimeZoneName = "America/Porto_Velho"
+	AmericaPuertoRico              TimeZoneName = "America/Puerto_Rico"
+	AmericaPuntaArenas             TimeZoneName = "America/Punta_Arenas"
+	AmericaRainyRiver              TimeZoneName = "America/Rainy_River"
+	AmericaRankinInlet             TimeZoneName = "America/Rankin_Inlet"
+	AmericaRecife                  TimeZoneName = "America/Recife"
+	AmericaRegina                  TimeZoneName = "America/Regina"
+	AmericaResolute                TimeZoneName = "America/Resolute"
+	AmericaRioBranco               TimeZoneName = "America/Rio_Branco"
+	AmericaRosario                 TimeZoneName = "America/Rosario"
+	AmericaSantaIsabel             TimeZoneName = "America/Santa_Isabel"
+	AmericaSantarem                TimeZoneName = "America/Santarem"
+	AmericaSantiago                TimeZoneName = "America/Santiago"
+	AmericaSantoDomingo            TimeZoneName = "America/Santo_Domingo"
+	AmericaSaoPaulo                TimeZoneName = "America/Sao_Paulo"
+	AmericaScoresbysund            TimeZoneName = "America/Scoresbysund"
+	AmericaShiprock                TimeZoneName = "America/Shiprock"
+	AmericaSitka                   TimeZoneName = "America/Sitka"
+	AmericaStBarthelemy            TimeZoneName = "America/St_Barthelemy"
+	AmericaStJohns                 TimeZoneName = "America/St_Johns"
+	AmericaStKitts                 TimeZoneName = "America/St_Kitts"
+	AmericaStLucia                 TimeZoneName = "America/St_Lucia"
+	AmericaStThomas                TimeZoneName = "America/St_Thomas"
+	AmericaStVincent               TimeZoneName = "America/St_Vincent"
+	AmericaSwiftCurrent            TimeZoneName = "America/Swift_Current"
+	AmericaTegucigalpa             TimeZoneName = "America/Tegucigalpa"
+	AmericaThule                   TimeZoneName = "America/Thule"
+	AmericaThunderBay              TimeZoneName = "America/Thunder_Bay"
+	AmericaTijuana                 TimeZoneName = "America/Tijuana"
+	AmericaToronto                 TimeZoneName = "America/Toronto"
+	AmericaTortola                 TimeZoneName = "America/Tortola"
+	AmericaVancouver               TimeZoneName = "America/Vancouver"
+	AmericaVirgin                  TimeZoneName = "America/Virgin"
+	AmericaWhitehorse              TimeZoneName = "America/Whitehorse"
+	AmericaWinnipeg                TimeZoneName = "America/Winnipeg"
+	AmericaYakutat                 TimeZoneName = "America/Yakutat"
+	AmericaYellowknife             TimeZoneName = "America/Yellowknife"
+	AntarcticaCasey                TimeZoneName = "Antarctica/Casey"
+	AntarcticaDavis                TimeZoneName = "Antarctica/Davis"
+	AntarcticaDumontDUrville       TimeZoneName = "Antarctica/DumontDUrville"
+	AntarcticaMacquarie            TimeZoneName = "Antarctica/Macquarie"
+	AntarcticaMawson               TimeZoneName = "Antarctica/Mawson"
+	AntarcticaMcMurdo              TimeZoneName = "Antarctica/McMurdo"
+	AntarcticaPalmer               TimeZoneName = "Antarctica/Palmer"
+	AntarcticaRothera              TimeZoneName = "Antarctica/Rothera"
+	AntarcticaSouthPole            TimeZoneName = "Antarctica/South_Pole"
+	AntarcticaSyowa                TimeZoneName = "Antarctica/Syowa"
+	AntarcticaTroll                TimeZoneName = "Antarctica/Troll"
+	AntarcticaVostok               TimeZoneName = "Antarctica/Vostok"
+	ArcticLongyearbyen             TimeZoneName = "Arctic/Longyearbyen"
+	AsiaAden                       TimeZoneName = "Asia/Aden"
+	AsiaAlmaty                     TimeZoneName = "Asia/Almaty"
+	AsiaAmman                      TimeZoneName = "Asia/Amman"
+	AsiaAnadyr                     TimeZoneName = "Asia/Anadyr"
+	AsiaAqtau                      TimeZoneName = "Asia/Aqtau"
+	AsiaAqtobe                     TimeZoneName = "Asia/Aqtobe"
+	AsiaAshgabat                   TimeZoneName = "Asia/Ashgabat"
+	AsiaAshkhabad                  TimeZoneName = "Asia/Ashkhabad"
+	AsiaAtyrau                     TimeZoneName = "Asia/Atyrau"
+	AsiaBaghdad                    TimeZoneName = "Asia/Baghdad"
+	AsiaBahrain                    TimeZoneName = "Asia/Bahrain"
+	AsiaBaku                       TimeZoneName = "Asia/Baku"
+	AsiaBangkok                    TimeZoneName = "Asia/Bangkok"
+	AsiaBarnaul                    TimeZoneName = "Asia/Barnaul"
+	AsiaBeirut                     TimeZoneName = "Asia/Beirut"
+	AsiaBishkek                    TimeZoneName = "Asia/Bishkek"
+	AsiaBrunei                     TimeZoneName = "Asia/Brunei"
+	AsiaCalcutta                   TimeZoneName = "Asia/Calcutta"
+	AsiaChita                      TimeZoneName = "Asia/Chita"
+	AsiaChoibalsan                 TimeZoneName = "Asia/Choibalsan"
+	AsiaChongqing                  TimeZoneName = "Asia/Chongqing"
+	AsiaChungking                  TimeZoneName = "Asia/Chungking"
+	AsiaColombo                    TimeZoneName = "Asia/Colombo"
+	AsiaDacca                      TimeZoneName = "Asia/Dacca"
+	AsiaDamascus                   TimeZoneName = "Asia/Damascus"
+	AsiaDhaka                      TimeZoneName = "Asia/Dhaka"
+	AsiaDili                       TimeZoneName = "Asia/Dili"
+	AsiaDubai                      TimeZoneName = "Asia/Dubai"
+	AsiaDushanbe                   TimeZoneName = "Asia/Dushanbe"
+	AsiaFamagusta                  TimeZoneName = "Asia/Famagusta"
+	AsiaGaza                       TimeZoneName = "Asia/Gaza"
+	AsiaHarbin                     TimeZoneName = "Asia/Harbin"
+	AsiaHebron                     TimeZoneName = "Asia/Hebron"
+	AsiaHoChiMinh                  TimeZoneName = "Asia/Ho_Chi_Minh"
+	AsiaHongKong                   TimeZoneName = "Asia/Hong_Kong"
+	AsiaHovd                       TimeZoneName = "Asia/Hovd"
+	AsiaIrkutsk                    TimeZoneName = "Asia/Irkutsk"
+	AsiaIstanbul                   TimeZoneName = "Asia/Istanbul"
+	AsiaJakarta                    TimeZoneName = "Asia/Jakarta"
+	AsiaJayapura                   TimeZoneName = "Asia/Jayapura"
+	AsiaJerusalem                  TimeZoneName = "Asia/Jerusalem"
+	AsiaKabul                      TimeZoneName = "Asia/Kabul"
+	AsiaKamchatka                  TimeZoneName = "Asia/Kamchatka"
+	AsiaKarachi                    TimeZoneName = "Asia/Karachi"
+	AsiaKashgar                    TimeZoneName = "Asia/Kashgar"
+	AsiaKathmandu                  TimeZoneName = "Asia/Kathmandu"
+	AsiaKatmandu                   TimeZoneName = "Asia/Katmandu"
+	AsiaKhandyga                   TimeZoneName = "Asia/Khandyga"
+	AsiaKolkata                    TimeZoneName = "Asia/Kolkata"
+	AsiaKrasnoyarsk                TimeZoneName = "Asia/Krasnoyarsk"
+	AsiaKualaLumpur                TimeZoneName = "Asia/Kuala_Lumpur"
+	AsiaKuching                    TimeZoneName = "Asia/Kuching"
+	AsiaKuwait                     TimeZoneName = "Asia/Kuwait"
+	AsiaMacao                      TimeZoneName = "Asia/Macao"
+	AsiaMacau                      TimeZoneName = "Asia/Macau"
+	AsiaMagadan                    TimeZoneName = "Asia/Magadan"
+	AsiaMakassar                   TimeZoneName = "Asia/Makassar"
+	AsiaManila                     TimeZoneName = "Asia/Manila"
+	AsiaMuscat                     TimeZoneName = "Asia/Muscat"
+	AsiaNicosia                    TimeZoneName = "Asia/Nicosia"
+	AsiaNovokuznetsk               TimeZoneName = "Asia/Novokuznetsk"
+	AsiaNovosibirsk                TimeZoneName = "Asia/Novosibirsk"
+	AsiaOmsk                       TimeZoneName = "Asia/Omsk"
+	AsiaOral                       TimeZoneName = "Asia/Oral"
+	AsiaPhnomPenh                  TimeZoneName = "Asia/Phnom_Penh"
+	AsiaPontianak                  TimeZoneName = "Asia/Pontianak"
+	AsiaPyongyang                  TimeZoneName = "Asia/Pyongyang"
+	AsiaQatar                      TimeZoneName = "Asia/Qatar"
+	AsiaQostanay                   TimeZoneName = "Asia/Qostanay"
+	AsiaQyzylorda                  TimeZoneName = "Asia/Qyzylorda"
+	AsiaRangoon                    TimeZoneName = "Asia/Rangoon"
+	AsiaRiyadh                     TimeZoneName = "Asia/Riyadh"
+	AsiaSaigon                     TimeZoneName = "Asia/Saigon"
+	AsiaSakhalin                   TimeZoneName = "Asia/Sakhalin"
+	AsiaSamarkand                  TimeZoneName = "Asia/Samarkand"
+	AsiaSeoul                      TimeZoneName = "Asia/Seoul"
+	AsiaShanghai                   TimeZoneName = "Asia/Shanghai"
+	AsiaSingapore                  TimeZoneName = "Asia/Singapore"
+	AsiaSrednekolymsk              TimeZoneName = "Asia/Srednekolymsk"
+	AsiaTaipei                     TimeZoneName = "Asia/Taipei"
+	AsiaTashkent                   TimeZoneName = "Asia/Tashkent"
+	AsiaTbilisi                    TimeZoneName = "Asia/Tbilisi"
+	AsiaTehran                     TimeZoneName = "Asia/Tehran"
+	AsiaTelAviv                    TimeZoneName = "Asia/Tel_Aviv"
+	AsiaThimbu                     TimeZoneName = "Asia/Thimbu"
+	AsiaThimphu                    TimeZoneName = "Asia/Thimphu"
+	AsiaTokyo                      TimeZoneName = "Asia/Tokyo"
+	AsiaTomsk                      TimeZoneName = "Asia/Tomsk"
+	AsiaUjungPandang               TimeZoneName = "Asia/Ujung_Pandang"
+	AsiaUlaanbaatar                TimeZoneName = "Asia/Ulaanbaatar"
+	AsiaUlanBator                  TimeZoneName = "Asia/Ulan_Bator"
+	AsiaUrumqi                     TimeZoneName = "Asia/Urumqi"
+	AsiaUstNera                    TimeZoneName = "Asia/Ust-Nera"
+	AsiaVientiane                  TimeZoneName = "Asia/Vientiane"
+	AsiaVladivostok                TimeZoneName = "Asia/Vladivostok"
+	AsiaYakutsk                    TimeZoneName = "Asia/Yakutsk"
+	AsiaYangon                     TimeZoneName = "Asia/Yangon"
+	AsiaYekaterinburg              TimeZoneName = "Asia/Yekaterinburg"
+	AsiaYerevan                    TimeZoneName = "Asia/Yerevan"
+	AtlanticAzores                 TimeZoneName = "Atlantic/Azores"
+	AtlanticBermuda                TimeZoneName = "Atlantic/Bermuda"
+	AtlanticCanary                 TimeZoneName = "Atlantic/Canary"
+	AtlanticCapeVerde              TimeZoneName = "Atlantic/Cape_Verde"
+	AtlanticFaeroe                 TimeZoneName = "Atlantic/Faeroe"
+	AtlanticFaroe                  TimeZoneName = "Atlantic/Faroe"
+	AtlanticJanMayen               TimeZoneName = "Atlantic/Jan_Mayen"
+	AtlanticMadeira                TimeZoneName = "Atlantic/Madeira"
+	AtlanticReykjavik              TimeZoneName = "Atlantic/Reykjavik"
+	AtlanticSouthGeorgia           TimeZoneName = "Atlantic/South_Georgia"
+	AtlanticStHelena               TimeZoneName = "Atlantic/St_Helena"
+	AtlanticStanley                TimeZoneName = "Atlantic/Stanley"
+	AustraliaACT                   TimeZoneName = "Australia/ACT"
+	AustraliaAdelaide              TimeZoneName = "Australia/Adelaide"
+	AustraliaBrisbane              TimeZoneName = "Australia/Brisbane"
+	AustraliaBrokenHill            TimeZoneName = "Australia/Broken_Hill"
+	AustraliaCanberra              TimeZoneName = "Australia/Canberra"
+	AustraliaCurrie                TimeZoneName = "Australia/Currie"
+	AustraliaDarwin                TimeZoneName = "Australia/Darwin"
+	AustraliaEucla                 TimeZoneName = "Australia/Eucla"
+	AustraliaHobart                TimeZoneName = "Australia/Hobart"
+	AustraliaLHI                   TimeZoneName = "Australia/LHI"
+	AustraliaLindeman              TimeZoneName = "Australia/Lindeman"
+	AustraliaLordHowe              TimeZoneName = "Australia/Lord_Howe"
+	AustraliaMelbourne             TimeZoneName = "Australia/Melbourne"
+	AustraliaNSW                   TimeZoneName = "Australia/NSW"
+	AustraliaNorth                 TimeZoneName = "Australia/North"
+	AustraliaPerth                 TimeZoneName = "Australia/Perth"
+	AustraliaQueensland            TimeZoneName = "Australia/Queensland"
+	AustraliaSouth                 TimeZoneName = "Australia/South"
+	AustraliaSydney                TimeZoneName = "Australia/Sydney"
+	AustraliaTasmania              TimeZoneName = "Australia/Tasmania"
+	AustraliaVictoria              TimeZoneName = "Australia/Victoria"
+	AustraliaWest                  TimeZoneName = "Australia/West"
+	AustraliaYancowinna            TimeZoneName = "Australia/Yancowinna"
+	BrazilAcre                     TimeZoneName = "Brazil/Acre"
+	BrazilDeNoronha                TimeZoneName = "Brazil/DeNoronha"
+	BrazilEast                     TimeZoneName = "Brazil/East"
+	BrazilWest                     TimeZoneName = "Brazil/West"
+	CET                            TimeZoneName = "CET"
+	CST6CDT                        TimeZoneName = "CST6CDT"
+	CanadaAtlantic                 TimeZoneName = "Canada/Atlantic"
+	CanadaCentral                  TimeZoneName = "Canada/Central"
+	CanadaEastern                  TimeZoneName = "Canada/Eastern"
+	CanadaMountain                 TimeZoneName = "Canada/Mountain"
+	CanadaNewfoundland             TimeZoneName = "Canada/Newfoundland"
+	CanadaPacific                  TimeZoneName = "Canada/Pacific"
+	CanadaSaskatchewan             TimeZoneName = "Canada/Saskatchewan"
+	CanadaYukon                    TimeZoneName = "Canada/Yukon"
+	ChileContinental               TimeZoneName = "Chile/Continental"
+	ChileEasterIsland              TimeZoneName = "Chile/EasterIsland"
+	Cuba                           TimeZoneName = "Cuba"
+	EET                            TimeZoneName = "EET"
+	EST                            TimeZoneName = "EST"
+	EST5EDT                        TimeZoneName = "EST5EDT"
+	Egypt                          TimeZoneName = "Egypt"
+	Eire                           TimeZoneName = "Eire"
+	EtcGMT                         TimeZoneName = "Etc/GMT"
+	EtcGMT0                        TimeZoneName = "Etc/GMT+0"
+	EtcGMT01                       TimeZoneName = "Etc/GMT-0"
+	EtcGMT02                       TimeZoneName = "Etc/GMT0"
+	EtcGMT1                        TimeZoneName = "Etc/GMT+1"
+	EtcGMT10                       TimeZoneName = "Etc/GMT+10"
+	EtcGMT101                      TimeZoneName = "Etc/GMT-10"
+	EtcGMT11                       TimeZoneName = "Etc/GMT+11"
+	EtcGMT111                      TimeZoneName = "Etc/GMT-11"
+	EtcGMT12                       TimeZoneName = "Etc/GMT+12"
+	EtcGMT121                      TimeZoneName = "Etc/GMT-12"
+	EtcGMT13                       TimeZoneName = "Etc/GMT-13"
+	EtcGMT14                       TimeZoneName = "Etc/GMT-14"
+	EtcGMT15                       TimeZoneName = "Etc/GMT-1"
+	EtcGMT2                        TimeZoneName = "Etc/GMT+2"
+	EtcGMT21                       TimeZoneName = "Etc/GMT-2"
+	EtcGMT3                        TimeZoneName = "Etc/GMT+3"
+	EtcGMT31                       TimeZoneName = "Etc/GMT-3"
+	EtcGMT4                        TimeZoneName = "Etc/GMT+4"
+	EtcGMT41                       TimeZoneName = "Etc/GMT-4"
+	EtcGMT5                        TimeZoneName = "Etc/GMT+5"
+	EtcGMT51                       TimeZoneName = "Etc/GMT-5"
+	EtcGMT6                        TimeZoneName = "Etc/GMT+6"
+	EtcGMT61                       TimeZoneName = "Etc/GMT-6"
+	EtcGMT7                        TimeZoneName = "Etc/GMT+7"
+	EtcGMT71                       TimeZoneName = "Etc/GMT-7"
+	EtcGMT8                        TimeZoneName = "Etc/GMT+8"
+	EtcGMT81                       TimeZoneName = "Etc/GMT-8"
+	EtcGMT9                        TimeZoneName = "Etc/GMT+9"
+	EtcGMT91                       TimeZoneName = "Etc/GMT-9"
+	EtcGreenwich                   TimeZoneName = "Etc/Greenwich"
+	EtcUCT                         TimeZoneName = "Etc/UCT"
+	EtcUTC                         TimeZoneName = "Etc/UTC"
+	EtcUniversal                   TimeZoneName = "Etc/Universal"
+	EtcZulu                        TimeZoneName = "Etc/Zulu"
+	EuropeAmsterdam                TimeZoneName = "Europe/Amsterdam"
+	EuropeAndorra                  TimeZoneName = "Europe/Andorra"
+	EuropeAstrakhan                TimeZoneName = "Europe/Astrakhan"
+	EuropeAthens                   TimeZoneName = "Europe/Athens"
+	EuropeBelfast                  TimeZoneName = "Europe/Belfast"
+	EuropeBelgrade                 TimeZoneName = "Europe/Belgrade"
+	EuropeBerlin                   TimeZoneName = "Europe/Berlin"
+	EuropeBratislava               TimeZoneName = "Europe/Bratislava"
+	EuropeBrussels                 TimeZoneName = "Europe/Brussels"
+	EuropeBucharest                TimeZoneName = "Europe/Bucharest"
+	EuropeBudapest                 TimeZoneName = "Europe/Budapest"
+	EuropeBusingen                 TimeZoneName = "Europe/Busingen"
+	EuropeChisinau                 TimeZoneName = "Europe/Chisinau"
+	EuropeCopenhagen               TimeZoneName = "Europe/Copenhagen"
+	EuropeDublin                   TimeZoneName = "Europe/Dublin"
+	EuropeGibraltar                TimeZoneName = "Europe/Gibraltar"
+	EuropeGuernsey                 TimeZoneName = "Europe/Guernsey"
+	EuropeHelsinki                 TimeZoneName = "Europe/Helsinki"
+	EuropeIsleOfMan                TimeZoneName = "Europe/Isle_of_Man"
+	EuropeIstanbul                 TimeZoneName = "Europe/Istanbul"
+	EuropeJersey                   TimeZoneName = "Europe/Jersey"
+	EuropeKaliningrad              TimeZoneName = "Europe/Kaliningrad"
+	EuropeKiev                     TimeZoneName = "Europe/Kiev"
+	EuropeKirov                    TimeZoneName = "Europe/Kirov"
+	EuropeKyiv                     TimeZoneName = "Europe/Kyiv"
+	EuropeLisbon                   TimeZoneName = "Europe/Lisbon"
+	EuropeLjubljana                TimeZoneName = "Europe/Ljubljana"
+	EuropeLondon                   TimeZoneName = "Europe/London"
+	EuropeLuxembourg               TimeZoneName = "Europe/Luxembourg"
+	EuropeMadrid                   TimeZoneName = "Europe/Madrid"
+	EuropeMalta                    TimeZoneName = "Europe/Malta"
+	EuropeMariehamn                TimeZoneName = "Europe/Mariehamn"
+	EuropeMinsk                    TimeZoneName = "Europe/Minsk"
+	EuropeMonaco                   TimeZoneName = "Europe/Monaco"
+	EuropeMoscow                   TimeZoneName = "Europe/Moscow"
+	EuropeNicosia                  TimeZoneName = "Europe/Nicosia"
+	EuropeOslo                     TimeZoneName = "Europe/Oslo"
+	EuropeParis                    TimeZoneName = "Europe/Paris"
+	EuropePodgorica                TimeZoneName = "Europe/Podgorica"
+	EuropePrague                   TimeZoneName = "Europe/Prague"
+	EuropeRiga                     TimeZoneName = "Europe/Riga"
+	EuropeRome                     TimeZoneName = "Europe/Rome"
+	EuropeSamara                   TimeZoneName = "Europe/Samara"
+	EuropeSanMarino                TimeZoneName = "Europe/San_Marino"
+	EuropeSarajevo                 TimeZoneName = "Europe/Sarajevo"
+	EuropeSaratov                  TimeZoneName = "Europe/Saratov"
+	EuropeSimferopol               TimeZoneName = "Europe/Simferopol"
+	EuropeSkopje                   TimeZoneName = "Europe/Skopje"
+	EuropeSofia                    TimeZoneName = "Europe/Sofia"
+	EuropeStockholm                TimeZoneName = "Europe/Stockholm"
+	EuropeTallinn                  TimeZoneName = "Europe/Tallinn"
+	EuropeTirane                   TimeZoneName = "Europe/Tirane"
+	EuropeTiraspol                 TimeZoneName = "Europe/Tiraspol"
+	EuropeUlyanovsk                TimeZoneName = "Europe/Ulyanovsk"
+	EuropeUzhgorod                 TimeZoneName = "Europe/Uzhgorod"
+	EuropeVaduz                    TimeZoneName = "Europe/Vaduz"
+	EuropeVatican                  TimeZoneName = "Europe/Vatican"
+	EuropeVienna                   TimeZoneName = "Europe/Vienna"
+	EuropeVilnius                  TimeZoneName = "Europe/Vilnius"
+	EuropeVolgograd                TimeZoneName = "Europe/Volgograd"
+	EuropeWarsaw                   TimeZoneName = "Europe/Warsaw"
+	EuropeZagreb                   TimeZoneName = "Europe/Zagreb"
+	EuropeZaporozhye               TimeZoneName = "Europe/Zaporozhye"
+	EuropeZurich                   TimeZoneName = "Europe/Zurich"
+	Factory                        TimeZoneName = "Factory"
+	GB                             TimeZoneName = "GB"
+	GBEire                         TimeZoneName = "GB-Eire"
+	GMT                            TimeZoneName = "GMT"
+	GMT0                           TimeZoneName = "GMT+0"
+	GMT01                          TimeZoneName = "GMT-0"
+	GMT02                          TimeZoneName = "GMT0"
+	Greenwich                      TimeZoneName = "Greenwich"
+	HST                            TimeZoneName = "HST"
+	Hongkong                       TimeZoneName = "Hongkong"
+	Iceland                        TimeZoneName = "Iceland"
+	IndianAntananarivo             TimeZoneName = "Indian/Antananarivo"
+	IndianChagos                   TimeZoneName = "Indian/Chagos"
+	IndianChristmas                TimeZoneName = "Indian/Christmas"
+	IndianCocos                    TimeZoneName = "Indian/Cocos"
+	IndianComoro                   TimeZoneName = "Indian/Comoro"
+	IndianKerguelen                TimeZoneName = "Indian/Kerguelen"
+	IndianMahe                     TimeZoneName = "Indian/Mahe"
+	IndianMaldives                 TimeZoneName = "Indian/Maldives"
+	IndianMauritius                TimeZoneName = "Indian/Mauritius"
+	IndianMayotte                  TimeZoneName = "Indian/Mayotte"
+	IndianReunion                  TimeZoneName = "Indian/Reunion"
+	Iran                           TimeZoneName = "Iran"
+	Israel                         TimeZoneName = "Israel"
+	Jamaica                        TimeZoneName = "Jamaica"
+	Japan                          TimeZoneName = "Japan"
+	Kwajalein                      TimeZoneName = "Kwajalein"
+	Libya                          TimeZoneName = "Libya"
+	Localtime                      TimeZoneName = "localtime"
+	MET                            TimeZoneName = "MET"
+	MST                            TimeZoneName = "MST"
+	MST7MDT                        TimeZoneName = "MST7MDT"
+	MexicoBajaNorte                TimeZoneName = "Mexico/BajaNorte"
+	MexicoBajaSur                  TimeZoneName = "Mexico/BajaSur"
+	MexicoGeneral                  TimeZoneName = "Mexico/General"
+	NZ                             TimeZoneName = "NZ"
+	NZCHAT                         TimeZoneName = "NZ-CHAT"
+	Navajo                         TimeZoneName = "Navajo"
+	PRC                            TimeZoneName = "PRC"
+	PST8PDT                        TimeZoneName = "PST8PDT"
+	PacificApia                    TimeZoneName = "Pacific/Apia"
+	PacificAuckland                TimeZoneName = "Pacific/Auckland"
+	PacificBougainville            TimeZoneName = "Pacific/Bougainville"
+	PacificChatham                 TimeZoneName = "Pacific/Chatham"
+	PacificChuuk                   TimeZoneName = "Pacific/Chuuk"
+	PacificEaster                  TimeZoneName = "Pacific/Easter"
+	PacificEfate                   TimeZoneName = "Pacific/Efate"
+	PacificEnderbury               TimeZoneName = "Pacific/Enderbury"
+	PacificFakaofo                 TimeZoneName = "Pacific/Fakaofo"
+	PacificFiji                    TimeZoneName = "Pacific/Fiji"
+	PacificFunafuti                TimeZoneName = "Pacific/Funafuti"
+	PacificGalapagos               TimeZoneName = "Pacific/Galapagos"
+	PacificGambier                 TimeZoneName = "Pacific/Gambier"
+	PacificGuadalcanal             TimeZoneName = "Pacific/Guadalcanal"
+	PacificGuam                    TimeZoneName = "Pacific/Guam"
+	PacificHonolulu                TimeZoneName = "Pacific/Honolulu"
+	PacificJohnston                TimeZoneName = "Pacific/Johnston"
+	PacificKanton                  TimeZoneName = "Pacific/Kanton"
+	PacificKiritimati              TimeZoneName = "Pacific/Kiritimati"
+	PacificKosrae                  TimeZoneName = "Pacific/Kosrae"
+	PacificKwajalein               TimeZoneName = "Pacific/Kwajalein"
+	PacificMajuro                  TimeZoneName = "Pacific/Majuro"
+	PacificMarquesas               TimeZoneName = "Pacific/Marquesas"
+	PacificMidway                  TimeZoneName = "Pacific/Midway"
+	PacificNauru                   TimeZoneName = "Pacific/Nauru"
+	PacificNiue                    TimeZoneName = "Pacific/Niue"
+	PacificNorfolk                 TimeZoneName = "Pacific/Norfolk"
+	PacificNoumea                  TimeZoneName = "Pacific/Noumea"
+	PacificPagoPago                TimeZoneName = "Pacific/Pago_Pago"
+	PacificPalau                   TimeZoneName = "Pacific/Palau"
+	PacificPitcairn                TimeZoneName = "Pacific/Pitcairn"
+	PacificPohnpei                 TimeZoneName = "Pacific/Pohnpei"
+	PacificPonape                  TimeZoneName = "Pacific/Ponape"
+	PacificPortMoresby             TimeZoneName = "Pacific/Port_Moresby"
+	PacificRarotonga               TimeZoneName = "Pacific/Rarotonga"
+	PacificSaipan                  TimeZoneName = "Pacific/Saipan"
+	PacificSamoa                   TimeZoneName = "Pacific/Samoa"
+	PacificTahiti                  TimeZoneName = "Pacific/Tahiti"
+	PacificTarawa                  TimeZoneName = "Pacific/Tarawa"
+	PacificTongatapu               TimeZoneName = "Pacific/Tongatapu"
+	PacificTruk                    TimeZoneName = "Pacific/Truk"
+	PacificWake                    TimeZoneName = "Pacific/Wake"
+	PacificWallis                  TimeZoneName = "Pacific/Wallis"
+	PacificYap                     TimeZoneName = "Pacific/Yap"
+	Poland                         TimeZoneName = "Poland"
+	Portugal                       TimeZoneName = "Portugal"
+	ROC                            TimeZoneName = "ROC"
+	ROK                            TimeZoneName = "ROK"
+	Singapore                      TimeZoneName = "Singapore"
+	Turkey                         TimeZoneName = "Turkey"
+	UCT                            TimeZoneName = "UCT"
+	USAlaska                       TimeZoneName = "US/Alaska"
+	USAleutian                     TimeZoneName = "US/Aleutian"
+	USArizona                      TimeZoneName = "US/Arizona"
+	USCentral                      TimeZoneName = "US/Central"
+	USEastIndiana                  TimeZoneName = "US/East-Indiana"
+	USEastern                      TimeZoneName = "US/Eastern"
+	USHawaii                       TimeZoneName = "US/Hawaii"
+	USIndianaStarke                TimeZoneName = "US/Indiana-Starke"
+	USMichigan                     TimeZoneName = "US/Michigan"
+	USMountain                     TimeZoneName = "US/Mountain"
+	USPacific                      TimeZoneName = "US/Pacific"
+	USSamoa                        TimeZoneName = "US/Samoa"
+	UTC                            TimeZoneName = "UTC"
+	Universal                      TimeZoneName = "Universal"
+	WET                            TimeZoneName = "WET"
+	WSU                            TimeZoneName = "W-SU"
+	Zulu                           TimeZoneName = "Zulu"
 )
 
 // Defines values for TokenResponseTokenType.
@@ -2462,6 +1378,12 @@ const (
 // Defines values for WebhookUpdateType.
 const (
 	WebhookUpdateTypeWebhook WebhookUpdateType = "webhook"
+)
+
+// Defines values for ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind.
+const (
+	ListSlosV1ProjectsProjectIdSlosGetParamsScopeKindProvider ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind = "provider"
+	ListSlosV1ProjectsProjectIdSlosGetParamsScopeKindService  ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind = "service"
 )
 
 // APIKeyClaims defines model for APIKeyClaims.
@@ -2579,7 +1501,7 @@ type AlertCreate struct {
 	NotifyWhen     AlertCreateNotifyWhen                  `json:"notify_when"`
 
 	// Query Examples: SELECT 1
-	Query any `json:"query"`
+	Query string `json:"query"`
 
 	// Routes Ordered notification routes. Each result row goes to the channels of the first route that matches it. Rows that match no route go to the channels in `channel_assignments`.
 	Routes     *AlertRoutes `json:"routes,omitempty"`
@@ -2945,6 +1867,7 @@ type BedrockRegionProviderPatchConfigApi string
 
 // BodyOauthTokenOauthTokenPost defines model for Body_oauth_token_oauth_token_post.
 type BodyOauthTokenOauthTokenPost struct {
+	Audience            nullable.Nullable[string] `json:"audience,omitempty"`
 	ClientAssertion     nullable.Nullable[string] `json:"client_assertion,omitempty"`
 	ClientAssertionType nullable.Nullable[string] `json:"client_assertion_type,omitempty"`
 	ClientId            nullable.Nullable[string] `json:"client_id,omitempty"`
@@ -2952,11 +1875,15 @@ type BodyOauthTokenOauthTokenPost struct {
 	Code                nullable.Nullable[string] `json:"code,omitempty"`
 	CodeVerifier        nullable.Nullable[string] `json:"code_verifier,omitempty"`
 	DeviceCode          nullable.Nullable[string] `json:"device_code,omitempty"`
+	ExpiresIn           nullable.Nullable[string] `json:"expires_in,omitempty"`
 	GrantType           string                    `json:"grant_type"`
 	RedirectUri         nullable.Nullable[string] `json:"redirect_uri,omitempty"`
 	RefreshToken        nullable.Nullable[string] `json:"refresh_token,omitempty"`
+	RequestedTokenType  nullable.Nullable[string] `json:"requested_token_type,omitempty"`
 	Resource            nullable.Nullable[string] `json:"resource,omitempty"`
 	Scope               nullable.Nullable[string] `json:"scope,omitempty"`
+	SubjectToken        nullable.Nullable[string] `json:"subject_token,omitempty"`
+	SubjectTokenType    nullable.Nullable[string] `json:"subject_token_type,omitempty"`
 }
 
 // ChannelCreate defines model for ChannelCreate.
@@ -3332,6 +2259,82 @@ type FixedApiKeyProviderRead struct {
 // FixedApiKeyProviderReadVendor defines model for FixedApiKeyProviderRead.Vendor.
 type FixedApiKeyProviderReadVendor string
 
+// FrontendApplicationCreateInput defines model for FrontendApplicationCreateInput.
+type FrontendApplicationCreateInput struct {
+	AdoptExistingServiceName *bool                     `json:"adopt_existing_service_name,omitempty"`
+	Environment              nullable.Nullable[string] `json:"environment,omitempty"`
+	Name                     string                    `json:"name"`
+	ServiceNamespace         nullable.Nullable[string] `json:"service_namespace,omitempty"`
+}
+
+// FrontendApplicationCreatedOutput defines model for FrontendApplicationCreatedOutput.
+type FrontendApplicationCreatedOutput struct {
+	CreatedAt        string                    `json:"created_at"`
+	Environment      nullable.Nullable[string] `json:"environment"`
+	Id               string                    `json:"id"`
+	Name             string                    `json:"name"`
+	ProjectId        string                    `json:"project_id"`
+	ServiceNamespace nullable.Nullable[string] `json:"service_namespace"`
+	Token            PublicCredential          `json:"token"`
+	TokenId          string                    `json:"token_id"`
+}
+
+// FrontendApplicationRead An application as the UI reads it.
+//
+// There is no separate `service_name`: `name` *is* the pinned `service.name`. Storing the two
+// apart would let them drift. So a rename (`FrontendApplicationsDAO.rename_application`) changes
+// the `service.name` that ingest stamps from then on. Stored telemetry keeps the old name, so the
+// application's data splits at the rename. The application keeps its old names reserved, so no
+// other application in the project can write under them and merge into that history.
+type FrontendApplicationRead struct {
+	CreatedAt        string                    `json:"created_at"`
+	Environment      nullable.Nullable[string] `json:"environment"`
+	Id               string                    `json:"id"`
+	Name             string                    `json:"name"`
+	ProjectId        string                    `json:"project_id"`
+	ServiceNamespace nullable.Nullable[string] `json:"service_namespace"`
+}
+
+// FrontendApplicationTokenCreatedOutput defines model for FrontendApplicationTokenCreatedOutput.
+type FrontendApplicationTokenCreatedOutput struct {
+	CreatedAt   string                                      `json:"created_at"`
+	Description nullable.Nullable[string]                   `json:"description"`
+	ExpiresAt   nullable.Nullable[string]                   `json:"expires_at"`
+	LastUsedAt  nullable.Nullable[string]                   `json:"last_used_at"`
+	Status      FrontendApplicationTokenCreatedOutputStatus `json:"status"`
+	Token       PublicCredential                            `json:"token"`
+	TokenId     string                                      `json:"token_id"`
+}
+
+// FrontendApplicationTokenCreatedOutputStatus defines model for FrontendApplicationTokenCreatedOutput.Status.
+type FrontendApplicationTokenCreatedOutputStatus string
+
+// FrontendApplicationTokenOutput defines model for FrontendApplicationTokenOutput.
+type FrontendApplicationTokenOutput struct {
+	CreatedAt   string                               `json:"created_at"`
+	Description nullable.Nullable[string]            `json:"description"`
+	ExpiresAt   nullable.Nullable[string]            `json:"expires_at"`
+	Id          string                               `json:"id"`
+	LastUsedAt  nullable.Nullable[string]            `json:"last_used_at"`
+	Status      FrontendApplicationTokenOutputStatus `json:"status"`
+	Token       nullable.Nullable[PublicCredential]  `json:"token"`
+}
+
+// FrontendApplicationTokenOutputStatus defines model for FrontendApplicationTokenOutput.Status.
+type FrontendApplicationTokenOutputStatus string
+
+// FrontendApplicationTokensPageOutput defines model for FrontendApplicationTokensPageOutput.
+type FrontendApplicationTokensPageOutput struct {
+	Data       []FrontendApplicationTokenOutput `json:"data"`
+	NextCursor nullable.Nullable[string]        `json:"next_cursor"`
+}
+
+// FrontendApplicationsPage One page of applications; `next_cursor` is `None` at the end.
+type FrontendApplicationsPage struct {
+	Data       []FrontendApplicationRead `json:"data"`
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+}
+
 // GatewayEndpointCreate defines model for GatewayEndpointCreate.
 type GatewayEndpointCreate struct {
 	Description nullable.Nullable[string]                  `json:"description,omitempty"`
@@ -3369,9 +2372,6 @@ type GatewayEndpointUpdate struct {
 
 // GatewayGuardrailAction defines model for GatewayGuardrailAction.
 type GatewayGuardrailAction string
-
-// GatewayGuardrailInactiveReason defines model for GatewayGuardrailInactiveReason.
-type GatewayGuardrailInactiveReason string
 
 // GatewayGuardrailOnError defines model for GatewayGuardrailOnError.
 type GatewayGuardrailOnError string
@@ -3912,6 +2912,9 @@ type PrebuiltGuardrailSampleMessage struct {
 	Role    GatewayRegexMessageRole `json:"role"`
 }
 
+// PresidioGuardrailInactiveReason defines model for PresidioGuardrailInactiveReason.
+type PresidioGuardrailInactiveReason string
+
 // PresidioGuardrailInput defines model for PresidioGuardrailInput.
 type PresidioGuardrailInput struct {
 	ConnectionId   string                              `json:"connection_id"`
@@ -4002,6 +3005,9 @@ type ProjectUpdate struct {
 
 // ProjectUpdateVisibility defines model for ProjectUpdate.Visibility.
 type ProjectUpdateVisibility string
+
+// PublicCredential defines model for PublicCredential.
+type PublicCredential = string
 
 // PublicGatewayEndpointProviderRead defines model for PublicGatewayEndpointProviderRead.
 type PublicGatewayEndpointProviderRead struct {
@@ -4182,29 +3188,21 @@ type PublicGuardrailConnectionsPage struct {
 
 // PublicPresidioGuardrailRead defines model for PublicPresidioGuardrailRead.
 type PublicPresidioGuardrailRead struct {
-	ConnectionId   string                                                        `json:"connection_id"`
-	CreatedAt      string                                                        `json:"created_at"`
-	Description    nullable.Nullable[string]                                     `json:"description"`
-	EntityType     string                                                        `json:"entity_type"`
-	Id             string                                                        `json:"id"`
-	InactiveReason nullable.Nullable[PublicPresidioGuardrailRead_InactiveReason] `json:"inactive_reason"`
-	Language       string                                                        `json:"language"`
-	Name           string                                                        `json:"name"`
-	OnError        GatewayGuardrailOnError                                       `json:"on_error"`
-	Operator       nullable.Nullable[PresidioOperator]                           `json:"operator"`
-	SampleTexts    []string                                                      `json:"sample_texts"`
-	ScoreThreshold nullable.Nullable[float64]                                    `json:"score_threshold"`
-	Status         PublicPresidioGuardrailReadStatus                             `json:"status"`
-	Targets        []GuardrailTargetBinding                                      `json:"targets"`
-	UpdatedAt      string                                                        `json:"updated_at"`
-}
-
-// PublicPresidioGuardrailReadInactiveReason1 defines model for PublicPresidioGuardrailRead.InactiveReason.1.
-type PublicPresidioGuardrailReadInactiveReason1 string
-
-// PublicPresidioGuardrailRead_InactiveReason defines model for PublicPresidioGuardrailRead.InactiveReason.
-type PublicPresidioGuardrailRead_InactiveReason struct {
-	union json.RawMessage
+	ConnectionId   string                                             `json:"connection_id"`
+	CreatedAt      string                                             `json:"created_at"`
+	Description    nullable.Nullable[string]                          `json:"description"`
+	EntityType     string                                             `json:"entity_type"`
+	Id             string                                             `json:"id"`
+	InactiveReason nullable.Nullable[PresidioGuardrailInactiveReason] `json:"inactive_reason"`
+	Language       string                                             `json:"language"`
+	Name           string                                             `json:"name"`
+	OnError        GatewayGuardrailOnError                            `json:"on_error"`
+	Operator       nullable.Nullable[PresidioOperator]                `json:"operator"`
+	SampleTexts    []string                                           `json:"sample_texts"`
+	ScoreThreshold nullable.Nullable[float64]                         `json:"score_threshold"`
+	Status         PublicPresidioGuardrailReadStatus                  `json:"status"`
+	Targets        []GuardrailTargetBinding                           `json:"targets"`
+	UpdatedAt      string                                             `json:"updated_at"`
 }
 
 // PublicPresidioGuardrailReadStatus defines model for PublicPresidioGuardrailRead.Status.
@@ -4282,7 +3280,7 @@ type PublicSmartRoutingInput struct {
 	Default        nullable.Nullable[string]                         `json:"default,omitempty"`
 	ExposeDecision *bool                                             `json:"expose_decision,omitempty"`
 	GroupDefaults  nullable.Nullable[PublicGroupRoutingOptionsInput] `json:"group_defaults,omitempty"`
-	Groups         map[string]any                                    `json:"groups"`
+	Groups         map[string]PublicSmartRoutingGroupInput           `json:"groups"`
 	Rules          *[]PublicSmartRoutingRuleInput                    `json:"rules,omitempty"`
 	Strategy       PublicSmartRoutingInputStrategy                   `json:"strategy"`
 }
@@ -4358,13 +3356,10 @@ type RegexGuardrailsPage struct {
 
 // ScheduleCreateRequest The request body for `ScheduleCreate`, shared by the UI and `/v1` schedule routes.
 type ScheduleCreateRequest struct {
-	Label    string                        `json:"label"`
-	Timezone ScheduleCreateRequestTimezone `json:"timezone"`
-	Windows  []ScheduleWindowRequest       `json:"windows"`
+	Label    string                  `json:"label"`
+	Timezone TimeZoneName            `json:"timezone"`
+	Windows  []ScheduleWindowRequest `json:"windows"`
 }
-
-// ScheduleCreateRequestTimezone defines model for ScheduleCreateRequest.Timezone.
-type ScheduleCreateRequestTimezone string
 
 // ScheduleRead defines model for ScheduleRead.
 type ScheduleRead struct {
@@ -4372,23 +3367,17 @@ type ScheduleRead struct {
 	Id             string                    `json:"id"`
 	Label          string                    `json:"label"`
 	OrganizationId string                    `json:"organization_id"`
-	Timezone       ScheduleReadTimezone      `json:"timezone"`
+	Timezone       TimeZoneName              `json:"timezone"`
 	UpdatedAt      nullable.Nullable[string] `json:"updated_at"`
 	Windows        []ScheduleWindow          `json:"windows"`
 }
 
-// ScheduleReadTimezone defines model for ScheduleRead.Timezone.
-type ScheduleReadTimezone string
-
 // ScheduleUpdateRequest The request body for `ScheduleUpdate`, shared by the UI and `/v1` schedule routes.
 type ScheduleUpdateRequest struct {
-	Label    *string                        `json:"label,omitempty"`
-	Timezone *ScheduleUpdateRequestTimezone `json:"timezone,omitempty"`
-	Windows  *[]ScheduleWindowRequest       `json:"windows,omitempty"`
+	Label    *string                  `json:"label,omitempty"`
+	Timezone *TimeZoneName            `json:"timezone,omitempty"`
+	Windows  *[]ScheduleWindowRequest `json:"windows,omitempty"`
 }
-
-// ScheduleUpdateRequestTimezone defines model for ScheduleUpdateRequest.Timezone.
-type ScheduleUpdateRequestTimezone string
 
 // ScheduleWindow A time window within a schedule.
 //
@@ -4406,6 +3395,32 @@ type ScheduleWindowRequest struct {
 	EndTime   string  `json:"end_time"`
 	StartTime string  `json:"start_time"`
 }
+
+// ScimSchemaAttribute defines model for ScimSchemaAttribute.
+type ScimSchemaAttribute struct {
+	CaseExact     bool                          `json:"caseExact"`
+	Description   string                        `json:"description"`
+	MultiValued   bool                          `json:"multiValued"`
+	Mutability    ScimSchemaAttributeMutability `json:"mutability"`
+	Name          string                        `json:"name"`
+	Required      bool                          `json:"required"`
+	Returned      ScimSchemaAttributeReturned   `json:"returned"`
+	SubAttributes *[]ScimSchemaAttribute        `json:"subAttributes,omitempty"`
+	Type          ScimSchemaAttributeType       `json:"type"`
+	Uniqueness    ScimSchemaAttributeUniqueness `json:"uniqueness"`
+}
+
+// ScimSchemaAttributeMutability defines model for ScimSchemaAttribute.Mutability.
+type ScimSchemaAttributeMutability string
+
+// ScimSchemaAttributeReturned defines model for ScimSchemaAttribute.Returned.
+type ScimSchemaAttributeReturned string
+
+// ScimSchemaAttributeType defines model for ScimSchemaAttribute.Type.
+type ScimSchemaAttributeType string
+
+// ScimSchemaAttributeUniqueness defines model for ScimSchemaAttribute.Uniqueness.
+type ScimSchemaAttributeUniqueness string
 
 // ScopeClaims defines model for ScopeClaims.
 type ScopeClaims struct {
@@ -4430,8 +3445,211 @@ type SlackIntegration struct {
 // SlackIntegrationType defines model for SlackIntegration.Type.
 type SlackIntegrationType string
 
+// SloCreateBody defines model for SloCreateBody.
+type SloCreateBody struct {
+	// Alerts Channels for each burn-rate tier alert, keyed 'fast', 'medium' and 'slow', in the alert API's 'channel_assignments' shape. A tier that is left out starts with no channels.
+	Alerts *SloTierDeliveryRequest `json:"alerts,omitempty"`
+
+	// BadQuery SQL boolean expression evaluated against the SLO source table. Required for every mode except 'histogram_threshold', which uses 'threshold'/'comparison' instead.
+	BadQuery *string `json:"bad_query,omitempty"`
+
+	// Comparison For metric_aggregation='histogram_threshold': the good side of the threshold. 'less_than' (good is below the threshold, the latency case) or 'greater_than'. Required for that mode.
+	Comparison   *SloCreateBodyComparison  `json:"comparison,omitempty"`
+	Description  nullable.Nullable[string] `json:"description,omitempty"`
+	Environments *[]string                 `json:"environments,omitempty"`
+
+	// MetricAggregation How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), 'counter_rate' (SUM of per-series increases, for cumulative counters), or 'histogram_threshold' (fraction of histogram observations past a threshold; uses 'threshold'/'comparison' instead of 'bad_query'). Ignored when source='records'.
+	MetricAggregation    *SloCreateBodyMetricAggregation `json:"metric_aggregation,omitempty"`
+	Name                 string                          `json:"name"`
+	RollingWindowSeconds int64                           `json:"rolling_window_seconds"`
+
+	// ScopeKind What the SLO is anchored to: 'service' (a service_name) or 'provider' (an LLM provider).
+	ScopeKind SloCreateBodyScopeKind `json:"scope_kind"`
+
+	// ScopeValue The service name (scope_kind='service') or provider slug like 'openai' (scope_kind='provider').
+	ScopeValue string `json:"scope_value"`
+
+	// Source Whether the SLO ratio is over span events ('records') or metric values ('metrics').
+	Source        *SloCreateBodySource        `json:"source,omitempty"`
+	TargetPercent SloCreateBody_TargetPercent `json:"target_percent"`
+
+	// Threshold For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise.
+	Threshold *SloCreateBody_Threshold `json:"threshold,omitempty"`
+
+	// TotalQuery SQL boolean expression evaluated against the SLO source table.
+	TotalQuery string `json:"total_query"`
+}
+
+// SloCreateBodyComparison For metric_aggregation='histogram_threshold': the good side of the threshold. 'less_than' (good is below the threshold, the latency case) or 'greater_than'. Required for that mode.
+type SloCreateBodyComparison string
+
+// SloCreateBodyMetricAggregation How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), 'counter_rate' (SUM of per-series increases, for cumulative counters), or 'histogram_threshold' (fraction of histogram observations past a threshold; uses 'threshold'/'comparison' instead of 'bad_query'). Ignored when source='records'.
+type SloCreateBodyMetricAggregation string
+
+// SloCreateBodyScopeKind What the SLO is anchored to: 'service' (a service_name) or 'provider' (an LLM provider).
+type SloCreateBodyScopeKind string
+
+// SloCreateBodySource Whether the SLO ratio is over span events ('records') or metric values ('metrics').
+type SloCreateBodySource string
+
+// SloCreateBodyTargetPercent0 defines model for SloCreateBody.TargetPercent.0.
+type SloCreateBodyTargetPercent0 = float64
+
+// SloCreateBodyTargetPercent1 defines model for SloCreateBody.TargetPercent.1.
+type SloCreateBodyTargetPercent1 = string
+
+// SloCreateBody_TargetPercent defines model for SloCreateBody.TargetPercent.
+type SloCreateBody_TargetPercent struct {
+	union json.RawMessage
+}
+
+// SloCreateBodyThreshold0 defines model for SloCreateBody.Threshold.0.
+type SloCreateBodyThreshold0 = float64
+
+// SloCreateBodyThreshold1 defines model for SloCreateBody.Threshold.1.
+type SloCreateBodyThreshold1 = string
+
+// SloCreateBody_Threshold For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise.
+type SloCreateBody_Threshold struct {
+	union json.RawMessage
+}
+
+// SloTierAlert One burn-rate tier's alert, as listed on its SLO.
+type SloTierAlert struct {
+	AlertId            nullable.Nullable[string]    `json:"alert_id"`
+	ChannelAssignments []AlertChannelAssignmentRead `json:"channel_assignments"`
+	Severity           SloTierAlertSeverity         `json:"severity"`
+	Viable             bool                         `json:"viable"`
+}
+
+// SloTierAlertSeverity defines model for SloTierAlert.Severity.
+type SloTierAlertSeverity string
+
+// SloTierAlerts An SLO's burn-rate alerts keyed by tier. Every SLO has all three keys for its whole life.
+type SloTierAlerts struct {
+	// Fast One burn-rate tier's alert, as listed on its SLO.
+	Fast SloTierAlert `json:"fast"`
+
+	// Medium One burn-rate tier's alert, as listed on its SLO.
+	Medium SloTierAlert `json:"medium"`
+
+	// Slow One burn-rate tier's alert, as listed on its SLO.
+	Slow SloTierAlert `json:"slow"`
+}
+
+// SloTierDelivery One tier alert's delivery, in the alert API's shape.
+type SloTierDelivery struct {
+	ChannelAssignments []AlertChannelAssignment `json:"channel_assignments"`
+}
+
+// SloTierDeliveryRequest Delivery per burn-rate tier alert. An unknown tier key is rejected.
+type SloTierDeliveryRequest struct {
+	// Fast One tier alert's delivery, in the alert API's shape.
+	Fast *SloTierDelivery `json:"fast,omitempty"`
+
+	// Medium One tier alert's delivery, in the alert API's shape.
+	Medium *SloTierDelivery `json:"medium,omitempty"`
+
+	// Slow One tier alert's delivery, in the alert API's shape.
+	Slow *SloTierDelivery `json:"slow,omitempty"`
+}
+
+// SloUpdateBody defines model for SloUpdateBody.
+type SloUpdateBody struct {
+	// Alerts Channels for the named burn-rate tier alerts, keyed 'fast', 'medium' and 'slow', in the alert API's 'channel_assignments' shape. Each named tier's alert gets exactly these channels; a tier that is left out, or an update without 'alerts', keeps its channels.
+	Alerts       *SloTierDeliveryRequest                    `json:"alerts,omitempty"`
+	BadQuery     *string                                    `json:"bad_query,omitempty"`
+	Comparison   nullable.Nullable[SloUpdateBodyComparison] `json:"comparison,omitempty"`
+	Description  nullable.Nullable[string]                  `json:"description,omitempty"`
+	Environments *[]string                                  `json:"environments,omitempty"`
+
+	// MetricAggregation How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), or 'counter_rate' (SUM of per-series increases, for cumulative counters). Ignored when source='records'.
+	MetricAggregation    *SloUpdateBodyMetricAggregation            `json:"metric_aggregation,omitempty"`
+	Name                 *string                                    `json:"name,omitempty"`
+	RollingWindowSeconds *int64                                     `json:"rolling_window_seconds,omitempty"`
+	Source               *SloUpdateBodySource                       `json:"source,omitempty"`
+	TargetPercent        *SloUpdateBody_TargetPercent               `json:"target_percent,omitempty"`
+	Threshold            nullable.Nullable[SloUpdateBody_Threshold] `json:"threshold,omitempty"`
+	TotalQuery           *string                                    `json:"total_query,omitempty"`
+}
+
+// SloUpdateBodyComparison defines model for SloUpdateBody.Comparison.
+type SloUpdateBodyComparison string
+
+// SloUpdateBodyMetricAggregation How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), or 'counter_rate' (SUM of per-series increases, for cumulative counters). Ignored when source='records'.
+type SloUpdateBodyMetricAggregation string
+
+// SloUpdateBodySource defines model for SloUpdateBody.Source.
+type SloUpdateBodySource string
+
+// SloUpdateBodyTargetPercent0 defines model for SloUpdateBody.TargetPercent.0.
+type SloUpdateBodyTargetPercent0 = float64
+
+// SloUpdateBodyTargetPercent1 defines model for SloUpdateBody.TargetPercent.1.
+type SloUpdateBodyTargetPercent1 = string
+
+// SloUpdateBody_TargetPercent defines model for SloUpdateBody.TargetPercent.
+type SloUpdateBody_TargetPercent struct {
+	union json.RawMessage
+}
+
+// SloUpdateBodyThreshold0 defines model for SloUpdateBody.Threshold.0.
+type SloUpdateBodyThreshold0 = float64
+
+// SloUpdateBodyThreshold1 defines model for SloUpdateBody.Threshold.1.
+type SloUpdateBodyThreshold1 = string
+
+// SloUpdateBody_Threshold defines model for SloUpdateBody.Threshold.
+type SloUpdateBody_Threshold struct {
+	union json.RawMessage
+}
+
+// SloWithAlerts defines model for SloWithAlerts.
+type SloWithAlerts struct {
+	// Alerts An SLO's burn-rate alerts keyed by tier. Every SLO has all three keys for its whole life.
+	Alerts                 SloTierAlerts                              `json:"alerts"`
+	BadQuery               string                                     `json:"bad_query"`
+	BudgetRemainingPercent nullable.Nullable[string]                  `json:"budget_remaining_percent"`
+	Comparison             nullable.Nullable[SloWithAlertsComparison] `json:"comparison"`
+	CreatedAt              string                                     `json:"created_at"`
+	CreatedByName          nullable.Nullable[string]                  `json:"created_by_name"`
+	CurrentSliPercent      nullable.Nullable[string]                  `json:"current_sli_percent"`
+	Description            nullable.Nullable[string]                  `json:"description"`
+	Environments           []string                                   `json:"environments"`
+	Id                     string                                     `json:"id"`
+	LastCheckedAt          nullable.Nullable[string]                  `json:"last_checked_at"`
+	MetricAggregation      SloWithAlertsMetricAggregation             `json:"metric_aggregation"`
+	Name                   string                                     `json:"name"`
+	PredicateVersion       int64                                      `json:"predicate_version"`
+	ProjectId              string                                     `json:"project_id"`
+	RollingWindow          string                                     `json:"rolling_window"`
+	ScopeKind              SloWithAlertsScopeKind                     `json:"scope_kind"`
+	ScopeValue             string                                     `json:"scope_value"`
+	Source                 SloWithAlertsSource                        `json:"source"`
+	TargetPercent          string                                     `json:"target_percent"`
+	Threshold              nullable.Nullable[string]                  `json:"threshold"`
+	TotalQuery             string                                     `json:"total_query"`
+	UpdatedAt              nullable.Nullable[string]                  `json:"updated_at"`
+	UpdatedByName          nullable.Nullable[string]                  `json:"updated_by_name"`
+}
+
+// SloWithAlertsComparison defines model for SloWithAlerts.Comparison.
+type SloWithAlertsComparison string
+
+// SloWithAlertsMetricAggregation defines model for SloWithAlerts.MetricAggregation.
+type SloWithAlertsMetricAggregation string
+
+// SloWithAlertsScopeKind defines model for SloWithAlerts.ScopeKind.
+type SloWithAlertsScopeKind string
+
+// SloWithAlertsSource defines model for SloWithAlerts.Source.
+type SloWithAlertsSource string
+
 // SubscriptionPlanId defines model for SubscriptionPlanId.
 type SubscriptionPlanId string
+
+// TimeZoneName defines model for TimeZoneName.
+type TimeZoneName string
 
 // TokenExchangeResponse RFC 8693 §2.2 successful token-exchange response.
 //
@@ -4611,6 +3829,27 @@ type UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutParams struct {
 	ReplaceLayout *bool `form:"replace_layout,omitempty" json:"replace_layout,omitempty"`
 }
 
+// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams defines parameters for ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet.
+type ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams struct {
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams defines parameters for ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet.
+type ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams struct {
+	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSlosV1ProjectsProjectIdSlosGetParams defines parameters for ListSlosV1ProjectsProjectIdSlosGet.
+type ListSlosV1ProjectsProjectIdSlosGetParams struct {
+	ScopeKind  *ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind `form:"scope_kind,omitempty" json:"scope_kind,omitempty"`
+	ScopeValue *string                                            `form:"scope_value,omitempty" json:"scope_value,omitempty"`
+}
+
+// ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind defines parameters for ListSlosV1ProjectsProjectIdSlosGet.
+type ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind string
+
 // OauthTokenOauthTokenPostFormdataRequestBody defines body for OauthTokenOauthTokenPost for application/x-www-form-urlencoded ContentType.
 type OauthTokenOauthTokenPostFormdataRequestBody = BodyOauthTokenOauthTokenPost
 
@@ -4721,8 +3960,17 @@ type CreateDashboardV1ProjectsProjectIdDashboardsPostJSONRequestBody = ManagedDa
 // UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutJSONRequestBody defines body for UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut for application/json ContentType.
 type UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutJSONRequestBody = ManagedDashboardUpdateRequest
 
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody defines body for CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost for application/json ContentType.
+type CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody = FrontendApplicationCreateInput
+
 // CreateReadTokenV1ProjectsProjectIdReadTokensPostJSONRequestBody defines body for CreateReadTokenV1ProjectsProjectIdReadTokensPost for application/json ContentType.
 type CreateReadTokenV1ProjectsProjectIdReadTokensPostJSONRequestBody = CreateReadTokenInput
+
+// CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody defines body for CreateSloV1ProjectsProjectIdSlosPost for application/json ContentType.
+type CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody = SloCreateBody
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody defines body for UpdateSloV1ProjectsProjectIdSlosSloIdPatch for application/json ContentType.
+type UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody = SloUpdateBody
 
 // CreateWriteTokenV1ProjectsProjectIdWriteTokensPostJSONRequestBody defines body for CreateWriteTokenV1ProjectsProjectIdWriteTokensPost for application/json ContentType.
 type CreateWriteTokenV1ProjectsProjectIdWriteTokensPostJSONRequestBody = CreateWriteTokenInput
@@ -7311,22 +6559,22 @@ func (t *PresidioOperator) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsGatewayGuardrailInactiveReason returns the union data inside the PublicPresidioGuardrailRead_InactiveReason as a GatewayGuardrailInactiveReason
-func (t PublicPresidioGuardrailRead_InactiveReason) AsGatewayGuardrailInactiveReason() (GatewayGuardrailInactiveReason, error) {
-	var body GatewayGuardrailInactiveReason
+// AsSloCreateBodyTargetPercent0 returns the union data inside the SloCreateBody_TargetPercent as a SloCreateBodyTargetPercent0
+func (t SloCreateBody_TargetPercent) AsSloCreateBodyTargetPercent0() (SloCreateBodyTargetPercent0, error) {
+	var body SloCreateBodyTargetPercent0
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGatewayGuardrailInactiveReason overwrites any union data inside the PublicPresidioGuardrailRead_InactiveReason as the provided GatewayGuardrailInactiveReason
-func (t *PublicPresidioGuardrailRead_InactiveReason) FromGatewayGuardrailInactiveReason(v GatewayGuardrailInactiveReason) error {
+// FromSloCreateBodyTargetPercent0 overwrites any union data inside the SloCreateBody_TargetPercent as the provided SloCreateBodyTargetPercent0
+func (t *SloCreateBody_TargetPercent) FromSloCreateBodyTargetPercent0(v SloCreateBodyTargetPercent0) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGatewayGuardrailInactiveReason performs a merge with any union data inside the PublicPresidioGuardrailRead_InactiveReason, using the provided GatewayGuardrailInactiveReason
-func (t *PublicPresidioGuardrailRead_InactiveReason) MergeGatewayGuardrailInactiveReason(v GatewayGuardrailInactiveReason) error {
+// MergeSloCreateBodyTargetPercent0 performs a merge with any union data inside the SloCreateBody_TargetPercent, using the provided SloCreateBodyTargetPercent0
+func (t *SloCreateBody_TargetPercent) MergeSloCreateBodyTargetPercent0(v SloCreateBodyTargetPercent0) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -7337,22 +6585,22 @@ func (t *PublicPresidioGuardrailRead_InactiveReason) MergeGatewayGuardrailInacti
 	return err
 }
 
-// AsPublicPresidioGuardrailReadInactiveReason1 returns the union data inside the PublicPresidioGuardrailRead_InactiveReason as a PublicPresidioGuardrailReadInactiveReason1
-func (t PublicPresidioGuardrailRead_InactiveReason) AsPublicPresidioGuardrailReadInactiveReason1() (PublicPresidioGuardrailReadInactiveReason1, error) {
-	var body PublicPresidioGuardrailReadInactiveReason1
+// AsSloCreateBodyTargetPercent1 returns the union data inside the SloCreateBody_TargetPercent as a SloCreateBodyTargetPercent1
+func (t SloCreateBody_TargetPercent) AsSloCreateBodyTargetPercent1() (SloCreateBodyTargetPercent1, error) {
+	var body SloCreateBodyTargetPercent1
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPublicPresidioGuardrailReadInactiveReason1 overwrites any union data inside the PublicPresidioGuardrailRead_InactiveReason as the provided PublicPresidioGuardrailReadInactiveReason1
-func (t *PublicPresidioGuardrailRead_InactiveReason) FromPublicPresidioGuardrailReadInactiveReason1(v PublicPresidioGuardrailReadInactiveReason1) error {
+// FromSloCreateBodyTargetPercent1 overwrites any union data inside the SloCreateBody_TargetPercent as the provided SloCreateBodyTargetPercent1
+func (t *SloCreateBody_TargetPercent) FromSloCreateBodyTargetPercent1(v SloCreateBodyTargetPercent1) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergePublicPresidioGuardrailReadInactiveReason1 performs a merge with any union data inside the PublicPresidioGuardrailRead_InactiveReason, using the provided PublicPresidioGuardrailReadInactiveReason1
-func (t *PublicPresidioGuardrailRead_InactiveReason) MergePublicPresidioGuardrailReadInactiveReason1(v PublicPresidioGuardrailReadInactiveReason1) error {
+// MergeSloCreateBodyTargetPercent1 performs a merge with any union data inside the SloCreateBody_TargetPercent, using the provided SloCreateBodyTargetPercent1
+func (t *SloCreateBody_TargetPercent) MergeSloCreateBodyTargetPercent1(v SloCreateBodyTargetPercent1) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -7365,8 +6613,17 @@ func (t *PublicPresidioGuardrailRead_InactiveReason) MergePublicPresidioGuardrai
 
 // UnmarshalText sets the union from the text of a path, query, header or cookie
 // parameter, which carries no JSON type.
-// The text is taken as a string.
-func (t *PublicPresidioGuardrailRead_InactiveReason) UnmarshalText(text []byte) error {
+// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
+func (t *SloCreateBody_TargetPercent) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			t.union = json.RawMessage(number.String())
+			return nil
+		}
+	}
 	b, err := runtime.JSONMarshal(string(text))
 	if err != nil {
 		return err
@@ -7376,16 +6633,280 @@ func (t *PublicPresidioGuardrailRead_InactiveReason) UnmarshalText(text []byte) 
 }
 
 // Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *PublicPresidioGuardrailRead_InactiveReason) Bind(src string) error {
+func (t *SloCreateBody_TargetPercent) Bind(src string) error {
 	return t.UnmarshalText([]byte(src))
 }
 
-func (t PublicPresidioGuardrailRead_InactiveReason) MarshalJSON() ([]byte, error) {
+func (t SloCreateBody_TargetPercent) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *PublicPresidioGuardrailRead_InactiveReason) UnmarshalJSON(b []byte) error {
+func (t *SloCreateBody_TargetPercent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsSloCreateBodyThreshold0 returns the union data inside the SloCreateBody_Threshold as a SloCreateBodyThreshold0
+func (t SloCreateBody_Threshold) AsSloCreateBodyThreshold0() (SloCreateBodyThreshold0, error) {
+	var body SloCreateBodyThreshold0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloCreateBodyThreshold0 overwrites any union data inside the SloCreateBody_Threshold as the provided SloCreateBodyThreshold0
+func (t *SloCreateBody_Threshold) FromSloCreateBodyThreshold0(v SloCreateBodyThreshold0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloCreateBodyThreshold0 performs a merge with any union data inside the SloCreateBody_Threshold, using the provided SloCreateBodyThreshold0
+func (t *SloCreateBody_Threshold) MergeSloCreateBodyThreshold0(v SloCreateBodyThreshold0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSloCreateBodyThreshold1 returns the union data inside the SloCreateBody_Threshold as a SloCreateBodyThreshold1
+func (t SloCreateBody_Threshold) AsSloCreateBodyThreshold1() (SloCreateBodyThreshold1, error) {
+	var body SloCreateBodyThreshold1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloCreateBodyThreshold1 overwrites any union data inside the SloCreateBody_Threshold as the provided SloCreateBodyThreshold1
+func (t *SloCreateBody_Threshold) FromSloCreateBodyThreshold1(v SloCreateBodyThreshold1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloCreateBodyThreshold1 performs a merge with any union data inside the SloCreateBody_Threshold, using the provided SloCreateBodyThreshold1
+func (t *SloCreateBody_Threshold) MergeSloCreateBodyThreshold1(v SloCreateBodyThreshold1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
+func (t *SloCreateBody_Threshold) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			t.union = json.RawMessage(number.String())
+			return nil
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *SloCreateBody_Threshold) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t SloCreateBody_Threshold) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *SloCreateBody_Threshold) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsSloUpdateBodyTargetPercent0 returns the union data inside the SloUpdateBody_TargetPercent as a SloUpdateBodyTargetPercent0
+func (t SloUpdateBody_TargetPercent) AsSloUpdateBodyTargetPercent0() (SloUpdateBodyTargetPercent0, error) {
+	var body SloUpdateBodyTargetPercent0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloUpdateBodyTargetPercent0 overwrites any union data inside the SloUpdateBody_TargetPercent as the provided SloUpdateBodyTargetPercent0
+func (t *SloUpdateBody_TargetPercent) FromSloUpdateBodyTargetPercent0(v SloUpdateBodyTargetPercent0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloUpdateBodyTargetPercent0 performs a merge with any union data inside the SloUpdateBody_TargetPercent, using the provided SloUpdateBodyTargetPercent0
+func (t *SloUpdateBody_TargetPercent) MergeSloUpdateBodyTargetPercent0(v SloUpdateBodyTargetPercent0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSloUpdateBodyTargetPercent1 returns the union data inside the SloUpdateBody_TargetPercent as a SloUpdateBodyTargetPercent1
+func (t SloUpdateBody_TargetPercent) AsSloUpdateBodyTargetPercent1() (SloUpdateBodyTargetPercent1, error) {
+	var body SloUpdateBodyTargetPercent1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloUpdateBodyTargetPercent1 overwrites any union data inside the SloUpdateBody_TargetPercent as the provided SloUpdateBodyTargetPercent1
+func (t *SloUpdateBody_TargetPercent) FromSloUpdateBodyTargetPercent1(v SloUpdateBodyTargetPercent1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloUpdateBodyTargetPercent1 performs a merge with any union data inside the SloUpdateBody_TargetPercent, using the provided SloUpdateBodyTargetPercent1
+func (t *SloUpdateBody_TargetPercent) MergeSloUpdateBodyTargetPercent1(v SloUpdateBodyTargetPercent1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
+func (t *SloUpdateBody_TargetPercent) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			t.union = json.RawMessage(number.String())
+			return nil
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *SloUpdateBody_TargetPercent) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t SloUpdateBody_TargetPercent) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *SloUpdateBody_TargetPercent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsSloUpdateBodyThreshold0 returns the union data inside the SloUpdateBody_Threshold as a SloUpdateBodyThreshold0
+func (t SloUpdateBody_Threshold) AsSloUpdateBodyThreshold0() (SloUpdateBodyThreshold0, error) {
+	var body SloUpdateBodyThreshold0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloUpdateBodyThreshold0 overwrites any union data inside the SloUpdateBody_Threshold as the provided SloUpdateBodyThreshold0
+func (t *SloUpdateBody_Threshold) FromSloUpdateBodyThreshold0(v SloUpdateBodyThreshold0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloUpdateBodyThreshold0 performs a merge with any union data inside the SloUpdateBody_Threshold, using the provided SloUpdateBodyThreshold0
+func (t *SloUpdateBody_Threshold) MergeSloUpdateBodyThreshold0(v SloUpdateBodyThreshold0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSloUpdateBodyThreshold1 returns the union data inside the SloUpdateBody_Threshold as a SloUpdateBodyThreshold1
+func (t SloUpdateBody_Threshold) AsSloUpdateBodyThreshold1() (SloUpdateBodyThreshold1, error) {
+	var body SloUpdateBodyThreshold1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSloUpdateBodyThreshold1 overwrites any union data inside the SloUpdateBody_Threshold as the provided SloUpdateBodyThreshold1
+func (t *SloUpdateBody_Threshold) FromSloUpdateBodyThreshold1(v SloUpdateBodyThreshold1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSloUpdateBodyThreshold1 performs a merge with any union data inside the SloUpdateBody_Threshold, using the provided SloUpdateBodyThreshold1
+func (t *SloUpdateBody_Threshold) MergeSloUpdateBodyThreshold1(v SloUpdateBodyThreshold1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
+func (t *SloUpdateBody_Threshold) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			t.union = json.RawMessage(number.String())
+			return nil
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *SloUpdateBody_Threshold) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t SloUpdateBody_Threshold) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *SloUpdateBody_Threshold) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -7807,6 +7328,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/api-keys/{api_key_id}/ (the `RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDelete` operationId).
 	RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDelete(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOrganizationApiKeyV1ApiKeysApiKeyIdGet Get Organization Api Key
+	//
+	// Get one API key by ID.
+	//
+	// A service caller sees only service keys. A personal caller also sees its own
+	// personal keys. Another user's personal keys return 404.
+	//
+	// Corresponds with GET /v1/api-keys/{api_key_id}/ (the `GetOrganizationApiKeyV1ApiKeysApiKeyIdGet` operationId).
+	GetOrganizationApiKeyV1ApiKeysApiKeyIdGet(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateOrganizationApiKeyV1ApiKeysApiKeyIdPatchWithBody Update Organization Api Key
 	//
@@ -8872,6 +8403,93 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/projects/{project_id}/dashboards/{dashboard_id}/ (the `UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut` operationId).
 	UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut(ctx context.Context, projectId string, dashboardId string, params *UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutParams, body UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet List Frontend Applications
+	//
+	// List live frontend applications newest first, keyset-paginated by `next_cursor`.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/ (the `ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet` operationId).
+	ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet(ctx context.Context, projectId string, params *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBody Create Frontend Application
+	//
+	// Create a frontend identity and its first restricted browser credential.
+	//
+	// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+	// A user can rename an application in the Logfire UI, so `name` can change after create, while
+	// `id` stays the same. Set `adopt_existing_service_name` only when
+	// deliberately bringing a sender that already reports under `name` under this application.
+	//
+	// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+	// outcome. Instead, list applications and match all identity fields, then list that
+	// application's tokens to recover its live credential. An explicit `503` response with
+	// `Retry-After` occurs before creation starts and may be retried after that delay.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+	CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost Create Frontend Application
+	//
+	// Create a frontend identity and its first restricted browser credential.
+	//
+	// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+	// A user can rename an application in the Logfire UI, so `name` can change after create, while
+	// `id` stays the same. Set `adopt_existing_service_name` only when
+	// deliberately bringing a sender that already reports under `name` under this application.
+	//
+	// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+	// outcome. Instead, list applications and match all identity fields, then list that
+	// application's tokens to recover its live credential. An explicit `503` response with
+	// `Retry-After` occurs before creation starts and may be retried after that delay.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+	CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost(ctx context.Context, projectId string, body CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete Delete Frontend Application
+	//
+	// Delete a frontend application and revoke every browser credential attached to it.
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete` operationId).
+	DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet Get Frontend Application
+	//
+	// Read one frontend application's identity fields.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet` operationId).
+	GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet List Frontend Application Tokens
+	//
+	// List token history newest first, keyset-paginated, including values for live tokens.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet` operationId).
+	ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet(ctx context.Context, projectId string, applicationId string, params *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost Create Frontend Application Token
+	//
+	// Create the replacement half of a two-phase browser credential rotation.
+	//
+	// The existing token stays active. Deploy the returned token everywhere that consumes it, then
+	// revoke the previous token with the separate revoke endpoint.
+	//
+	// This operation is not idempotent. Record the existing token ids before calling it. If the
+	// outcome is uncertain, list the tokens and adopt the one new live token only when that result is
+	// unambiguous. Do not retry the `POST` automatically.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost` operationId).
+	CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost Revoke Frontend Application Token
+	//
+	// Complete a browser credential rotation after every consumer uses the replacement token.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/ (the `RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost` operationId).
+	RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost(ctx context.Context, projectId string, applicationId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListReadTokensV1ProjectsProjectIdReadTokensGet List Read Tokens
 	//
 	// Corresponds with GET /v1/projects/{project_id}/read-tokens/ (the `ListReadTokensV1ProjectsProjectIdReadTokensGet` operationId).
@@ -8895,6 +8513,63 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/projects/{project_id}/read-tokens/{token_id}/ (the `RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete` operationId).
 	RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSlosV1ProjectsProjectIdSlosGet List Slos
+	//
+	// List all SLOs for a project, optionally narrowed by scope (a service or a provider).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/slos/ (the `ListSlosV1ProjectsProjectIdSlosGet` operationId).
+	ListSlosV1ProjectsProjectIdSlosGet(ctx context.Context, projectId string, params *ListSlosV1ProjectsProjectIdSlosGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSloV1ProjectsProjectIdSlosPostWithBody Create Slo
+	//
+	// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+	CreateSloV1ProjectsProjectIdSlosPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSloV1ProjectsProjectIdSlosPost Create Slo
+	//
+	// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+	CreateSloV1ProjectsProjectIdSlosPost(ctx context.Context, projectId string, body CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSloV1ProjectsProjectIdSlosSloIdDelete Delete Slo
+	//
+	// Delete an SLO and its managed burn-rate alerts.
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/slos/{slo_id}/ (the `DeleteSloV1ProjectsProjectIdSlosSloIdDelete` operationId).
+	DeleteSloV1ProjectsProjectIdSlosSloIdDelete(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSloV1ProjectsProjectIdSlosSloIdGet Get Slo
+	//
+	// Get an SLO.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/slos/{slo_id}/ (the `GetSloV1ProjectsProjectIdSlosSloIdGet` operationId).
+	GetSloV1ProjectsProjectIdSlosSloIdGet(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody Update Slo
+	//
+	// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+	UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody(ctx context.Context, projectId string, sloId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSloV1ProjectsProjectIdSlosSloIdPatch Update Slo
+	//
+	// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+	UpdateSloV1ProjectsProjectIdSlosSloIdPatch(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWriteTokensV1ProjectsProjectIdWriteTokensGet List Write Tokens
 	//
@@ -9116,6 +8791,26 @@ func (c *Client) CreateOrganizationApiKeyV1ApiKeysPost(ctx context.Context, body
 // Corresponds with DELETE /v1/api-keys/{api_key_id}/ (the `RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDelete` operationId).
 func (c *Client) RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDelete(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteRequest(c.Server, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrganizationApiKeyV1ApiKeysApiKeyIdGet Get Organization Api Key
+//
+// Get one API key by ID.
+//
+// A service caller sees only service keys. A personal caller also sees its own
+// personal keys. Another user's personal keys return 404.
+//
+// Corresponds with GET /v1/api-keys/{api_key_id}/ (the `GetOrganizationApiKeyV1ApiKeysApiKeyIdGet` operationId).
+func (c *Client) GetOrganizationApiKeyV1ApiKeysApiKeyIdGet(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrganizationApiKeyV1ApiKeysApiKeyIdGetRequest(c.Server, apiKeyId)
 	if err != nil {
 		return nil, err
 	}
@@ -11240,6 +10935,173 @@ func (c *Client) UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut(ctx 
 	return c.Client.Do(req)
 }
 
+// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet List Frontend Applications
+//
+// List live frontend applications newest first, keyset-paginated by `next_cursor`.
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/ (the `ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet` operationId).
+func (c *Client) ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet(ctx context.Context, projectId string, params *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetRequest(c.Server, projectId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBody Create Frontend Application
+//
+// Create a frontend identity and its first restricted browser credential.
+//
+// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+// A user can rename an application in the Logfire UI, so `name` can change after create, while
+// `id` stays the same. Set `adopt_existing_service_name` only when
+// deliberately bringing a sender that already reports under `name` under this application.
+//
+// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+// outcome. Instead, list applications and match all identity fields, then list that
+// application's tokens to recover its live credential. An explicit `503` response with
+// `Retry-After` occurs before creation starts and may be retried after that delay.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+func (c *Client) CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequestWithBody(c.Server, projectId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost Create Frontend Application
+//
+// Create a frontend identity and its first restricted browser credential.
+//
+// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+// A user can rename an application in the Logfire UI, so `name` can change after create, while
+// `id` stays the same. Set `adopt_existing_service_name` only when
+// deliberately bringing a sender that already reports under `name` under this application.
+//
+// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+// outcome. Instead, list applications and match all identity fields, then list that
+// application's tokens to recover its live credential. An explicit `503` response with
+// `Retry-After` occurs before creation starts and may be retried after that delay.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+func (c *Client) CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost(ctx context.Context, projectId string, body CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequest(c.Server, projectId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete Delete Frontend Application
+//
+// Delete a frontend application and revoke every browser credential attached to it.
+//
+// Corresponds with DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete` operationId).
+func (c *Client) DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteRequest(c.Server, projectId, applicationId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet Get Frontend Application
+//
+// Read one frontend application's identity fields.
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet` operationId).
+func (c *Client) GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetRequest(c.Server, projectId, applicationId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet List Frontend Application Tokens
+//
+// List token history newest first, keyset-paginated, including values for live tokens.
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet` operationId).
+func (c *Client) ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet(ctx context.Context, projectId string, applicationId string, params *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetRequest(c.Server, projectId, applicationId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost Create Frontend Application Token
+//
+// Create the replacement half of a two-phase browser credential rotation.
+//
+// The existing token stays active. Deploy the returned token everywhere that consumes it, then
+// revoke the previous token with the separate revoke endpoint.
+//
+// This operation is not idempotent. Record the existing token ids before calling it. If the
+// outcome is uncertain, list the tokens and adopt the one new live token only when that result is
+// unambiguous. Do not retry the `POST` automatically.
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost` operationId).
+func (c *Client) CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostRequest(c.Server, projectId, applicationId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost Revoke Frontend Application Token
+//
+// Complete a browser credential rotation after every consumer uses the replacement token.
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/ (the `RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost` operationId).
+func (c *Client) RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost(ctx context.Context, projectId string, applicationId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostRequest(c.Server, projectId, applicationId, tokenId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListReadTokensV1ProjectsProjectIdReadTokensGet List Read Tokens
 //
 // Corresponds with GET /v1/projects/{project_id}/read-tokens/ (the `ListReadTokensV1ProjectsProjectIdReadTokensGet` operationId).
@@ -11294,6 +11156,133 @@ func (c *Client) CreateReadTokenV1ProjectsProjectIdReadTokensPost(ctx context.Co
 // Corresponds with DELETE /v1/projects/{project_id}/read-tokens/{token_id}/ (the `RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete` operationId).
 func (c *Client) RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteRequest(c.Server, projectId, tokenId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSlosV1ProjectsProjectIdSlosGet List Slos
+//
+// List all SLOs for a project, optionally narrowed by scope (a service or a provider).
+//
+// Corresponds with GET /v1/projects/{project_id}/slos/ (the `ListSlosV1ProjectsProjectIdSlosGet` operationId).
+func (c *Client) ListSlosV1ProjectsProjectIdSlosGet(ctx context.Context, projectId string, params *ListSlosV1ProjectsProjectIdSlosGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSlosV1ProjectsProjectIdSlosGetRequest(c.Server, projectId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSloV1ProjectsProjectIdSlosPostWithBody Create Slo
+//
+// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+func (c *Client) CreateSloV1ProjectsProjectIdSlosPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSloV1ProjectsProjectIdSlosPostRequestWithBody(c.Server, projectId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSloV1ProjectsProjectIdSlosPost Create Slo
+//
+// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+func (c *Client) CreateSloV1ProjectsProjectIdSlosPost(ctx context.Context, projectId string, body CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSloV1ProjectsProjectIdSlosPostRequest(c.Server, projectId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteSloV1ProjectsProjectIdSlosSloIdDelete Delete Slo
+//
+// Delete an SLO and its managed burn-rate alerts.
+//
+// Corresponds with DELETE /v1/projects/{project_id}/slos/{slo_id}/ (the `DeleteSloV1ProjectsProjectIdSlosSloIdDelete` operationId).
+func (c *Client) DeleteSloV1ProjectsProjectIdSlosSloIdDelete(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteSloV1ProjectsProjectIdSlosSloIdDeleteRequest(c.Server, projectId, sloId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSloV1ProjectsProjectIdSlosSloIdGet Get Slo
+//
+// Get an SLO.
+//
+// Corresponds with GET /v1/projects/{project_id}/slos/{slo_id}/ (the `GetSloV1ProjectsProjectIdSlosSloIdGet` operationId).
+func (c *Client) GetSloV1ProjectsProjectIdSlosSloIdGet(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSloV1ProjectsProjectIdSlosSloIdGetRequest(c.Server, projectId, sloId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody Update Slo
+//
+// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+func (c *Client) UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody(ctx context.Context, projectId string, sloId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequestWithBody(c.Server, projectId, sloId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatch Update Slo
+//
+// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+func (c *Client) UpdateSloV1ProjectsProjectIdSlosSloIdPatch(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest(c.Server, projectId, sloId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11543,6 +11532,40 @@ func NewRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteRequest(server string, ap
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetOrganizationApiKeyV1ApiKeysApiKeyIdGetRequest constructs an http.Request for the GetOrganizationApiKeyV1ApiKeysApiKeyIdGet method
+func NewGetOrganizationApiKeyV1ApiKeysApiKeyIdGetRequest(server string, apiKeyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "api_key_id", apiKeyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/api-keys/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -14657,6 +14680,377 @@ func NewUpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutRequestWithBod
 	return req, nil
 }
 
+// NewListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetRequest constructs an http.Request for the ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet method
+func NewListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetRequest(server string, projectId string, params *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequest calls the generic CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost builder with application/json body
+func NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequest(server string, projectId string, body CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequestWithBody(server, projectId, "application/json", bodyReader)
+}
+
+// NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequestWithBody constructs an http.Request for the CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost method, with any body, and a specified content type
+func NewCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostRequestWithBody(server string, projectId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteRequest constructs an http.Request for the DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete method
+func NewDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteRequest(server string, projectId string, applicationId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "application_id", applicationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetRequest constructs an http.Request for the GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet method
+func NewGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetRequest(server string, projectId string, applicationId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "application_id", applicationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetRequest constructs an http.Request for the ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet method
+func NewListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetRequest(server string, projectId string, applicationId string, params *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "application_id", applicationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/" + pathParam1 + "/tokens/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostRequest constructs an http.Request for the CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost method
+func NewCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostRequest(server string, projectId string, applicationId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "application_id", applicationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/" + pathParam1 + "/tokens/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostRequest constructs an http.Request for the RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost method
+func NewRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostRequest(server string, projectId string, applicationId string, tokenId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "application_id", applicationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "token_id", tokenId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/frontend-applications/" + pathParam1 + "/tokens/" + pathParam2 + "/revoke/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListReadTokensV1ProjectsProjectIdReadTokensGetRequest constructs an http.Request for the ListReadTokensV1ProjectsProjectIdReadTokensGet method
 func NewListReadTokensV1ProjectsProjectIdReadTokensGetRequest(server string, projectId string) (*http.Request, error) {
 	var err error
@@ -14775,6 +15169,262 @@ func NewRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteRequest(server 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListSlosV1ProjectsProjectIdSlosGetRequest constructs an http.Request for the ListSlosV1ProjectsProjectIdSlosGet method
+func NewListSlosV1ProjectsProjectIdSlosGetRequest(server string, projectId string, params *ListSlosV1ProjectsProjectIdSlosGetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/slos/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope_kind", *params.ScopeKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeValue != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope_value", *params.ScopeValue, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateSloV1ProjectsProjectIdSlosPostRequest calls the generic CreateSloV1ProjectsProjectIdSlosPost builder with application/json body
+func NewCreateSloV1ProjectsProjectIdSlosPostRequest(server string, projectId string, body CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSloV1ProjectsProjectIdSlosPostRequestWithBody(server, projectId, "application/json", bodyReader)
+}
+
+// NewCreateSloV1ProjectsProjectIdSlosPostRequestWithBody constructs an http.Request for the CreateSloV1ProjectsProjectIdSlosPost method, with any body, and a specified content type
+func NewCreateSloV1ProjectsProjectIdSlosPostRequestWithBody(server string, projectId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/slos/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteSloV1ProjectsProjectIdSlosSloIdDeleteRequest constructs an http.Request for the DeleteSloV1ProjectsProjectIdSlosSloIdDelete method
+func NewDeleteSloV1ProjectsProjectIdSlosSloIdDeleteRequest(server string, projectId string, sloId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slo_id", sloId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/slos/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSloV1ProjectsProjectIdSlosSloIdGetRequest constructs an http.Request for the GetSloV1ProjectsProjectIdSlosSloIdGet method
+func NewGetSloV1ProjectsProjectIdSlosSloIdGetRequest(server string, projectId string, sloId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slo_id", sloId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/slos/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest calls the generic UpdateSloV1ProjectsProjectIdSlosSloIdPatch builder with application/json body
+func NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest(server string, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequestWithBody(server, projectId, sloId, "application/json", bodyReader)
+}
+
+// NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequestWithBody constructs an http.Request for the UpdateSloV1ProjectsProjectIdSlosSloIdPatch method, with any body, and a specified content type
+func NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequestWithBody(server string, projectId string, sloId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slo_id", sloId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/slos/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -15078,6 +15728,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/api-keys/{api_key_id}/ (the `RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDelete` operationId).
 	RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteWithResponse(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse, error)
+
+	// GetOrganizationApiKeyV1ApiKeysApiKeyIdGetWithResponse Get Organization Api Key
+	//
+	// Get one API key by ID.
+	//
+	// A service caller sees only service keys. A personal caller also sees its own
+	// personal keys. Another user's personal keys return 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/api-keys/{api_key_id}/ (the `GetOrganizationApiKeyV1ApiKeysApiKeyIdGet` operationId).
+	GetOrganizationApiKeyV1ApiKeysApiKeyIdGetWithResponse(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse, error)
 
 	// UpdateOrganizationApiKeyV1ApiKeysApiKeyIdPatchWithBodyWithResponse Update Organization Api Key
 	//
@@ -16225,6 +16887,105 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/projects/{project_id}/dashboards/{dashboard_id}/ (the `UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut` operationId).
 	UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutWithResponse(ctx context.Context, projectId string, dashboardId string, params *UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutParams, body UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutResponse, error)
 
+	// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetWithResponse List Frontend Applications
+	//
+	// List live frontend applications newest first, keyset-paginated by `next_cursor`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/ (the `ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet` operationId).
+	ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetWithResponse(ctx context.Context, projectId string, params *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams, reqEditors ...RequestEditorFn) (*ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse, error)
+
+	// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBodyWithResponse Create Frontend Application
+	//
+	// Create a frontend identity and its first restricted browser credential.
+	//
+	// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+	// A user can rename an application in the Logfire UI, so `name` can change after create, while
+	// `id` stays the same. Set `adopt_existing_service_name` only when
+	// deliberately bringing a sender that already reports under `name` under this application.
+	//
+	// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+	// outcome. Instead, list applications and match all identity fields, then list that
+	// application's tokens to recover its live credential. An explicit `503` response with
+	// `Retry-After` occurs before creation starts and may be retried after that delay.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+	CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse, error)
+
+	// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithResponse Create Frontend Application
+	//
+	// Create a frontend identity and its first restricted browser credential.
+	//
+	// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+	// A user can rename an application in the Logfire UI, so `name` can change after create, while
+	// `id` stays the same. Set `adopt_existing_service_name` only when
+	// deliberately bringing a sender that already reports under `name` under this application.
+	//
+	// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+	// outcome. Instead, list applications and match all identity fields, then list that
+	// application's tokens to recover its live credential. An explicit `503` response with
+	// `Retry-After` occurs before creation starts and may be retried after that delay.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+	CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithResponse(ctx context.Context, projectId string, body CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse, error)
+
+	// DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteWithResponse Delete Frontend Application
+	//
+	// Delete a frontend application and revoke every browser credential attached to it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete` operationId).
+	DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse, error)
+
+	// GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetWithResponse Get Frontend Application
+	//
+	// Read one frontend application's identity fields.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet` operationId).
+	GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse, error)
+
+	// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetWithResponse List Frontend Application Tokens
+	//
+	// List token history newest first, keyset-paginated, including values for live tokens.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet` operationId).
+	ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetWithResponse(ctx context.Context, projectId string, applicationId string, params *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams, reqEditors ...RequestEditorFn) (*ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse, error)
+
+	// CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostWithResponse Create Frontend Application Token
+	//
+	// Create the replacement half of a two-phase browser credential rotation.
+	//
+	// The existing token stays active. Deploy the returned token everywhere that consumes it, then
+	// revoke the previous token with the separate revoke endpoint.
+	//
+	// This operation is not idempotent. Record the existing token ids before calling it. If the
+	// outcome is uncertain, list the tokens and adopt the one new live token only when that result is
+	// unambiguous. Do not retry the `POST` automatically.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost` operationId).
+	CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse, error)
+
+	// RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostWithResponse Revoke Frontend Application Token
+	//
+	// Complete a browser credential rotation after every consumer uses the replacement token.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/ (the `RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost` operationId).
+	RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostWithResponse(ctx context.Context, projectId string, applicationId string, tokenId string, reqEditors ...RequestEditorFn) (*RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse, error)
+
 	// ListReadTokensV1ProjectsProjectIdReadTokensGetWithResponse List Read Tokens
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -16252,6 +17013,69 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/projects/{project_id}/read-tokens/{token_id}/ (the `RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete` operationId).
 	RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse, error)
+
+	// ListSlosV1ProjectsProjectIdSlosGetWithResponse List Slos
+	//
+	// List all SLOs for a project, optionally narrowed by scope (a service or a provider).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/slos/ (the `ListSlosV1ProjectsProjectIdSlosGet` operationId).
+	ListSlosV1ProjectsProjectIdSlosGetWithResponse(ctx context.Context, projectId string, params *ListSlosV1ProjectsProjectIdSlosGetParams, reqEditors ...RequestEditorFn) (*ListSlosV1ProjectsProjectIdSlosGetResponse, error)
+
+	// CreateSloV1ProjectsProjectIdSlosPostWithBodyWithResponse Create Slo
+	//
+	// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+	CreateSloV1ProjectsProjectIdSlosPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSloV1ProjectsProjectIdSlosPostResponse, error)
+
+	// CreateSloV1ProjectsProjectIdSlosPostWithResponse Create Slo
+	//
+	// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+	CreateSloV1ProjectsProjectIdSlosPostWithResponse(ctx context.Context, projectId string, body CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSloV1ProjectsProjectIdSlosPostResponse, error)
+
+	// DeleteSloV1ProjectsProjectIdSlosSloIdDeleteWithResponse Delete Slo
+	//
+	// Delete an SLO and its managed burn-rate alerts.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/slos/{slo_id}/ (the `DeleteSloV1ProjectsProjectIdSlosSloIdDelete` operationId).
+	DeleteSloV1ProjectsProjectIdSlosSloIdDeleteWithResponse(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse, error)
+
+	// GetSloV1ProjectsProjectIdSlosSloIdGetWithResponse Get Slo
+	//
+	// Get an SLO.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/slos/{slo_id}/ (the `GetSloV1ProjectsProjectIdSlosSloIdGet` operationId).
+	GetSloV1ProjectsProjectIdSlosSloIdGetWithResponse(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*GetSloV1ProjectsProjectIdSlosSloIdGetResponse, error)
+
+	// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBodyWithResponse Update Slo
+	//
+	// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+	UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBodyWithResponse(ctx context.Context, projectId string, sloId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error)
+
+	// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse Update Slo
+	//
+	// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+	UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error)
 
 	// ListWriteTokensV1ProjectsProjectIdWriteTokensGetWithResponse List Write Tokens
 	//
@@ -16525,6 +17349,68 @@ func (r RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse) StatusCode() in
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetOrganizationApiKeyV1ApiKeysApiKeyIdGet
+type GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *APIKeyRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) GetJSON200() *APIKeyRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20819,6 +21705,433 @@ func (r UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutResponse) Cont
 	return ""
 }
 
+// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse429Headers the declared response headers of an HTTP 429 response for ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet
+type ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FrontendApplicationsPage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) GetJSON200() *FrontendApplicationsPage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse429Headers the declared response headers of an HTTP 429 response for CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost
+type CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse503Headers the declared response headers of an HTTP 503 response for CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost
+type CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse503Headers struct {
+	RetryAfter *string
+}
+
+type CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *FrontendApplicationCreatedOutput
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) GetJSON201() *FrontendApplicationCreatedOutput {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse429Headers the declared response headers of an HTTP 429 response for DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete
+type DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse429Headers struct {
+	RetryAfter *string
+}
+
+type DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet
+type GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FrontendApplicationRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) GetJSON200() *FrontendApplicationRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse429Headers the declared response headers of an HTTP 429 response for ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet
+type ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FrontendApplicationTokensPageOutput
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) GetJSON200() *FrontendApplicationTokensPageOutput {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse429Headers the declared response headers of an HTTP 429 response for CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost
+type CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *FrontendApplicationTokenCreatedOutput
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse429Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) GetJSON201() *FrontendApplicationTokenCreatedOutput {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse429Headers the declared response headers of an HTTP 429 response for RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost
+type RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListReadTokensV1ProjectsProjectIdReadTokensGetResponse429Headers the declared response headers of an HTTP 429 response for ListReadTokensV1ProjectsProjectIdReadTokensGet
 type ListReadTokensV1ProjectsProjectIdReadTokensGetResponse429Headers struct {
 	RetryAfter *string
@@ -20992,6 +22305,309 @@ func (r RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse) Statu
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListSlosV1ProjectsProjectIdSlosGetResponse429Headers the declared response headers of an HTTP 429 response for ListSlosV1ProjectsProjectIdSlosGet
+type ListSlosV1ProjectsProjectIdSlosGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListSlosV1ProjectsProjectIdSlosGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SloWithAlerts
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListSlosV1ProjectsProjectIdSlosGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) GetJSON200() *[]SloWithAlerts {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSlosV1ProjectsProjectIdSlosGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateSloV1ProjectsProjectIdSlosPostResponse429Headers the declared response headers of an HTTP 429 response for CreateSloV1ProjectsProjectIdSlosPost
+type CreateSloV1ProjectsProjectIdSlosPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type CreateSloV1ProjectsProjectIdSlosPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SloWithAlerts
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateSloV1ProjectsProjectIdSlosPostResponse429Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) GetJSON201() *SloWithAlerts {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSloV1ProjectsProjectIdSlosPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse429Headers the declared response headers of an HTTP 429 response for DeleteSloV1ProjectsProjectIdSlosSloIdDelete
+type DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse429Headers struct {
+	RetryAfter *string
+}
+
+type DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetSloV1ProjectsProjectIdSlosSloIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetSloV1ProjectsProjectIdSlosSloIdGet
+type GetSloV1ProjectsProjectIdSlosSloIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetSloV1ProjectsProjectIdSlosSloIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SloWithAlerts
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetSloV1ProjectsProjectIdSlosSloIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) GetJSON200() *SloWithAlerts {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSloV1ProjectsProjectIdSlosSloIdGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse429Headers the declared response headers of an HTTP 429 response for UpdateSloV1ProjectsProjectIdSlosSloIdPatch
+type UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse429Headers struct {
+	RetryAfter *string
+}
+
+type UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SloWithAlerts
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) GetJSON200() *SloWithAlerts {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21345,6 +22961,24 @@ func (c *ClientWithResponses) RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteWit
 		return nil, err
 	}
 	return ParseRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse(rsp)
+}
+
+// GetOrganizationApiKeyV1ApiKeysApiKeyIdGetWithResponse Get Organization Api Key
+//
+// Get one API key by ID.
+//
+// A service caller sees only service keys. A personal caller also sees its own
+// personal keys. Another user's personal keys return 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/api-keys/{api_key_id}/ (the `GetOrganizationApiKeyV1ApiKeysApiKeyIdGet` operationId).
+func (c *ClientWithResponses) GetOrganizationApiKeyV1ApiKeysApiKeyIdGetWithResponse(ctx context.Context, apiKeyId string, reqEditors ...RequestEditorFn) (*GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse, error) {
+	rsp, err := c.GetOrganizationApiKeyV1ApiKeysApiKeyIdGet(ctx, apiKeyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse(rsp)
 }
 
 // UpdateOrganizationApiKeyV1ApiKeysApiKeyIdPatchWithBodyWithResponse Update Organization Api Key
@@ -23123,6 +24757,153 @@ func (c *ClientWithResponses) UpdateDashboardV1ProjectsProjectIdDashboardsDashbo
 	return ParseUpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutResponse(rsp)
 }
 
+// ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetWithResponse List Frontend Applications
+//
+// List live frontend applications newest first, keyset-paginated by `next_cursor`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/ (the `ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet` operationId).
+func (c *ClientWithResponses) ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetWithResponse(ctx context.Context, projectId string, params *ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetParams, reqEditors ...RequestEditorFn) (*ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse, error) {
+	rsp, err := c.ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGet(ctx, projectId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse(rsp)
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBodyWithResponse Create Frontend Application
+//
+// Create a frontend identity and its first restricted browser credential.
+//
+// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+// A user can rename an application in the Logfire UI, so `name` can change after create, while
+// `id` stays the same. Set `adopt_existing_service_name` only when
+// deliberately bringing a sender that already reports under `name` under this application.
+//
+// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+// outcome. Instead, list applications and match all identity fields, then list that
+// application's tokens to recover its live credential. An explicit `503` response with
+// `Retry-After` occurs before creation starts and may be retried after that delay.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+func (c *ClientWithResponses) CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse, error) {
+	rsp, err := c.CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithBody(ctx, projectId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse(rsp)
+}
+
+// CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithResponse Create Frontend Application
+//
+// Create a frontend identity and its first restricted browser credential.
+//
+// `name`, `service_namespace`, and `environment` are identity fields. This API cannot update them.
+// A user can rename an application in the Logfire UI, so `name` can change after create, while
+// `id` stays the same. Set `adopt_existing_service_name` only when
+// deliberately bringing a sender that already reports under `name` under this application.
+//
+// This operation is not idempotent. Do not retry after a transport failure or another uncertain
+// outcome. Instead, list applications and match all identity fields, then list that
+// application's tokens to recover its live credential. An explicit `503` response with
+// `Retry-After` occurs before creation starts and may be retried after that delay.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/ (the `CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost` operationId).
+func (c *ClientWithResponses) CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithResponse(ctx context.Context, projectId string, body CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse, error) {
+	rsp, err := c.CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPost(ctx, projectId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse(rsp)
+}
+
+// DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteWithResponse Delete Frontend Application
+//
+// Delete a frontend application and revoke every browser credential attached to it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete` operationId).
+func (c *ClientWithResponses) DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse, error) {
+	rsp, err := c.DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDelete(ctx, projectId, applicationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse(rsp)
+}
+
+// GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetWithResponse Get Frontend Application
+//
+// Read one frontend application's identity fields.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/ (the `GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet` operationId).
+func (c *ClientWithResponses) GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse, error) {
+	rsp, err := c.GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGet(ctx, projectId, applicationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse(rsp)
+}
+
+// ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetWithResponse List Frontend Application Tokens
+//
+// List token history newest first, keyset-paginated, including values for live tokens.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet` operationId).
+func (c *ClientWithResponses) ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetWithResponse(ctx context.Context, projectId string, applicationId string, params *ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetParams, reqEditors ...RequestEditorFn) (*ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse, error) {
+	rsp, err := c.ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGet(ctx, projectId, applicationId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse(rsp)
+}
+
+// CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostWithResponse Create Frontend Application Token
+//
+// Create the replacement half of a two-phase browser credential rotation.
+//
+// The existing token stays active. Deploy the returned token everywhere that consumes it, then
+// revoke the previous token with the separate revoke endpoint.
+//
+// This operation is not idempotent. Record the existing token ids before calling it. If the
+// outcome is uncertain, list the tokens and adopt the one new live token only when that result is
+// unambiguous. Do not retry the `POST` automatically.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/ (the `CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost` operationId).
+func (c *ClientWithResponses) CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostWithResponse(ctx context.Context, projectId string, applicationId string, reqEditors ...RequestEditorFn) (*CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse, error) {
+	rsp, err := c.CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPost(ctx, projectId, applicationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse(rsp)
+}
+
+// RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostWithResponse Revoke Frontend Application Token
+//
+// Complete a browser credential rotation after every consumer uses the replacement token.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/ (the `RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost` operationId).
+func (c *ClientWithResponses) RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostWithResponse(ctx context.Context, projectId string, applicationId string, tokenId string, reqEditors ...RequestEditorFn) (*RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse, error) {
+	rsp, err := c.RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePost(ctx, projectId, applicationId, tokenId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse(rsp)
+}
+
 // ListReadTokensV1ProjectsProjectIdReadTokensGetWithResponse List Read Tokens
 //
 // Returns a wrapper object for the known response body format(s).
@@ -23173,6 +24954,111 @@ func (c *ClientWithResponses) RevokeReadTokenV1ProjectsProjectIdReadTokensTokenI
 		return nil, err
 	}
 	return ParseRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse(rsp)
+}
+
+// ListSlosV1ProjectsProjectIdSlosGetWithResponse List Slos
+//
+// List all SLOs for a project, optionally narrowed by scope (a service or a provider).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/slos/ (the `ListSlosV1ProjectsProjectIdSlosGet` operationId).
+func (c *ClientWithResponses) ListSlosV1ProjectsProjectIdSlosGetWithResponse(ctx context.Context, projectId string, params *ListSlosV1ProjectsProjectIdSlosGetParams, reqEditors ...RequestEditorFn) (*ListSlosV1ProjectsProjectIdSlosGetResponse, error) {
+	rsp, err := c.ListSlosV1ProjectsProjectIdSlosGet(ctx, projectId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSlosV1ProjectsProjectIdSlosGetResponse(rsp)
+}
+
+// CreateSloV1ProjectsProjectIdSlosPostWithBodyWithResponse Create Slo
+//
+// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+func (c *ClientWithResponses) CreateSloV1ProjectsProjectIdSlosPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSloV1ProjectsProjectIdSlosPostResponse, error) {
+	rsp, err := c.CreateSloV1ProjectsProjectIdSlosPostWithBody(ctx, projectId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSloV1ProjectsProjectIdSlosPostResponse(rsp)
+}
+
+// CreateSloV1ProjectsProjectIdSlosPostWithResponse Create Slo
+//
+// Create an SLO. Its managed burn-rate alerts are created in the same transaction.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/slos/ (the `CreateSloV1ProjectsProjectIdSlosPost` operationId).
+func (c *ClientWithResponses) CreateSloV1ProjectsProjectIdSlosPostWithResponse(ctx context.Context, projectId string, body CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSloV1ProjectsProjectIdSlosPostResponse, error) {
+	rsp, err := c.CreateSloV1ProjectsProjectIdSlosPost(ctx, projectId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSloV1ProjectsProjectIdSlosPostResponse(rsp)
+}
+
+// DeleteSloV1ProjectsProjectIdSlosSloIdDeleteWithResponse Delete Slo
+//
+// Delete an SLO and its managed burn-rate alerts.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/projects/{project_id}/slos/{slo_id}/ (the `DeleteSloV1ProjectsProjectIdSlosSloIdDelete` operationId).
+func (c *ClientWithResponses) DeleteSloV1ProjectsProjectIdSlosSloIdDeleteWithResponse(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse, error) {
+	rsp, err := c.DeleteSloV1ProjectsProjectIdSlosSloIdDelete(ctx, projectId, sloId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse(rsp)
+}
+
+// GetSloV1ProjectsProjectIdSlosSloIdGetWithResponse Get Slo
+//
+// Get an SLO.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/slos/{slo_id}/ (the `GetSloV1ProjectsProjectIdSlosSloIdGet` operationId).
+func (c *ClientWithResponses) GetSloV1ProjectsProjectIdSlosSloIdGetWithResponse(ctx context.Context, projectId string, sloId string, reqEditors ...RequestEditorFn) (*GetSloV1ProjectsProjectIdSlosSloIdGetResponse, error) {
+	rsp, err := c.GetSloV1ProjectsProjectIdSlosSloIdGet(ctx, projectId, sloId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSloV1ProjectsProjectIdSlosSloIdGetResponse(rsp)
+}
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBodyWithResponse Update Slo
+//
+// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+func (c *ClientWithResponses) UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBodyWithResponse(ctx context.Context, projectId string, sloId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error) {
+	rsp, err := c.UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody(ctx, projectId, sloId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse(rsp)
+}
+
+// UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse Update Slo
+//
+// Partially update an SLO; its managed burn-rate alerts are regenerated in place.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
+func (c *ClientWithResponses) UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error) {
+	rsp, err := c.UpdateSloV1ProjectsProjectIdSlosSloIdPatch(ctx, projectId, sloId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse(rsp)
 }
 
 // ListWriteTokensV1ProjectsProjectIdWriteTokensGetWithResponse List Write Tokens
@@ -23436,6 +25322,62 @@ func ParseRevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse(rsp *http.Resp
 	switch {
 	case rsp.StatusCode == 429:
 		var headers RevokeOrganizationApiKeyV1ApiKeysApiKeyIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse parses an HTTP response from a GetOrganizationApiKeyV1ApiKeysApiKeyIdGetWithResponse call
+func ParseGetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse(rsp *http.Response) (*GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKeyRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetOrganizationApiKeyV1ApiKeysApiKeyIdGetResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -27449,6 +29391,406 @@ func ParseUpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutResponse(rsp
 	return response, nil
 }
 
+// ParseListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse parses an HTTP response from a ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetWithResponse call
+func ParseListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse(rsp *http.Response) (*ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FrontendApplicationsPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListFrontendApplicationsV1ProjectsProjectIdFrontendApplicationsGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse parses an HTTP response from a CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostWithResponse call
+func ParseCreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse(rsp *http.Response) (*CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FrontendApplicationCreatedOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateFrontendApplicationV1ProjectsProjectIdFrontendApplicationsPostResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse parses an HTTP response from a DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteWithResponse call
+func ParseDeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse(rsp *http.Response) (*DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse parses an HTTP response from a GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetWithResponse call
+func ParseGetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse(rsp *http.Response) (*GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FrontendApplicationRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetFrontendApplicationV1ProjectsProjectIdFrontendApplicationsApplicationIdGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse parses an HTTP response from a ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetWithResponse call
+func ParseListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse(rsp *http.Response) (*ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FrontendApplicationTokensPageOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListFrontendApplicationTokensV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse parses an HTTP response from a CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostWithResponse call
+func ParseCreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse(rsp *http.Response) (*CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FrontendApplicationTokenCreatedOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensPostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse parses an HTTP response from a RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostWithResponse call
+func ParseRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse(rsp *http.Response) (*RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers RevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListReadTokensV1ProjectsProjectIdReadTokensGetResponse parses an HTTP response from a ListReadTokensV1ProjectsProjectIdReadTokensGetWithResponse call
 func ParseListReadTokensV1ProjectsProjectIdReadTokensGetResponse(rsp *http.Response) (*ListReadTokensV1ProjectsProjectIdReadTokensGetResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -27594,6 +29936,285 @@ func ParseRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse(rsp 
 	switch {
 	case rsp.StatusCode == 429:
 		var headers RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListSlosV1ProjectsProjectIdSlosGetResponse parses an HTTP response from a ListSlosV1ProjectsProjectIdSlosGetWithResponse call
+func ParseListSlosV1ProjectsProjectIdSlosGetResponse(rsp *http.Response) (*ListSlosV1ProjectsProjectIdSlosGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSlosV1ProjectsProjectIdSlosGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SloWithAlerts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListSlosV1ProjectsProjectIdSlosGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateSloV1ProjectsProjectIdSlosPostResponse parses an HTTP response from a CreateSloV1ProjectsProjectIdSlosPostWithResponse call
+func ParseCreateSloV1ProjectsProjectIdSlosPostResponse(rsp *http.Response) (*CreateSloV1ProjectsProjectIdSlosPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSloV1ProjectsProjectIdSlosPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SloWithAlerts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateSloV1ProjectsProjectIdSlosPostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse parses an HTTP response from a DeleteSloV1ProjectsProjectIdSlosSloIdDeleteWithResponse call
+func ParseDeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse(rsp *http.Response) (*DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteSloV1ProjectsProjectIdSlosSloIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetSloV1ProjectsProjectIdSlosSloIdGetResponse parses an HTTP response from a GetSloV1ProjectsProjectIdSlosSloIdGetWithResponse call
+func ParseGetSloV1ProjectsProjectIdSlosSloIdGetResponse(rsp *http.Response) (*GetSloV1ProjectsProjectIdSlosSloIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSloV1ProjectsProjectIdSlosSloIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SloWithAlerts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetSloV1ProjectsProjectIdSlosSloIdGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse parses an HTTP response from a UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse call
+func ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse(rsp *http.Response) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SloWithAlerts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

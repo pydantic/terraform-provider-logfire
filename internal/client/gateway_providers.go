@@ -326,36 +326,33 @@ func (c *APIClient) GetGatewayProvider(ctx context.Context, id string) (*Gateway
 // public API this route has no 404 of its own (unknown ids live under /{id}/).
 // It maps to an upgrade hint rather than a bare API error.
 func (c *APIClient) ListGatewayProviders(ctx context.Context) ([]GatewayProviderRead, error) {
-	var all []GatewayProviderRead
-	cursor := ""
 	limit := int64(100)
-	for {
-		params := &openapi.ListGatewayProvidersV1GatewayProvidersGetParams{Limit: &limit}
-		if cursor != "" {
-			cur := cursor
-			params.Cursor = &cur
-		}
-		page, err := callOpenAPI[openapi.GatewayProvidersPage](ctx, c, func(server string) (*http.Request, error) {
-			return openapi.NewListGatewayProvidersV1GatewayProvidersGetRequest(server, params)
-		})
-		if err != nil {
-			return nil, unavailableIfNotFound(err,
-				http.MethodGet, gatewayProvidersPath,
-				"v2026-08-12.01", "logfire-0.13.40")
-		}
-		for _, p := range page.Providers {
-			read, err := gatewayProviderReadFromOpenAPI(p)
-			if err != nil {
-				return nil, err
+	all, err := listOpenAPIPages[openapi.GatewayProvidersPage, GatewayProviderRead](
+		ctx, c,
+		func(server string, cursor *string) (*http.Request, error) {
+			return openapi.NewListGatewayProvidersV1GatewayProvidersGetRequest(
+				server,
+				&openapi.ListGatewayProvidersV1GatewayProvidersGetParams{Limit: &limit, Cursor: cursor},
+			)
+		},
+		func(page *openapi.GatewayProvidersPage) ([]GatewayProviderRead, *string, error) {
+			items := make([]GatewayProviderRead, len(page.Providers))
+			for i, p := range page.Providers {
+				read, err := gatewayProviderReadFromOpenAPI(p)
+				if err != nil {
+					return nil, nil, err
+				}
+				items[i] = read
 			}
-			all = append(all, read)
-		}
-		next := nullablePtr(page.NextCursor)
-		if next == nil || *next == "" || *next == cursor {
-			return all, nil
-		}
-		cursor = *next
+			return items, nullablePtr(page.NextCursor), nil
+		},
+	)
+	if err != nil {
+		return nil, unavailableIfNotFound(err,
+			http.MethodGet, gatewayProvidersPath,
+			"v2026-08-12.01", "logfire-0.13.40")
 	}
+	return all, nil
 }
 
 // FindGatewayProviderBySlug lists the organization's providers and returns the

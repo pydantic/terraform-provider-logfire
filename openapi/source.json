@@ -1,5 +1,4 @@
 {
-  "source_url": "https://logfire-us.pydantic.dev/api/openapi.json",
-  "release_tag": "v2026-12-01.01",
-  "api_version": "YFV8U4TvcyBhnkFLw2WFI/Mqm02A+Rko7Vv3VpNukfw="
+  "source_url": "github://pydantic/platform/src/services/logfire-backend/logfire_backend/tests/openapi/api.json@v2026-12-03.01",
+  "release_tag": "v2026-12-03.01"
 }

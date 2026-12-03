@@ -77,6 +77,45 @@ func listOpenAPI[T any](
 	return *out, nil
 }
 
+// listOpenAPIPages follows keyset-paginated OpenAPI responses of shape P until
+// the server stops returning a new non-empty cursor.
+func listOpenAPIPages[P any, T any](
+	ctx context.Context,
+	c *APIClient,
+	build func(server string, cursor *string) (*http.Request, error),
+	extract func(*P) ([]T, *string, error),
+) ([]T, error) {
+	var all []T
+	cursor := ""
+	seen := make(map[string]struct{})
+	for {
+		var cur *string
+		if cursor != "" {
+			v := cursor
+			cur = &v
+		}
+		page, err := callOpenAPI[P](ctx, c, func(server string) (*http.Request, error) {
+			return build(server, cur)
+		}, http.StatusOK)
+		if err != nil {
+			return nil, err
+		}
+		items, next, err := extract(page)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, items...)
+		if next == nil || *next == "" {
+			return all, nil
+		}
+		if _, dup := seen[*next]; dup || *next == cursor {
+			return all, nil
+		}
+		seen[*next] = struct{}{}
+		cursor = *next
+	}
+}
+
 // findOneOpenAPI fetches a single-item filtered page via a generated OpenAPI
 // list endpoint. Collection routes have no 404 of their own, so a 404 is
 // translated into an EndpointUnavailableError for minimumRelease.

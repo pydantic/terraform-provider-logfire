@@ -158,18 +158,5 @@
       "reason": "Read-only usage reporting endpoint, not declarative infrastructure."
     }
   },
-  "schema_excluded_client_routes": {
-    "GET /v1/projects/{project_id}/frontend-applications/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "POST /v1/projects/{project_id}/frontend-applications/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "GET /v1/projects/{project_id}/frontend-applications/{application_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "DELETE /v1/projects/{project_id}/frontend-applications/{application_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "GET /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "POST /v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/": "Excluded from public OpenAPI upstream (include_in_schema=False) until GA.",
-    "GET /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
-    "POST /v1/projects/{project_id}/slos/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
-    "GET /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
-    "PATCH /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False).",
-    "DELETE /v1/projects/{project_id}/slos/{slo_id}/": "Excluded from public OpenAPI upstream (include_in_schema=False)."
-  }
+  "schema_excluded_client_routes": {}
 }

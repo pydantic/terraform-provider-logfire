@@ -132,3 +132,22 @@ func TestListFrontendApplicationTokens(t *testing.T) {
 		t.Fatalf("out=%+v err=%v", tokens, err)
 	}
 }
+
+func TestCreateFrontendApplicationOmitsZeroOptionals(t *testing.T) {
+	t.Parallel()
+	var gotBody map[string]any
+	client := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		requireRequest(t, r, http.MethodPost, "/api/v1/projects/project-id/frontend-applications/")
+		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
+			t.Fatal(err)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"app-id","project_id":"project-id","name":"browser","service_namespace":null,"environment":null,"created_at":"2026-01-01T00:00:00Z","token_id":"token-1","token":"secret-1"}`))
+	})
+	if _, err := client.CreateFrontendApplication(context.Background(), "project-id", FrontendApplicationCreate{Name: "browser"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBody) != 1 || gotBody["name"] != "browser" {
+		t.Fatalf("create body = %v, want only name=browser", gotBody)
+	}
+}
