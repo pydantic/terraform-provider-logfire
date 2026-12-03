@@ -1,5 +1,5 @@
 {
-  "notes": "Explicit ignore manifest for non-deprecated /v1/* routes in openapi/api.json not managed by terraform-provider-logfire. Deprecated routes and non-/v1/* routes (/oauth/*, /scim/*, /signup/*) are skipped automatically unless referenced by a client contract.",
+  "notes": "Explicit ignore manifest for non-deprecated /v1/* routes in openapi/api.json not managed by terraform-provider-logfire. Deprecated routes and non-/v1/* routes (/oauth/*, /scim/*, /signup/*) are skipped automatically unless called by internal/client.",
   "ignored": {
     "POST /v1/api-keys/{api_key_id}/disable/": {
       "category": "runtime_action",

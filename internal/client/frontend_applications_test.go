@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/oapi-codegen/nullable"
 )
 
 func TestFrontendApplicationLifecycleRequests(t *testing.T) {
@@ -24,7 +26,8 @@ func TestFrontendApplicationLifecycleRequests(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 				t.Fatal(err)
 			}
-			if in.Name != "browser" || in.Environment == nil || *in.Environment != "production" || !in.AdoptExistingServiceName {
+			env, envErr := in.Environment.Get()
+			if in.Name != "browser" || envErr != nil || env != "production" || in.AdoptExistingServiceName == nil || !*in.AdoptExistingServiceName {
 				t.Fatalf("unexpected create input: %+v", in)
 			}
 			w.WriteHeader(http.StatusCreated)
@@ -53,22 +56,29 @@ func TestFrontendApplicationLifecycleRequests(t *testing.T) {
 		}
 	})
 
-	environment := "production"
-	created, err := client.CreateFrontendApplication(context.Background(), "project-id", FrontendApplicationCreate{Name: "browser", Environment: &environment, AdoptExistingServiceName: true})
+	adopt := true
+	created, err := client.CreateFrontendApplication(context.Background(), "project-id", FrontendApplicationCreate{
+		Name:                     "browser",
+		Environment:              nullable.NewNullableWithValue("production"),
+		AdoptExistingServiceName: &adopt,
+	})
 	if err != nil || created.Token != "secret-1" {
 		t.Fatalf("create: out=%+v err=%v", created, err)
 	}
 	application, err := client.GetFrontendApplication(context.Background(), "project-id", "app-id")
-	if err != nil || application.ID != "app-id" {
+	if err != nil || application.Id != "app-id" {
 		t.Fatalf("get: out=%+v err=%v", application, err)
 	}
 	token, err := client.CreateFrontendApplicationToken(context.Background(), "project-id", "app-id")
-	if err != nil || token.TokenID != "token-2" || token.Status != "active" || token.CreatedAt != "2026-01-02T00:00:00Z" {
+	if err != nil || token.TokenId != "token-2" || token.Status != "active" || token.CreatedAt != "2026-01-02T00:00:00Z" {
 		t.Fatalf("create token: out=%+v err=%v", token, err)
 	}
 	tokens, err := client.ListFrontendApplicationTokens(context.Background(), "project-id", "app-id")
-	if err != nil || len(tokens) != 1 || tokens[0].Token == nil || *tokens[0].Token != "secret-2" {
+	if err != nil || len(tokens) != 1 {
 		t.Fatalf("list tokens: out=%+v err=%v", tokens, err)
+	}
+	if secret, serr := tokens[0].Token.Get(); serr != nil || secret != "secret-2" {
+		t.Fatalf("list tokens[0].Token = %q err=%v", secret, serr)
 	}
 	if err := client.RevokeFrontendApplicationToken(context.Background(), "project-id", "app-id", "token-2"); err != nil {
 		t.Fatal(err)
@@ -128,8 +138,11 @@ func TestListFrontendApplicationTokens(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":[{"id":"revoked","description":null,"status":"revoked","token":null,"created_at":"2026-01-01T00:00:00Z","expires_at":null,"last_used_at":null}],"next_cursor":"token cursor"}`))
 	})
 	tokens, err := client.ListFrontendApplicationTokens(context.Background(), "project-id", "app-id")
-	if err != nil || len(tokens) != 2 || tokens[1].ID != "active" || tokens[1].Token == nil || *tokens[1].Token != "secret" {
+	if err != nil || len(tokens) != 2 || tokens[1].Id != "active" {
 		t.Fatalf("out=%+v err=%v", tokens, err)
+	}
+	if secret, serr := tokens[1].Token.Get(); serr != nil || secret != "secret" {
+		t.Fatalf("tokens[1].Token = %q err=%v", secret, serr)
 	}
 }
 
