@@ -71,14 +71,30 @@ func guardrailTargetsToOpenAPI(targets []GatewayGuardrailTarget) ([]openapi.Guar
 	return out, nil
 }
 
-func guardrailTargetsFromOpenAPI(targets []openapi.GuardrailTargetBinding) []GatewayGuardrailTarget {
+func guardrailTargetsFromOpenAPI(targets []openapi.GuardrailTargetBinding) ([]GatewayGuardrailTarget, error) {
 	if targets == nil {
-		return nil
+		return nil, nil
 	}
 	out := make([]GatewayGuardrailTarget, len(targets))
 	for i, t := range targets {
+		disc, err := t.Target.Discriminator()
+		if err != nil {
+			return nil, fmt.Errorf("decode guardrail target %d discriminator: %w", i, err)
+		}
 		var scope GatewayGuardrailTargetScope
-		if val, err := t.Target.ValueByDiscriminator(); err == nil {
+		val, err := t.Target.ValueByDiscriminator()
+		if err != nil {
+			if !isUnknownDiscriminatorError(err) {
+				return nil, fmt.Errorf("decode guardrail target %d (%q): %w", i, disc, err)
+			}
+			raw, merr := t.Target.MarshalJSON()
+			if merr != nil {
+				return nil, fmt.Errorf("marshal guardrail target %d (%q): %w", i, disc, merr)
+			}
+			if uerr := json.Unmarshal(raw, &scope); uerr != nil {
+				return nil, fmt.Errorf("decode guardrail target %d (%q): %w", i, disc, uerr)
+			}
+		} else {
 			switch v := val.(type) {
 			case openapi.GuardrailTargetAll:
 				scope = GatewayGuardrailTargetScope{Type: string(v.Type)}
@@ -87,16 +103,19 @@ func guardrailTargetsFromOpenAPI(targets []openapi.GuardrailTargetBinding) []Gat
 					Type:         string(v.Type),
 					EndpointSlug: v.EndpointSlug,
 				}
+			default:
+				return nil, fmt.Errorf("unexpected guardrail target %d variant %T for %q", i, val, disc)
 			}
-		} else if disc, derr := t.Target.Discriminator(); derr == nil {
-			scope = GatewayGuardrailTargetScope{Type: disc}
+		}
+		if scope.Type == "" {
+			return nil, fmt.Errorf("decode guardrail target %d: empty target type", i)
 		}
 		out[i] = GatewayGuardrailTarget{
 			Target: scope,
 			Action: string(t.Action),
 		}
 	}
-	return out
+	return out, nil
 }
 
 func guardrailSampleMessagesFromOpenAPI(messages []openapi.GuardrailSampleMessageRead) []GatewayGuardrailSampleMessage {

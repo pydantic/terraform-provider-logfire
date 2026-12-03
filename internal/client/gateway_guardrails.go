@@ -53,29 +53,37 @@ type GatewayRegexGuardrailWrite struct {
 	SampleMessages *[]GatewayGuardrailSampleMessage `json:"sample_messages,omitempty"`
 }
 
-func prebuiltGuardrailReadFromOpenAPI(g openapi.PrebuiltGuardrailRead) GatewayPrebuiltGuardrailRead {
+func prebuiltGuardrailReadFromOpenAPI(g openapi.PrebuiltGuardrailRead) (GatewayPrebuiltGuardrailRead, error) {
+	targets, err := guardrailTargetsFromOpenAPI(g.Targets)
+	if err != nil {
+		return GatewayPrebuiltGuardrailRead{}, err
+	}
 	return GatewayPrebuiltGuardrailRead{
 		TemplateSlug:   g.TemplateSlug,
 		Name:           g.Name,
 		Description:    g.Description,
 		Category:       g.Category,
-		Targets:        guardrailTargetsFromOpenAPI(g.Targets),
+		Targets:        targets,
 		SampleMessages: guardrailSampleMessagesFromOpenAPI(g.SampleMessages),
-	}
+	}, nil
 }
 
-func regexGuardrailReadFromOpenAPI(g openapi.RegexGuardrailRead) GatewayRegexGuardrailRead {
+func regexGuardrailReadFromOpenAPI(g openapi.RegexGuardrailRead) (GatewayRegexGuardrailRead, error) {
+	targets, err := guardrailTargetsFromOpenAPI(g.Targets)
+	if err != nil {
+		return GatewayRegexGuardrailRead{}, err
+	}
 	return GatewayRegexGuardrailRead{
 		ID:             g.Id,
 		Name:           g.Name,
 		Description:    nullablePtr(g.Description),
 		Pattern:        g.Pattern,
 		Flags:          g.Flags,
-		Targets:        guardrailTargetsFromOpenAPI(g.Targets),
+		Targets:        targets,
 		SampleMessages: guardrailSampleMessagesFromOpenAPI(g.SampleMessages),
 		CreatedAt:      g.CreatedAt,
 		UpdatedAt:      g.UpdatedAt,
-	}
+	}, nil
 }
 
 func regexGuardrailWriteToOpenAPI(in GatewayRegexGuardrailWrite) (openapi.RegexGuardrailWrite, error) {
@@ -113,7 +121,10 @@ func (c *APIClient) GetGatewayPrebuiltGuardrail(ctx context.Context, templateSlu
 	if err != nil {
 		return nil, err
 	}
-	read := prebuiltGuardrailReadFromOpenAPI(*out)
+	read, err := prebuiltGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -146,7 +157,10 @@ func (c *APIClient) SaveGatewayPrebuiltGuardrail(ctx context.Context, templateSl
 		}
 		return nil, err
 	}
-	read := prebuiltGuardrailReadFromOpenAPI(*out)
+	read, err := prebuiltGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -171,7 +185,10 @@ func (c *APIClient) CreateGatewayRegexGuardrail(ctx context.Context, in GatewayR
 	if err != nil {
 		return nil, unavailableIfNotFound(err, http.MethodPost, gatewayRegexGuardrailsPath, gatewayGuardrailsMinimumRelease, "")
 	}
-	read := regexGuardrailReadFromOpenAPI(*out)
+	read, err := regexGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -182,7 +199,10 @@ func (c *APIClient) GetGatewayRegexGuardrail(ctx context.Context, id string) (*G
 	if err != nil {
 		return nil, err
 	}
-	read := regexGuardrailReadFromOpenAPI(*out)
+	read, err := regexGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -201,7 +221,10 @@ func (c *APIClient) FindGatewayRegexGuardrailByName(ctx context.Context, name st
 	if err != nil {
 		return nil, err
 	}
-	read := regexGuardrailReadFromOpenAPI(*out)
+	read, err := regexGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -218,7 +241,10 @@ func (c *APIClient) ReplaceGatewayRegexGuardrail(ctx context.Context, id string,
 	if err != nil {
 		return nil, err
 	}
-	read := regexGuardrailReadFromOpenAPI(*out)
+	read, err := regexGuardrailReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 

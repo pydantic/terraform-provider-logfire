@@ -225,9 +225,25 @@ func gatewayProviderPatchVendorToOpenAPI(v GatewayProviderVendor) (openapi.Gatew
 	}
 }
 
-func gatewayProviderReadFromOpenAPI(p openapi.GatewayProviderRead) GatewayProviderRead {
+func gatewayProviderReadFromOpenAPI(p openapi.GatewayProviderRead) (GatewayProviderRead, error) {
+	disc, err := p.Provider.Discriminator()
+	if err != nil {
+		return GatewayProviderRead{}, fmt.Errorf("decode gateway provider discriminator: %w", err)
+	}
 	var vendor GatewayProviderVendorRead
-	if val, err := p.Provider.ValueByDiscriminator(); err == nil {
+	val, err := p.Provider.ValueByDiscriminator()
+	if err != nil {
+		if !isUnknownDiscriminatorError(err) {
+			return GatewayProviderRead{}, fmt.Errorf("decode gateway provider %q: %w", disc, err)
+		}
+		raw, merr := p.Provider.MarshalJSON()
+		if merr != nil {
+			return GatewayProviderRead{}, fmt.Errorf("marshal gateway provider %q: %w", disc, merr)
+		}
+		if uerr := json.Unmarshal(raw, &vendor); uerr != nil {
+			return GatewayProviderRead{}, fmt.Errorf("decode gateway provider %q: %w", disc, uerr)
+		}
+	} else {
 		switch v := val.(type) {
 		case openapi.AzureProviderRead:
 			vendor = GatewayProviderVendorRead{
@@ -251,9 +267,9 @@ func gatewayProviderReadFromOpenAPI(p openapi.GatewayProviderRead) GatewayProvid
 			vendor = GatewayProviderVendorRead{
 				Vendor: string(v.Vendor),
 			}
+		default:
+			return GatewayProviderRead{}, fmt.Errorf("unexpected gateway provider variant %T for %q", val, disc)
 		}
-	} else if raw, merr := p.Provider.MarshalJSON(); merr == nil {
-		_ = json.Unmarshal(raw, &vendor)
 	}
 	return GatewayProviderRead{
 		ID:        p.Id,
@@ -261,7 +277,7 @@ func gatewayProviderReadFromOpenAPI(p openapi.GatewayProviderRead) GatewayProvid
 		Provider:  vendor,
 		Pricing:   GatewayProviderPricing{Required: p.Pricing.Required},
 		CreatedAt: p.CreatedAt,
-	}
+	}, nil
 }
 
 // CreateGatewayProvider sends one create attempt because POST is not
@@ -283,7 +299,10 @@ func (c *APIClient) CreateGatewayProvider(ctx context.Context, in GatewayProvide
 	if err != nil {
 		return nil, redactSecrets(err, gatewayProviderSecret(&in.Provider))
 	}
-	read := gatewayProviderReadFromOpenAPI(*out)
+	read, err := gatewayProviderReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -294,7 +313,10 @@ func (c *APIClient) GetGatewayProvider(ctx context.Context, id string) (*Gateway
 	if err != nil {
 		return nil, err
 	}
-	read := gatewayProviderReadFromOpenAPI(*out)
+	read, err := gatewayProviderReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -322,7 +344,11 @@ func (c *APIClient) ListGatewayProviders(ctx context.Context) ([]GatewayProvider
 				"v2026-08-12.01", "logfire-0.13.40")
 		}
 		for _, p := range page.Providers {
-			all = append(all, gatewayProviderReadFromOpenAPI(p))
+			read, err := gatewayProviderReadFromOpenAPI(p)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, read)
 		}
 		next := nullablePtr(page.NextCursor)
 		if next == nil || *next == "" || *next == cursor {
@@ -385,7 +411,10 @@ func (c *APIClient) UpdateGatewayProvider(ctx context.Context, id string, in Gat
 	if err != nil {
 		return nil, redactSecrets(err, storedSecrets...)
 	}
-	read := gatewayProviderReadFromOpenAPI(*out)
+	read, err := gatewayProviderReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 

@@ -112,28 +112,50 @@ func derefString(p *string) string {
 	return *p
 }
 
-func channelConfigFromDiscriminator(value any, disc string, err error) ChannelConfig {
+type channelConfigReadUnion interface {
+	Discriminator() (string, error)
+	ValueByDiscriminator() (any, error)
+	MarshalJSON() ([]byte, error)
+}
+
+func channelConfigFromReadUnion(cfg channelConfigReadUnion) (ChannelConfig, error) {
+	disc, err := cfg.Discriminator()
 	if err != nil {
-		return ChannelConfig{Type: disc}
+		return ChannelConfig{}, fmt.Errorf("decode channel config discriminator: %w", err)
 	}
-	switch v := value.(type) {
+	val, err := cfg.ValueByDiscriminator()
+	if err != nil {
+		if isUnknownDiscriminatorError(err) {
+			raw, merr := cfg.MarshalJSON()
+			if merr != nil {
+				return ChannelConfig{}, fmt.Errorf("marshal channel config %q: %w", disc, merr)
+			}
+			var out ChannelConfig
+			if uerr := json.Unmarshal(raw, &out); uerr != nil {
+				return ChannelConfig{}, fmt.Errorf("decode channel config %q: %w", disc, uerr)
+			}
+			return out, nil
+		}
+		return ChannelConfig{}, fmt.Errorf("decode channel config %q: %w", disc, err)
+	}
+	switch v := val.(type) {
 	case openapi.Webhook:
 		return ChannelConfig{
 			Type:   string(v.Type),
 			Format: nonEmptyStringPtr(string(v.Format)),
 			URL:    nonEmptyStringPtr(v.Url),
-		}
+		}, nil
 	case openapi.Email:
 		return ChannelConfig{
 			Type:       string(v.Type),
 			Recipients: v.Recipients,
-		}
+		}, nil
 	case openapi.Opsgenie:
 		return ChannelConfig{
 			Type:    string(v.Type),
 			AuthKey: nonEmptyStringPtr(v.AuthKey),
 			BaseURL: v.BaseUrl,
-		}
+		}, nil
 	case openapi.Pagerduty:
 		var region *string
 		if v.Region != nil {
@@ -144,42 +166,34 @@ func channelConfigFromDiscriminator(value any, disc string, err error) ChannelCo
 			Type:       string(v.Type),
 			RoutingKey: nonEmptyStringPtr(v.RoutingKey),
 			Region:     region,
-		}
+		}, nil
 	case openapi.PagerdutyIntegration:
 		return ChannelConfig{
 			Type:      string(v.Type),
 			InstallID: nonEmptyStringPtr(v.InstallId),
 			ServiceID: nonEmptyStringPtr(v.ServiceId),
-		}
+		}, nil
 	case openapi.SlackIntegration:
 		return ChannelConfig{
 			Type:               string(v.Type),
 			InstallID:          nonEmptyStringPtr(v.InstallId),
 			ChannelID:          nonEmptyStringPtr(v.ChannelId),
 			IncludeAgentPrompt: v.IncludeAgentPrompt,
-		}
+		}, nil
 	case openapi.Notification:
-		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}
+		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}, nil
 	case openapi.WebPush:
-		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}
+		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}, nil
 	default:
-		return ChannelConfig{Type: disc}
+		return ChannelConfig{}, fmt.Errorf("unexpected channel config variant %T for %q", val, disc)
 	}
 }
 
-func channelConfigFromReadUnion(cfg openapi.ChannelRead_Config) ChannelConfig {
-	disc, _ := cfg.Discriminator()
-	val, err := cfg.ValueByDiscriminator()
-	return channelConfigFromDiscriminator(val, disc, err)
-}
-
-func channelConfigFromAlertUnion(cfg openapi.AlertChannelRead_Config) ChannelConfig {
-	disc, _ := cfg.Discriminator()
-	val, err := cfg.ValueByDiscriminator()
-	return channelConfigFromDiscriminator(val, disc, err)
-}
-
-func channelReadFromOpenAPI(ch openapi.ChannelRead) ChannelRead {
+func channelReadFromOpenAPI(ch openapi.ChannelRead) (ChannelRead, error) {
+	cfg, err := channelConfigFromReadUnion(ch.Config)
+	if err != nil {
+		return ChannelRead{}, err
+	}
 	return ChannelRead{
 		ID:             ch.Id,
 		OrganizationID: ch.OrganizationId,
@@ -189,8 +203,8 @@ func channelReadFromOpenAPI(ch openapi.ChannelRead) ChannelRead {
 		UpdatedAt:      nullablePtr(ch.UpdatedAt),
 		CreatedByName:  nullablePtr(ch.CreatedByName),
 		UpdatedByName:  nullablePtr(ch.UpdatedByName),
-		Config:         channelConfigFromReadUnion(ch.Config),
-	}
+		Config:         cfg,
+	}, nil
 }
 
 type channelConfigUnion interface {
@@ -326,7 +340,10 @@ func (c *APIClient) CreateChannel(ctx context.Context, in ChannelCreate) (*Chann
 	if err != nil {
 		return nil, err
 	}
-	read := channelReadFromOpenAPI(*out)
+	read, err := channelReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -337,7 +354,11 @@ func (c *APIClient) ListChannels(ctx context.Context) ([]ChannelRead, error) {
 	}
 	out := make([]ChannelRead, len(items))
 	for i, ch := range items {
-		out[i] = channelReadFromOpenAPI(ch)
+		read, err := channelReadFromOpenAPI(ch)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = read
 	}
 	return out, nil
 }
@@ -349,7 +370,10 @@ func (c *APIClient) GetChannel(ctx context.Context, id string) (*ChannelRead, er
 	if err != nil {
 		return nil, err
 	}
-	read := channelReadFromOpenAPI(*out)
+	read, err := channelReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -371,7 +395,10 @@ func (c *APIClient) UpdateChannel(ctx context.Context, id string, in ChannelUpda
 	if err != nil {
 		return nil, err
 	}
-	read := channelReadFromOpenAPI(*out)
+	read, err := channelReadFromOpenAPI(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 

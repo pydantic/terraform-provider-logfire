@@ -135,12 +135,16 @@ func alertInstancePolicyFromOpenAPI(n nullable.Nullable[openapi.AlertInstancePol
 	}
 }
 
-func alertChannelsFromOpenAPI(channels []openapi.AlertChannelRead) []AlertChannelRead {
+func alertChannelsFromOpenAPI(channels []openapi.AlertChannelRead) ([]AlertChannelRead, error) {
 	if channels == nil {
-		return nil
+		return nil, nil
 	}
 	out := make([]AlertChannelRead, len(channels))
 	for i, ch := range channels {
+		cfg, err := channelConfigFromReadUnion(ch.Config)
+		if err != nil {
+			return nil, err
+		}
 		out[i] = AlertChannelRead{
 			ChannelRead: ChannelRead{
 				ID:             ch.Id,
@@ -151,12 +155,12 @@ func alertChannelsFromOpenAPI(channels []openapi.AlertChannelRead) []AlertChanne
 				UpdatedAt:      nullablePtr(ch.UpdatedAt),
 				CreatedByName:  nullablePtr(ch.CreatedByName),
 				UpdatedByName:  nullablePtr(ch.UpdatedByName),
-				Config:         channelConfigFromAlertUnion(ch.Config),
+				Config:         cfg,
 			},
 			ScheduleID: nullablePtr(ch.ScheduleId),
 		}
 	}
-	return out
+	return out, nil
 }
 
 func alertChannelAssignmentsFromOpenAPI(assignments []openapi.AlertChannelAssignmentRead) []ChannelAssignment {
@@ -173,7 +177,11 @@ func alertChannelAssignmentsFromOpenAPI(assignments []openapi.AlertChannelAssign
 	return out
 }
 
-func alertReadFromSaveResult(a openapi.AlertSaveResult) AlertRead {
+func alertReadFromSaveResult(a openapi.AlertSaveResult) (AlertRead, error) {
+	channels, err := alertChannelsFromOpenAPI(a.Channels)
+	if err != nil {
+		return AlertRead{}, err
+	}
 	return AlertRead{
 		ID:                 a.Id,
 		OrganizationID:     a.OrganizationId,
@@ -189,15 +197,19 @@ func alertReadFromSaveResult(a openapi.AlertSaveResult) AlertRead {
 		Frequency:          a.Frequency,
 		Watermark:          a.Watermark,
 		Environments:       a.Environments,
-		Channels:           alertChannelsFromOpenAPI(a.Channels),
+		Channels:           channels,
 		ChannelAssignments: alertChannelAssignmentsFromOpenAPI(a.ChannelAssignments),
 		NotifyWhen:         string(a.NotifyWhen),
 		Active:             a.Active,
 		InstancePolicy:     alertInstancePolicyFromOpenAPI(a.InstancePolicy),
-	}
+	}, nil
 }
 
-func alertReadFromWithLastRun(a openapi.AlertWithLastRun) AlertRead {
+func alertReadFromWithLastRun(a openapi.AlertWithLastRun) (AlertRead, error) {
+	channels, err := alertChannelsFromOpenAPI(a.Channels)
+	if err != nil {
+		return AlertRead{}, err
+	}
 	var rawResult json.RawMessage
 	if res, err := a.Result.Get(); err == nil {
 		if b, err := res.MarshalJSON(); err == nil {
@@ -219,7 +231,7 @@ func alertReadFromWithLastRun(a openapi.AlertWithLastRun) AlertRead {
 		Frequency:          a.Frequency,
 		Watermark:          a.Watermark,
 		Environments:       a.Environments,
-		Channels:           alertChannelsFromOpenAPI(a.Channels),
+		Channels:           channels,
 		ChannelAssignments: alertChannelAssignmentsFromOpenAPI(a.ChannelAssignments),
 		NotifyWhen:         string(a.NotifyWhen),
 		Active:             a.Active,
@@ -229,7 +241,7 @@ func alertReadFromWithLastRun(a openapi.AlertWithLastRun) AlertRead {
 		Result:             rawResult,
 		ResultLength:       nullablePtr(a.ResultLength),
 		InstancePolicy:     alertInstancePolicyFromOpenAPI(a.InstancePolicy),
-	}
+	}, nil
 }
 
 func (c *APIClient) CreateAlert(ctx context.Context, projectID string, in AlertCreate) (*AlertRead, error) {
@@ -261,7 +273,10 @@ func (c *APIClient) CreateAlert(ctx context.Context, projectID string, in AlertC
 	if err != nil {
 		return nil, err
 	}
-	read := alertReadFromSaveResult(*out)
+	read, err := alertReadFromSaveResult(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -272,7 +287,10 @@ func (c *APIClient) GetAlert(ctx context.Context, projectID, id string) (*AlertR
 	if err != nil {
 		return nil, err
 	}
-	read := alertReadFromWithLastRun(*out)
+	read, err := alertReadFromWithLastRun(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -302,7 +320,10 @@ func (c *APIClient) UpdateAlert(ctx context.Context, projectID, id string, in Al
 	if err != nil {
 		return nil, err
 	}
-	read := alertReadFromSaveResult(*out)
+	read, err := alertReadFromSaveResult(*out)
+	if err != nil {
+		return nil, err
+	}
 	return &read, nil
 }
 
@@ -321,7 +342,11 @@ func (c *APIClient) ListAlerts(ctx context.Context, projectID string) ([]AlertRe
 	}
 	out := make([]AlertRead, len(items))
 	for i, a := range items {
-		out[i] = alertReadFromWithLastRun(a)
+		read, err := alertReadFromWithLastRun(a)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = read
 	}
 	return out, nil
 }

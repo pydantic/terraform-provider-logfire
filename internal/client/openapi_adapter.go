@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/oapi-codegen/nullable"
 )
@@ -140,4 +141,8 @@ func nullableFromTriState[In, Out any](f NullableField[In], conv func(In) Out) n
 		return nullable.NewNullNullable[Out]()
 	}
 	return nullable.NewNullableWithValue(conv(*f.Value))
+}
+
+func isUnknownDiscriminatorError(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), "unknown discriminator value: ")
 }

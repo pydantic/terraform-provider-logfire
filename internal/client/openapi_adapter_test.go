@@ -155,8 +155,8 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "multi-page then null cursor",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","display_name":"OpenAI","provider_type":"openai","enabled":true}],"next_cursor":"c1"}`,
-				`{"providers":[{"id":"p2","slug":"anthropic","display_name":"Anthropic","provider_type":"anthropic","enabled":true}],"next_cursor":null}`,
+				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":null}`,
 			},
 			wantSlugs: []string{"openai", "anthropic"},
 			wantCalls: 2,
@@ -164,7 +164,7 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "empty string cursor stops",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","display_name":"OpenAI","provider_type":"openai","enabled":true}],"next_cursor":""}`,
+				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`,
 			},
 			wantSlugs: []string{"openai"},
 			wantCalls: 1,
@@ -172,8 +172,8 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "repeated cursor stops",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","display_name":"OpenAI","provider_type":"openai","enabled":true}],"next_cursor":"same"}`,
-				`{"providers":[{"id":"p2","slug":"anthropic","display_name":"Anthropic","provider_type":"anthropic","enabled":true}],"next_cursor":"same"}`,
+				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
+				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
 			},
 			wantSlugs: []string{"openai", "anthropic"},
 			wantCalls: 2,
@@ -207,4 +207,86 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
+	t.Parallel()
+
+	t.Run("malformed channel webhook returns error", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"ch-1","organization_id":"org-1","label":"wh","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook","format":"auto","url":123}}`))
+		})
+		if got, err := c.GetChannel(t.Context(), "ch-1"); err == nil {
+			t.Fatalf("GetChannel succeeded with %+v, want error", got)
+		}
+	})
+
+	t.Run("unknown channel discriminator falls back cleanly", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"ch-2","organization_id":"org-1","label":"future","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"future-channel"}}`))
+		})
+		got, err := c.GetChannel(t.Context(), "ch-2")
+		if err != nil {
+			t.Fatalf("GetChannel future variant: %v", err)
+		}
+		if got.Config.Type != "future-channel" {
+			t.Fatalf("Config.Type = %q, want future-channel", got.Config.Type)
+		}
+	})
+
+	t.Run("malformed guardrail target returns error", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"g-1","name":"rule","pattern":"x","flags":"","targets":[{"target":{"type":"endpoint","endpoint_slug":123},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
+		})
+		if got, err := c.GetGatewayRegexGuardrail(t.Context(), "g-1"); err == nil {
+			t.Fatalf("GetGatewayRegexGuardrail succeeded with %+v, want error", got)
+		}
+	})
+
+	t.Run("missing guardrail target discriminator returns error", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"g-2","name":"rule","pattern":"x","flags":"","targets":[{"target":{},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
+		})
+		if got, err := c.GetGatewayRegexGuardrail(t.Context(), "g-2"); err == nil {
+			t.Fatalf("GetGatewayRegexGuardrail succeeded with %+v, want error", got)
+		}
+	})
+
+	t.Run("malformed gateway provider returns error", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"p-1","slug":"b","provider":{"vendor":"bedrock","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		})
+		if got, err := c.GetGatewayProvider(t.Context(), "p-1"); err == nil {
+			t.Fatalf("GetGatewayProvider succeeded with %+v, want error", got)
+		}
+	})
+
+	t.Run("unknown gateway provider with malformed config returns error", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"p-2","slug":"f","provider":{"vendor":"future-vendor","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		})
+		if got, err := c.GetGatewayProvider(t.Context(), "p-2"); err == nil {
+			t.Fatalf("GetGatewayProvider succeeded with %+v, want error", got)
+		}
+	})
+
+	t.Run("unknown gateway provider falls back cleanly", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"id":"p-3","slug":"f","provider":{"vendor":"future-vendor"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		})
+		got, err := c.GetGatewayProvider(t.Context(), "p-3")
+		if err != nil {
+			t.Fatalf("GetGatewayProvider future vendor: %v", err)
+		}
+		if got.Provider.Vendor != "future-vendor" {
+			t.Fatalf("Vendor = %q, want future-vendor", got.Provider.Vendor)
+		}
+	})
 }
