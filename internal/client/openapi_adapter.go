@@ -31,9 +31,9 @@ func (c *APIClient) runOpenAPI(
 		return req.WithContext(reqCtx), nil
 	}, expectedStatus...)
 	if err != nil {
-		return resp, err
+		return resp, redactError(ctx, err)
 	}
-	return resp, decodeJSONResponse(resp, out)
+	return resp, redactError(ctx, decodeJSONResponse(resp, out))
 }
 
 func callOpenAPI[T any](
@@ -52,7 +52,9 @@ func callOpenAPI[T any](
 	return &out, nil
 }
 
-// createOpenAPI sends a non-idempotent OpenAPI POST request with automatic retries disabled.
+// createOpenAPI sends an OpenAPI POST request expecting 201 Created by default.
+// POST requests are not automatically retried on 5xx/network errors by
+// retryingTransport unless explicitly opted in via withIdempotentRetry.
 func createOpenAPI[T any](
 	ctx context.Context,
 	c *APIClient,
@@ -62,7 +64,7 @@ func createOpenAPI[T any](
 	if len(expectedStatus) == 0 {
 		expectedStatus = []int{http.StatusCreated}
 	}
-	return callOpenAPI[T](disableAutomaticRetries(ctx), c, build, expectedStatus...)
+	return callOpenAPI[T](ctx, c, build, expectedStatus...)
 }
 
 func listOpenAPI[T any](

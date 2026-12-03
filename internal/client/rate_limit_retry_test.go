@@ -116,3 +116,17 @@ func TestRateLimitRetryFitsBudgetWithoutClientTimeout(t *testing.T) {
 		t.Fatal("a wait past maxRateLimitRetryWait must not fit the budget")
 	}
 }
+
+func TestRetryDelayHonorsRetryAfterHeader(t *testing.T) {
+	t.Parallel()
+	resp := &http.Response{
+		Header: http.Header{
+			"Retry-After": []string{"3"},
+		},
+	}
+
+	delay := retryDelay(resp, 500*time.Millisecond, 15*time.Second, 0)
+	if delay != 3*time.Second {
+		t.Fatalf("delay = %v; want 3s", delay)
+	}
+}

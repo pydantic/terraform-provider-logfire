@@ -110,7 +110,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add openapi/api.json openapi/source.json
+          git add openapi/api.json openapi/source.json internal/client/openapi/route_versions.json
           if [[ "$GENERATE_STATUS" == "0" ]]; then
             git add internal/client/openapi/client.gen.go
           else

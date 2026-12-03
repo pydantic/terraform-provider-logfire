@@ -284,9 +284,10 @@ func gatewayProviderReadFromOpenAPI(p openapi.GatewayProviderRead) (GatewayProvi
 // idempotent. Any echoed credential is redacted from error responses while
 // preserving the rest of the error detail.
 func (c *APIClient) CreateGatewayProvider(ctx context.Context, in GatewayProviderCreate) (*GatewayProviderRead, error) {
+	ctx = WithRedactedSecrets(ctx, gatewayProviderSecret(&in.Provider))
 	provider, err := gatewayProviderCreateVendorToOpenAPI(in.Provider)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
 	body := openapi.GatewayProviderCreate{
 		Slug:     in.Slug,
@@ -297,7 +298,7 @@ func (c *APIClient) CreateGatewayProvider(ctx context.Context, in GatewayProvide
 		return openapi.NewCreateGatewayProviderV1GatewayProvidersPostRequest(server, body)
 	}, http.StatusCreated)
 	if err != nil {
-		return nil, redactSecrets(err, gatewayProviderSecret(&in.Provider))
+		return nil, err
 	}
 	read, err := gatewayProviderReadFromOpenAPI(*out)
 	if err != nil {
@@ -378,35 +379,36 @@ func (c *APIClient) FindGatewayProviderBySlug(ctx context.Context, slug string) 
 // Any credential in the patch or in storedSecrets is redacted from error
 // responses while preserving the rest of the error detail.
 func (c *APIClient) UpdateGatewayProvider(ctx context.Context, id string, in GatewayProviderUpdate, storedSecrets ...*string) (*GatewayProviderRead, error) {
+	if secret := gatewayProviderSecret(in.Provider); secret != nil {
+		storedSecrets = append(storedSecrets, secret)
+	}
+	ctx = WithRedactedSecrets(ctx, storedSecrets...)
 	var body openapi.UpdateGatewayProviderV1GatewayProvidersProviderIdPatchJSONBody
 	pricing := openapi.GatewayProviderPricingInput{Required: in.Pricing.Required}
 	if in.Provider == nil {
 		if err := body.FromGatewayProviderPricingUpdate(openapi.GatewayProviderPricingUpdate{
 			Pricing: pricing,
 		}); err != nil {
-			return nil, fmt.Errorf("encode gateway provider pricing update: %w", err)
+			return nil, redactError(ctx, fmt.Errorf("encode gateway provider pricing update: %w", err))
 		}
 	} else {
 		vendor, err := gatewayProviderPatchVendorToOpenAPI(*in.Provider)
 		if err != nil {
-			return nil, err
+			return nil, redactError(ctx, err)
 		}
 		if err := body.FromGatewayProviderConfigurationUpdate(openapi.GatewayProviderConfigurationUpdate{
 			Pricing:  &pricing,
 			Provider: vendor,
 		}); err != nil {
-			return nil, fmt.Errorf("encode gateway provider update: %w", err)
+			return nil, redactError(ctx, fmt.Errorf("encode gateway provider update: %w", err))
 		}
-	}
-	if secret := gatewayProviderSecret(in.Provider); secret != nil {
-		storedSecrets = append(storedSecrets, secret)
 	}
 	out, err := callOpenAPI[openapi.GatewayProviderRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewUpdateGatewayProviderV1GatewayProvidersProviderIdPatchRequest(
 			server, id, openapi.UpdateGatewayProviderV1GatewayProvidersProviderIdPatchJSONRequestBody(body))
 	})
 	if err != nil {
-		return nil, redactSecrets(err, storedSecrets...)
+		return nil, err
 	}
 	read, err := gatewayProviderReadFromOpenAPI(*out)
 	if err != nil {

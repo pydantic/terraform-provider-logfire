@@ -5,12 +5,16 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"reflect"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 func TestOpenAPIServerResolvesFromOrigin(t *testing.T) {
@@ -436,4 +440,156 @@ func TestSloOpenAPIWireFormat(t *testing.T) {
 	if err := c.DeleteSlo(t.Context(), "p1", "slo-1"); err != nil || !gotDelete {
 		t.Fatalf("DeleteSlo: err=%v hit=%v", err, gotDelete)
 	}
+}
+
+func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
+	t.Parallel()
+
+	var exchanges atomic.Int32
+	var puts atomic.Int32
+	var gotAuths []string
+	var gotBodies []string
+	var gotCustomHeader string
+
+	c, err := NewAPIClient("https://example.invalid", "admin-secret", &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Path == tokenExchangePath {
+				n := exchanges.Add(1)
+				if req.Header.Get("Authorization") != "" {
+					t.Errorf("token exchange must not send Authorization header")
+				}
+				return stubResponse(req, http.StatusOK, `{"access_token":"org-tok-`+string('0'+n)+`","expires_in":900}`), nil
+			}
+			gotCustomHeader = req.Header.Get("X-Custom")
+			gotAuths = append(gotAuths, req.Header.Get("Authorization"))
+			raw, _ := io.ReadAll(req.Body)
+			gotBodies = append(gotBodies, string(raw))
+			if puts.Add(1) == 1 {
+				return stubResponse(req, http.StatusUnauthorized, `{"detail":"expired"}`), nil
+			}
+			okResp := stubResponse(req, http.StatusOK, `{"id":"proj-1","organization_name":"acme","project_name":"renamed"}`)
+			okResp.Header.Set("Content-Type", "application/json")
+			return okResp, nil
+		}),
+	}, WithAdditionalHeaders(http.Header{"X-Custom": []string{"yes"}}))
+	if err != nil {
+		t.Fatalf("NewAPIClient: %v", err)
+	}
+
+	resp, err := c.ForOrganization("acme").OpenAPI().UpdateProjectV1ProjectsProjectIdPutWithResponse(
+		t.Context(),
+		"proj-1",
+		openapi.ProjectUpdate{ProjectName: nullable.NewNullableWithValue("renamed")},
+	)
+	if err != nil {
+		t.Fatalf("UpdateProjectWithResponse: %v", err)
+	}
+	if err := CheckOpenAPIResponse(t.Context(), http.MethodPut, "/api/v1/projects/{project_id}/", resp.HTTPResponse, resp.Body, http.StatusOK); err != nil {
+		t.Fatalf("CheckOpenAPIResponse: %v", err)
+	}
+	if resp.JSON200 == nil || resp.JSON200.ProjectName != "renamed" {
+		t.Fatalf("JSON200 = %+v, want renamed", resp.JSON200)
+	}
+	if gotCustomHeader != "yes" {
+		t.Fatalf("X-Custom = %q, want yes", gotCustomHeader)
+	}
+	if !reflect.DeepEqual(gotAuths, []string{"Bearer org-tok-1", "Bearer org-tok-2"}) {
+		t.Fatalf("auth headers = %v, want refresh from org-tok-1 to org-tok-2", gotAuths)
+	}
+	if len(gotBodies) != 2 || gotBodies[0] != `{"project_name":"renamed"}` || gotBodies[1] != gotBodies[0] {
+		t.Fatalf("replayed bodies = %q, want identical bodies on 401 refresh", gotBodies)
+	}
+
+	// Empty path param must be refused by apiTransport before reaching the server.
+	if _, err := c.OpenAPI().GetProjectInfoV1ProjectsProjectIdGetWithResponse(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "resource ID is missing") {
+		t.Fatalf("empty ID err = %v, want missing resource ID error", err)
+	}
+
+	// CheckOpenAPIResponse redacts context secrets and maps missing-route 404s using route_versions.json.
+	secret := "super-secret-value"
+	errCtx := WithRedactedSecrets(t.Context(), &secret)
+	err422 := CheckOpenAPIResponse(
+		errCtx,
+		http.MethodPost,
+		"/api/v1/gateway/providers/",
+		&http.Response{StatusCode: http.StatusUnprocessableEntity, Header: http.Header{}},
+		[]byte(`{"detail":"invalid credential super-secret-value"}`),
+		http.StatusCreated,
+	)
+	if err422 == nil || strings.Contains(err422.Error(), secret) || !strings.Contains(err422.Error(), "<redacted>") {
+		t.Fatalf("err422 = %v, want secret redacted", err422)
+	}
+
+	err404 := CheckOpenAPIResponse(
+		t.Context(),
+		http.MethodGet,
+		"/api/v1/gateway/providers/",
+		&http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Logfire-Version": []string{"v2026-07-01.01"}}},
+		[]byte(`{"detail":"Not Found"}`),
+		http.StatusOK,
+	)
+	var unavailable *EndpointUnavailableError
+	if !errors.As(err404, &unavailable) {
+		t.Fatalf("err404 = %T (%v), want *EndpointUnavailableError", err404, err404)
+	}
+	if unavailable.MinimumRelease != "v2026-08-12.01" || unavailable.MinimumChart != "logfire-0.13.40" || unavailable.BackendVersion != "v2026-07-01.01" {
+		t.Fatalf("unavailable = %+v, want v2026-08-12.01 / logfire-0.13.40 / v2026-07-01.01", unavailable)
+	}
+}
+
+func TestRetryingTransportPostDefaultsAndOptIn(t *testing.T) {
+	t.Parallel()
+
+	t.Run("plain POST does not retry 503", func(t *testing.T) {
+		t.Parallel()
+		attempts := 0
+		c, err := NewAPIClient("https://example.invalid", "tok", &http.Client{
+			Transport: &retryingTransport{
+				maxAttempts: 3,
+				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					attempts++
+					resp := stubResponse(req, http.StatusServiceUnavailable, "")
+					resp.Header.Set("Retry-After", "0")
+					return resp, nil
+				}),
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.doJSON(t.Context(), http.MethodPost, "/api/v1/projects/", map[string]string{"project_name": "p"}, nil, http.StatusCreated); err == nil {
+			t.Fatal("expected 503 error")
+		}
+		if attempts != 1 {
+			t.Fatalf("plain POST attempts = %d, want 1", attempts)
+		}
+	})
+
+	t.Run("idempotent POST retries 503 when opted in", func(t *testing.T) {
+		t.Parallel()
+		attempts := 0
+		c, err := NewAPIClient("https://example.invalid", "tok", &http.Client{
+			Transport: &retryingTransport{
+				maxAttempts: 3,
+				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					attempts++
+					if attempts == 1 {
+						resp := stubResponse(req, http.StatusServiceUnavailable, "")
+						resp.Header.Set("Retry-After", "0")
+						return resp, nil
+					}
+					return stubResponse(req, http.StatusNoContent, ""), nil
+				}),
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.RevokeFrontendApplicationToken(t.Context(), "p1", "app-1", "tok-1"); err != nil {
+			t.Fatalf("RevokeFrontendApplicationToken: %v", err)
+		}
+		if attempts != 2 {
+			t.Fatalf("idempotent POST attempts = %d, want 2", attempts)
+		}
+	})
 }

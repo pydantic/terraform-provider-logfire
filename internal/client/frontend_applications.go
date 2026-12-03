@@ -76,7 +76,7 @@ func (c *APIClient) CreateFrontendApplicationToken(ctx context.Context, projectI
 }
 
 func (c *APIClient) RevokeFrontendApplicationToken(ctx context.Context, projectID, applicationID, tokenID string) error {
-	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
+	return c.execOpenAPI(WithIdempotentRetry(ctx), func(server string) (*http.Request, error) {
 		return openapi.NewRevokeFrontendApplicationTokenV1ProjectsProjectIdFrontendApplicationsApplicationIdTokensTokenIdRevokePostRequest(server, projectID, applicationID, tokenID)
 	})
 }

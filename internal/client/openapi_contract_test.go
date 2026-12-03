@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 const openAPIPackageImportPath = "github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
@@ -146,6 +148,23 @@ func builderOperationKey(funcName string) (string, bool) {
 	return normalizeOperationKey(rest[:idx]), true
 }
 
+// responseMethodOperationKey extracts the normalized operation key from an
+// oapi-codegen ClientWithResponses method name (<Op>WithResponse,
+// <Op>WithBodyWithResponse, <Op>WithFormdataBodyWithResponse, etc.).
+func responseMethodOperationKey(methodName string) (string, bool) {
+	if !strings.HasSuffix(methodName, "WithResponse") {
+		return "", false
+	}
+	rest := strings.TrimSuffix(methodName, "WithResponse")
+	if idx := strings.LastIndex(rest, "With"); idx > 0 && strings.HasSuffix(rest[idx:], "Body") {
+		rest = rest[:idx]
+	}
+	if rest == "" {
+		return "", false
+	}
+	return normalizeOperationKey(rest), true
+}
+
 func parseGeneratedOpenAPI(t *testing.T) *ast.File {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -156,55 +175,85 @@ func parseGeneratedOpenAPI(t *testing.T) *ast.File {
 	return file
 }
 
-// discoverClientOpenAPIBuilders parses every non-test Go file in internal/client
-// and returns all referenced request builder names imported from internal/client/openapi.
-func discoverClientOpenAPIBuilders(t *testing.T) map[string]bool {
-	t.Helper()
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatalf("read internal/client dir: %v", err)
-	}
-	fset := token.NewFileSet()
-	builders := map[string]bool{}
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+// indexClientWithResponseMethods returns all *WithResponse method names defined
+// on *ClientWithResponses in client.gen.go so AST discovery never false-matches
+// unrelated helpers ending in "WithResponse".
+func indexClientWithResponseMethods(genFile *ast.File) map[string]bool {
+	methods := map[string]bool{}
+	for _, decl := range genFile.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 {
 			continue
 		}
-		file, err := parser.ParseFile(fset, name, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", name, err)
+		if receiverTypeName(fn.Recv.List[0].Type) != "ClientWithResponses" {
+			continue
 		}
-		openAPIAlias := ""
-		for _, imp := range file.Imports {
-			path, err := strconv.Unquote(imp.Path.Value)
-			if err != nil || path != openAPIPackageImportPath {
+		if strings.HasSuffix(fn.Name.Name, "WithResponse") {
+			methods[fn.Name.Name] = true
+		}
+	}
+	return methods
+}
+
+// discoverClientOpenAPIBuilders parses every non-test Go file in internal/client
+// and internal/provider and returns all referenced OpenAPI request builders
+// (openapi.New*Request*) and ClientWithResponses methods (*WithResponse) mapped
+// to their normalized operation keys.
+func discoverClientOpenAPIBuilders(t *testing.T, genFile *ast.File) map[string]string {
+	t.Helper()
+	knownRespMethods := indexClientWithResponseMethods(genFile)
+	dirs := []string{".", filepath.Join("..", "provider")}
+	fset := token.NewFileSet()
+	builders := map[string]string{}
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s dir: %v", dir, err)
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 				continue
 			}
-			if imp.Name != nil {
-				openAPIAlias = imp.Name.Name
-			} else {
-				openAPIAlias = "openapi"
+			fullPath := filepath.Join(dir, name)
+			file, err := parser.ParseFile(fset, fullPath, nil, 0)
+			if err != nil {
+				t.Fatalf("parse %s: %v", fullPath, err)
 			}
-			break
-		}
-		if openAPIAlias == "" || openAPIAlias == "_" || openAPIAlias == "." {
-			continue
-		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			sel, ok := n.(*ast.SelectorExpr)
-			if !ok {
+			openAPIAlias := ""
+			for _, imp := range file.Imports {
+				path, err := strconv.Unquote(imp.Path.Value)
+				if err != nil || path != openAPIPackageImportPath {
+					continue
+				}
+				if imp.Name != nil {
+					openAPIAlias = imp.Name.Name
+				} else {
+					openAPIAlias = "openapi"
+				}
+				break
+			}
+			ast.Inspect(file, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				if openAPIAlias != "" && openAPIAlias != "_" && openAPIAlias != "." {
+					if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == openAPIAlias {
+						if norm, isBuilder := builderOperationKey(sel.Sel.Name); isBuilder {
+							builders[sel.Sel.Name] = norm
+							return true
+						}
+					}
+				}
+				if knownRespMethods[sel.Sel.Name] {
+					if norm, isResp := responseMethodOperationKey(sel.Sel.Name); isResp {
+						builders[sel.Sel.Name] = norm
+					}
+				}
 				return true
-			}
-			ident, ok := sel.X.(*ast.Ident)
-			if !ok || ident.Name != openAPIAlias {
-				return true
-			}
-			if _, isBuilder := builderOperationKey(sel.Sel.Name); isBuilder {
-				builders[sel.Sel.Name] = true
-			}
-			return true
-		})
+			})
+		}
 	}
 	return builders
 }
@@ -293,26 +342,21 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		}
 	}
 
-	// Map every openapi.New*Request* call in internal/client/*.go to its route.
-	calledBuilders := discoverClientOpenAPIBuilders(t)
+	// Map every referenced OpenAPI builder / *WithResponse call to its route.
+	calledBuilders := discoverClientOpenAPIBuilders(t, genFile)
 	if len(calledBuilders) == 0 {
-		t.Fatal("discovered 0 openapi.New*Request* calls in internal/client")
+		t.Fatal("discovered 0 OpenAPI builder or *WithResponse calls in internal/client or internal/provider")
 	}
 	covered := map[string]bool{}
-	for builder := range calledBuilders {
-		norm, ok := builderOperationKey(builder)
-		if !ok {
-			t.Errorf("unexpected builder name %q", builder)
-			continue
-		}
+	for builder, norm := range calledBuilders {
 		route, exists := routesByNorm[norm]
 		if !exists {
-			t.Errorf("internal/client references %s, which matches no operation in openapi/api.json", builder)
+			t.Errorf("code references %s, which matches no operation in openapi/api.json", builder)
 			continue
 		}
 		key := route.method + " " + route.path
 		if route.deprecated {
-			t.Errorf("internal/client calls deprecated operation %s (%s)", key, builder)
+			t.Errorf("code calls deprecated operation %s (%s)", key, builder)
 		}
 		covered[key] = true
 	}
@@ -357,6 +401,25 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 			t.Errorf("route %q graduated into openapi/api.json; remove it from schema_excluded_client_routes", key)
 		}
 	}
+
+	// Verify every entry in embedded route_versions.json references a valid route
+	// in openapi/api.json and carries a valid release tag.
+	releasePattern := regexp.MustCompile(`^v\d{4}-\d{2}-\d{2}\.\d+$`)
+	for key, rv := range openapi.RouteVersions() {
+		method, apiPath, ok := strings.Cut(key, " ")
+		if !ok || method != strings.ToUpper(method) || !strings.HasPrefix(apiPath, "/api/") {
+			t.Errorf("route_versions.json key %q must have format \"UPPERCASE_METHOD /api/...\"", key)
+			continue
+		}
+		openAPIPath := strings.TrimPrefix(apiPath, "/api")
+		methods, exists := doc.Paths[openAPIPath]
+		if !exists || methods[strings.ToLower(method)] == nil {
+			t.Errorf("route_versions.json entry %q matches no operation in openapi/api.json", key)
+		}
+		if !releasePattern.MatchString(rv.MinimumRelease) {
+			t.Errorf("route_versions.json entry %q minimum_release = %q, want vYYYY-MM-DD.NN", key, rv.MinimumRelease)
+		}
+	}
 }
 
 // TestOpenAPIRequiredNullableGuard verifies that:
@@ -369,7 +432,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 //     omitzero (otherwise unset fields would marshal as explicit null)
 func TestOpenAPIRequiredNullableGuard(t *testing.T) {
 	genFile := parseGeneratedOpenAPI(t)
-	calledBuilders := discoverClientOpenAPIBuilders(t)
+	calledBuilders := discoverClientOpenAPIBuilders(t, genFile)
 
 	// Index all type declarations and union From* variant methods in client.gen.go.
 	typeSpecs := map[string]ast.Expr{}
@@ -447,15 +510,32 @@ func TestOpenAPIRequiredNullableGuard(t *testing.T) {
 		}
 	}
 
+	// Check typed request structs for every called operation whose caller uses a
+	// typed builder (not raw io.Reader *WithBody / *WithBodyWithResponse).
+	typedCalledNorms := map[string]bool{}
+	for builder, norm := range calledBuilders {
+		if strings.HasSuffix(builder, "WithBody") || strings.HasSuffix(builder, "WithBodyWithResponse") {
+			continue
+		}
+		typedCalledNorms[norm] = true
+	}
+
 	for _, decl := range genFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Recv != nil || !calledBuilders[fn.Name.Name] {
+		if !ok || fn.Recv != nil {
+			continue
+		}
+		norm, isBuilder := builderOperationKey(fn.Name.Name)
+		if !isBuilder || !typedCalledNorms[norm] {
 			continue
 		}
 		if fn.Type.Params == nil {
 			continue
 		}
 		for _, param := range fn.Type.Params.List {
+			if isIOReaderExpr(param.Type) {
+				continue
+			}
 			for _, name := range param.Names {
 				if name.Name == "body" {
 					checkType(fn.Name.Name, param.Type)
@@ -709,6 +789,15 @@ func receiverTypeName(expr ast.Expr) string {
 		}
 	}
 	return ""
+}
+
+func isIOReaderExpr(expr ast.Expr) bool {
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	ident, ok := sel.X.(*ast.Ident)
+	return ok && ident.Name == "io" && sel.Sel.Name == "Reader"
 }
 
 func isNullableGenericExpr(expr ast.Expr) bool {

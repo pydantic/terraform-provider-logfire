@@ -75,11 +75,10 @@ func (c *APIClient) doSchedule(
 	return legacyOut, nil
 }
 
-// CreateSchedule is not retried automatically: schedules have no unique
-// field, so a retry after a create that reached the server would add a
-// second schedule.
+// CreateSchedule is not retried automatically (POST is non-retryable by default
+// in retryingTransport): schedules have no unique field, so a retry after a
+// create that reached the server would add a second schedule.
 func (c *APIClient) CreateSchedule(ctx context.Context, in ScheduleCreate) (*ScheduleRead, error) {
-	ctx = disableAutomaticRetries(ctx)
 	out, err := c.doSchedule(ctx, http.MethodPost, "", func(server string) (*http.Request, error) {
 		return openapi.NewCreateScheduleV1NotificationWindowsPostRequest(server, in)
 	}, in, http.StatusCreated)
