@@ -151,7 +151,7 @@ func (r *GatewayGuardrailConnectionResource) Delete(ctx context.Context, req res
 			". Delete the Presidio guardrails that use this connection, or point them at another connection, first.")
 		return
 	}
-	if err != nil {
+	if err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway guardrail connection failed", err.Error())
 	}
 }

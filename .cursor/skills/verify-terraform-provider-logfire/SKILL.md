@@ -95,28 +95,34 @@ without recording credentials. Stop if the target cannot be identified.
 
 ## Drive
 
-The default is the API-contract review and existing credential-free tests. Run
+The default is the OpenAPI contract suite and existing credential-free tests. Run
 the checks in `CONTRIBUTING.md` for implementation changes:
 
 ```bash
+make generate-openapi
 make generate
 make lint
 TF_ACC= TMPDIR="$RUN_DIR/scratch" make test
 ```
 
-`make generate` formats examples and regenerates Registry documentation from the
-Go provider schema. It does not generate an API client from platform OpenAPI.
-Review its diff. `make test` includes client request, provider protocol, and local
-Terraform CLI tests. For a focused uncached lifecycle run, use:
+`make generate-openapi` regenerates `internal/client/openapi/client.gen.go` from
+the checked-in `openapi/api.json` snapshot (tracked in `openapi/source.json` and
+synced via `scripts/sync-openapi.sh`). `make generate` formats examples and
+regenerates Registry documentation from the Go provider schema. Review both
+diffs. `make test` runs the OpenAPI contract tests (`TestOpenAPI*`, verifying
+every generated route/request builder and `route_versions.json`), provider
+cross-cutting safety/schema tests (`TestEmptyIDMakesNoRequests`,
+`TestDeleteNotFoundSucceeds`, `TestSchemaConventions`), client tests, and local
+Terraform CLI lifecycle tests. For a focused uncached lifecycle run, use:
 
 ```bash
 TF_ACC= TMPDIR="$RUN_DIR/scratch" make test-e2e
 ```
 
 This invokes real Terraform commands against temporary local HTTP APIs. The tests
-check resource state, import, recovery, request counts, and deletion. They do not
-contact a Logfire deployment or validate its responses against `api.json`.
-Compare affected HTTP fixtures and client fields with the selected schema.
+check resource state, import, recovery, request counts, and deletion. Compare
+affected mock HTTP fixtures with `openapi/api.json` (and platform's `api.json`
+when targeting unreleased platform changes).
 Run matching [feature recipes](features/README.md). Use their live acceptance
 sections only when runtime API behavior remains uncertain or the task requests it.
 Capture every command, stdout, stderr, and exit code. Require the selected test

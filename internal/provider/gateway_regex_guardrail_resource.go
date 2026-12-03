@@ -105,7 +105,7 @@ func (r *GatewayRegexGuardrailResource) Delete(ctx context.Context, req resource
 	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	if err := r.client.DeleteGatewayRegexGuardrail(ctx, state.ID.ValueString()); err != nil {
+	if err := r.client.DeleteGatewayRegexGuardrail(ctx, state.ID.ValueString()); err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway regex guardrail failed", err.Error())
 	}
 }

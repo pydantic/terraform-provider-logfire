@@ -117,7 +117,7 @@ func (r *GatewayPresidioGuardrailResource) Delete(ctx context.Context, req resou
 	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	if err := r.client.DeleteGatewayPresidioGuardrail(ctx, state.ID.ValueString()); err != nil {
+	if err := r.client.DeleteGatewayPresidioGuardrail(ctx, state.ID.ValueString()); err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway Presidio guardrail failed", err.Error())
 	}
 }

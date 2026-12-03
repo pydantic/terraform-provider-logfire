@@ -172,6 +172,10 @@ func (r *GroupMappingsResource) Read(ctx context.Context, req resource.ReadReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if state.ID.ValueString() == "" {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	out, err := r.client.GetGroupMappings(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Read group mappings failed", err.Error())
@@ -189,9 +193,10 @@ func (r *GroupMappingsResource) Read(ctx context.Context, req resource.ReadReque
 }
 
 func (r *GroupMappingsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan GroupMappingsModel
+	var state, plan GroupMappingsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
 	r.apply(ctx, plan, &resp.State, &resp.Diagnostics,
@@ -201,6 +206,11 @@ func (r *GroupMappingsResource) Update(ctx context.Context, req resource.UpdateR
 // Delete stores an empty mapping. The instance cannot restore the access that
 // earlier sign-ins changed or removed.
 func (r *GroupMappingsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state GroupMappingsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	stored, err := r.client.SetGroupMappings(ctx, nil)
 	if errors.Is(err, logclient.ErrGroupMappingsOverridden) {
 		resp.Diagnostics.AddError("Delete group mappings failed",

@@ -245,7 +245,7 @@ func (r *GatewayEndpointResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 	err := r.client.DeleteGatewayEndpoint(ctx, state.ID.ValueString())
-	if err != nil {
+	if err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway endpoint failed", err.Error())
 	}
 }

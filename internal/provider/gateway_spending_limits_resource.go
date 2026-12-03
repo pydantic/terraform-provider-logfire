@@ -112,6 +112,10 @@ func (r *GatewaySpendingLimitsResource) Read(ctx context.Context, req resource.R
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if state.ID.ValueString() == "" {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	out, err := r.client.GetGatewayOrganizationSpendingLimits(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Read Gateway spending limits failed",
@@ -124,11 +128,21 @@ func (r *GatewaySpendingLimitsResource) Read(ctx context.Context, req resource.R
 }
 
 func (r *GatewaySpendingLimitsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var state GatewaySpendingLimitsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Update")
 }
 
 // Delete removes every organization limit.
 func (r *GatewaySpendingLimitsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state GatewaySpendingLimitsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	_, err := r.client.SetGatewayOrganizationSpendingLimits(ctx,
 		(&GatewaySpendingLimitsWindows{}).apiLimits())
 	if err != nil {
@@ -216,6 +230,10 @@ func (r *GatewayProjectSpendingLimitsResource) Read(ctx context.Context, req res
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if state.ID.ValueString() == "" {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	projectID := state.ProjectID.ValueString()
 	out, err := r.client.GetGatewayProjectSpendingLimits(ctx, projectID)
 	err = r.classify(ctx, projectID, http.MethodGet, err)
@@ -234,6 +252,11 @@ func (r *GatewayProjectSpendingLimitsResource) Read(ctx context.Context, req res
 }
 
 func (r *GatewayProjectSpendingLimitsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var state GatewayProjectSpendingLimitsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Update")
 }
 
@@ -241,7 +264,7 @@ func (r *GatewayProjectSpendingLimitsResource) Update(ctx context.Context, req r
 func (r *GatewayProjectSpendingLimitsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state GatewayProjectSpendingLimitsModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
 	projectID := state.ProjectID.ValueString()

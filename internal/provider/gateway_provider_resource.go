@@ -154,7 +154,7 @@ func (r *GatewayProviderResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 	err := r.client.DeleteGatewayProvider(ctx, state.ID.ValueString())
-	if err != nil {
+	if err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway provider failed",
 			err.Error()+". Retry the destroy before considering the provider revoked.")
 	}

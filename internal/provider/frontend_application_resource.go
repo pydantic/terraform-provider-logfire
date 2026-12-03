@@ -230,10 +230,10 @@ func (r *FrontendApplicationResource) Read(ctx context.Context, req resource.Rea
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	application, err := r.client.GetFrontendApplication(ctx,
-		state.ProjectID.ValueString(), state.ID.ValueString())
+	projectID := state.ProjectID.ValueString()
+	application, err := r.client.GetFrontendApplication(ctx, projectID, state.ID.ValueString())
 	if err != nil {
-		if logclient.IsNotFoundError(err) {
+		if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectID, err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -242,17 +242,21 @@ func (r *FrontendApplicationResource) Read(ctx context.Context, req resource.Rea
 	}
 	refreshed := frontendApplicationToModel(application)
 	refreshed.AdoptExistingServiceName = state.AdoptExistingServiceName
-	resp.Diagnostics.Append(resp.Private.SetKey(
-		ctx, serverNameKey, serverNameValue(application.Name))...)
 	if !state.Name.IsNull() {
 		refreshed.Name = state.Name
 	}
 	tokens, err := r.client.ListFrontendApplicationTokens(ctx,
 		application.ProjectId, application.Id)
 	if err != nil {
+		if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, application.ProjectId, err) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Read frontend application tokens failed", err.Error())
 		return
 	}
+	resp.Diagnostics.Append(resp.Private.SetKey(
+		ctx, serverNameKey, serverNameValue(application.Name))...)
 	active := selectActiveFrontendToken(tokens, state.TokenID.ValueString())
 	if active == nil {
 		resp.Diagnostics.AddWarning(
@@ -293,9 +297,9 @@ func (r *FrontendApplicationResource) Delete(ctx context.Context, req resource.D
 	if missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	err := r.client.DeleteFrontendApplication(ctx,
-		state.ProjectID.ValueString(), state.ID.ValueString())
-	if err != nil && !logclient.IsNotFoundError(err) {
+	projectID := state.ProjectID.ValueString()
+	err := r.client.DeleteFrontendApplication(ctx, projectID, state.ID.ValueString())
+	if err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, projectID, err) {
 		resp.Diagnostics.AddError("Delete frontend application failed", err.Error())
 	}
 }

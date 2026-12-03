@@ -502,30 +502,19 @@ func TestLifecycleProjectImportIDCollision(t *testing.T) {
 
 // Upjet observes a resource before Logfire assigns it an ID, so Read treats an
 // empty ID as absent. Update and Delete refuse it. None of them calls the API.
+// Auto-discovers every registered resource from New("test")().Resources so no
+// new resource can omit the empty-ID guard.
 func TestEmptyIDMakesNoRequests(t *testing.T) {
-	resources := map[string]func() fwresource.Resource{
-		"alert":                        func() fwresource.Resource { return &AlertResource{} },
-		"api_key":                      func() fwresource.Resource { return &APIKeyResource{} },
-		"channel":                      func() fwresource.Resource { return &ChannelResource{} },
-		"dashboard":                    func() fwresource.Resource { return &DashboardResource{} },
-		"gateway_api_key":              func() fwresource.Resource { return &GatewayAPIKeyResource{} },
-		"project":                      func() fwresource.Resource { return &ProjectResource{} },
-		"read_token":                   NewReadTokenResource,
-		"schedule":                     func() fwresource.Resource { return &ScheduleResource{} },
-		"slo":                          func() fwresource.Resource { return &SloResource{} },
-		"write_token":                  NewWriteTokenResource,
-		"organization":                 func() fwresource.Resource { return &OrganizationResource{} },
-		"gateway_endpoint":             func() fwresource.Resource { return &GatewayEndpointResource{} },
-		"gateway_optimization_rule":    func() fwresource.Resource { return &GatewayOptimizationRuleResource{} },
-		"gateway_provider":             func() fwresource.Resource { return &GatewayProviderResource{} },
-		"frontend_application":         func() fwresource.Resource { return &FrontendApplicationResource{} },
-		"frontend_application_token":   func() fwresource.Resource { return &FrontendApplicationTokenResource{} },
-		"gateway_guardrail_connection": func() fwresource.Resource { return &GatewayGuardrailConnectionResource{} },
-		"gateway_prebuilt_guardrail":   func() fwresource.Resource { return &GatewayPrebuiltGuardrailResource{} },
-		"gateway_regex_guardrail":      func() fwresource.Resource { return &GatewayRegexGuardrailResource{} },
-		"gateway_presidio_guardrail":   func() fwresource.Resource { return &GatewayPresidioGuardrailResource{} },
+	noUpdateResources := map[string]bool{
+		"read_token":  true,
+		"write_token": true,
 	}
-	for name, build := range resources {
+	p := New("test")()
+	for _, build := range p.Resources(t.Context()) {
+		probe := build()
+		var meta fwresource.MetadataResponse
+		probe.Metadata(t.Context(), fwresource.MetadataRequest{ProviderTypeName: "logfire"}, &meta)
+		name := strings.TrimPrefix(meta.TypeName, "logfire_")
 		for _, op := range []string{"read", "update", "delete"} {
 			t.Run(name+"/"+op, func(t *testing.T) {
 				var requests atomic.Int32
@@ -576,7 +565,7 @@ func TestEmptyIDMakesNoRequests(t *testing.T) {
 				if requests.Load() != 0 {
 					t.Fatalf("%s with an empty ID made %d API calls", op, requests.Load())
 				}
-				if op == "read" || (op == "update" && strings.HasSuffix(name, "_token") && !strings.HasPrefix(name, "frontend")) {
+				if op == "read" || (op == "update" && noUpdateResources[name]) {
 					return
 				}
 				if !diags.HasError() || diags.Errors()[0].Summary() != "Missing resource ID" {
@@ -584,6 +573,102 @@ func TestEmptyIDMakesNoRequests(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Non-singleton resources must treat a 404 on Delete as already deleted so
+// Terraform destroy succeeds when a resource was removed out-of-band.
+func TestDeleteNotFoundSucceeds(t *testing.T) {
+	// Org/instance/project singletons reset via PATCH/PUT rather than deleting an
+	// entity, so a 404 on an existing scope means the route is absent on an older
+	// self-hosted instance.
+	singletonResources := map[string]bool{
+		"gateway_project_spending_limits": true,
+		"gateway_settings":                true,
+		"gateway_spending_limits":         true,
+		"group_mappings":                  true,
+	}
+	const (
+		resourceID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed00"
+		projectID  = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed01"
+		appID      = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed02"
+	)
+	p := New("test")()
+	for _, build := range p.Resources(t.Context()) {
+		probe := build()
+		var meta fwresource.MetadataResponse
+		probe.Metadata(t.Context(), fwresource.MetadataRequest{ProviderTypeName: "logfire"}, &meta)
+		name := strings.TrimPrefix(meta.TypeName, "logfire_")
+		if singletonResources[name] {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			var deleteRequests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if serveOrgToken(w, r) {
+					return
+				}
+				// Keep parent project alive so child resources cannot pass via projectMissing.
+				if r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/"+projectID+"/" {
+					_, _ = w.Write([]byte(`{"id":"` + projectID + `","project_name":"test","visibility":"private"}`))
+					return
+				}
+				// Let organization verification succeed so DELETE /api/v1/organization/ is exercised.
+				if r.Method == http.MethodGet && r.URL.Path == "/api/v1/organization/" {
+					_, _ = w.Write([]byte(`{"id":"` + resourceID + `","organization_name":"acme"}`))
+					return
+				}
+				if r.Method == http.MethodDelete || (r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/revoke/")) {
+					deleteRequests.Add(1)
+				}
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"detail":"Resource not found"}`))
+			}))
+			t.Cleanup(server.Close)
+			client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := build()
+			configurable, ok := r.(fwresource.ResourceWithConfigure)
+			if !ok {
+				t.Fatalf("%s does not implement Configure", name)
+			}
+			configurable.Configure(t.Context(),
+				fwresource.ConfigureRequest{ProviderData: client}, &fwresource.ConfigureResponse{})
+			var schemaResp fwresource.SchemaResponse
+			r.Schema(t.Context(), fwresource.SchemaRequest{}, &schemaResp)
+			state := tfsdk.State{Schema: schemaResp.Schema,
+				Raw: tftypes.NewValue(schemaResp.Schema.Type().TerraformType(t.Context()), nil)}
+			diags := state.SetAttribute(t.Context(), path.Root("id"), resourceID)
+			if name == "organization" {
+				diags.Append(state.SetAttribute(t.Context(), path.Root("name"), "acme")...)
+			}
+			if _, ok := schemaResp.Schema.Attributes["project_id"]; ok {
+				diags.Append(state.SetAttribute(t.Context(), path.Root("project_id"), projectID)...)
+			}
+			if _, ok := schemaResp.Schema.Attributes["application_id"]; ok {
+				diags.Append(state.SetAttribute(t.Context(), path.Root("application_id"), appID)...)
+			}
+			if _, ok := schemaResp.Schema.Attributes["deletion_protection"]; ok {
+				diags.Append(state.SetAttribute(t.Context(), path.Root("deletion_protection"), false)...)
+			}
+			if _, ok := schemaResp.Schema.Attributes["revoke_on_destroy"]; ok {
+				diags.Append(state.SetAttribute(t.Context(), path.Root("revoke_on_destroy"), true)...)
+			}
+			if diags.HasError() {
+				t.Fatal(diags)
+			}
+			resp := fwresource.DeleteResponse{State: state}
+			r.Delete(t.Context(), fwresource.DeleteRequest{State: state}, &resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("delete on 404 returned unexpected error: %v", resp.Diagnostics)
+			}
+			if got := deleteRequests.Load(); got != 1 {
+				t.Fatalf("delete sent %d mutation requests; want 1", got)
+			}
+		})
 	}
 }
 
