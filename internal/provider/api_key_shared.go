@@ -130,11 +130,7 @@ func gatewayClaimsForUpdate(plan, state *GatewaySettingsModel) (*logclient.Scope
 	mergeInt(plan.SpendingLimitTotal, state.SpendingLimitTotal, &proxy.SpendingLimitTotal)
 	if !plan.CacheEnabled.Equal(state.CacheEnabled) {
 		changed = true
-		if plan.CacheEnabled.IsNull() {
-			proxy.CacheEnabled = nullable.NewNullNullable[bool]()
-		} else {
-			proxy.CacheEnabled = nullable.NewNullableWithValue(plan.CacheEnabled.ValueBool())
-		}
+		proxy.CacheEnabled = clearedNullableBool(plan.CacheEnabled)
 	}
 	if !changed {
 		return nil, false

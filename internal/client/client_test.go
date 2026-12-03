@@ -172,6 +172,10 @@ func TestCreatesAreNotAutomaticallyRetried(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for name, call := range map[string]func(*APIClient) error{
+		"project (createOpenAPI)": func(c *APIClient) error {
+			_, err := c.CreateProject(ctx, ProjectCreate{ProjectName: "demo"})
+			return err
+		},
 		"schedule": func(c *APIClient) error {
 			_, err := c.CreateSchedule(ctx, ScheduleCreate{Label: "office hours", Timezone: "UTC"})
 			return err

@@ -180,7 +180,7 @@ var clientContracts = []clientContract{
 	{method: http.MethodPatch, path: "/v1/gateway/settings/", request: typeOf[GatewaySettings](), response: typeOf[GatewaySettings]()},
 
 	// Gateway providers.
-	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[GatewayProvidersPage]()},
+	{method: http.MethodGet, path: "/v1/gateway/providers/", response: typeOf[openapi.GatewayProvidersPage]()},
 	{method: http.MethodPost, path: "/v1/gateway/providers/", request: typeOf[GatewayProviderCreate](), response: typeOf[GatewayProviderRead]()},
 	{method: http.MethodGet, path: "/v1/gateway/providers/{provider_id}/", response: typeOf[GatewayProviderRead]()},
 	{method: http.MethodPatch, path: "/v1/gateway/providers/{provider_id}/", request: typeOf[GatewayProviderUpdate](), response: typeOf[GatewayProviderRead]()},
@@ -416,7 +416,18 @@ func TestOpenAPICodegenConfigSync(t *testing.T) {
 		case trimmed == "include-operation-ids:":
 			inOps = true
 		case inOps && strings.HasPrefix(trimmed, "- "):
-			configured[strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))] = true
+			raw := strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
+			if idx := strings.IndexByte(raw, '#'); idx >= 0 {
+				raw = strings.TrimSpace(raw[:idx])
+			}
+			opID := strings.Trim(raw, `"'`)
+			if opID == "" {
+				continue
+			}
+			if configured[opID] {
+				t.Errorf("oapi-codegen.yaml lists duplicate operationId %q", opID)
+			}
+			configured[opID] = true
 		case inOps && trimmed != "" && !strings.HasPrefix(trimmed, "#"):
 			inOps = false
 		}
@@ -532,6 +543,14 @@ func validateGoTypeAgainstSchema(
 			}
 			if strings.HasPrefix(info.field.Type.Name(), "NullableField[") && info.omitEmp && !info.omitZero {
 				t.Errorf("%s (%s): NullableField %s.%s uses omitempty instead of omitzero",
+					label, fullPath, goType.Name(), info.field.Name)
+			}
+			// oapi-codegen's nullable.Nullable[T] marshals an unspecified nil value as Go's zero
+			// value when the json tag lacks omitempty. Guard request structs against that footgun.
+			if checkRequired && info.field.Type.Kind() == reflect.Map &&
+				strings.HasPrefix(info.field.Type.Name(), "Nullable[") &&
+				info.field.Type.Key().Kind() == reflect.Bool && !info.omitEmp {
+				t.Errorf("%s (%s): request nullable.Nullable field %s.%s lacks json omitempty (unspecified values would marshal as zero value instead of null)",
 					label, fullPath, goType.Name(), info.field.Name)
 			}
 			validateGoTypeAgainstSchema(t, doc, label, fullPath, info.field.Type, propSchema, checkRequired, skip)

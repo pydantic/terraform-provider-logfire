@@ -159,9 +159,9 @@ func channelConfigFromDiscriminator(value any, disc string, err error) ChannelCo
 			IncludeAgentPrompt: v.IncludeAgentPrompt,
 		}
 	case openapi.Notification:
-		return ChannelConfig{Type: string(v.Type)}
+		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}
 	case openapi.WebPush:
-		return ChannelConfig{Type: string(v.Type)}
+		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}
 	default:
 		return ChannelConfig{Type: disc}
 	}
@@ -193,57 +193,72 @@ func channelReadFromOpenAPI(ch openapi.ChannelRead) ChannelRead {
 	}
 }
 
-func channelCreateConfigToOpenAPI(cfg any) (openapi.ChannelCreate_Config, error) {
-	var out openapi.ChannelCreate_Config
+type channelConfigUnion interface {
+	FromEmail(openapi.Email) error
+	FromOpsgenie(openapi.Opsgenie) error
+	FromPagerduty(openapi.Pagerduty) error
+	FromPagerdutyIntegration(openapi.PagerdutyIntegration) error
+	FromSlackIntegration(openapi.SlackIntegration) error
+	UnmarshalJSON([]byte) error
+}
+
+func populateCommonChannelConfig(out channelConfigUnion, cfg any) error {
 	switch v := cfg.(type) {
-	case WebhookConfig:
-		return channelCreateConfigToOpenAPI(&v)
-	case *WebhookConfig:
-		return out, out.FromWebhook(openapi.Webhook{
-			Type:   openapi.WebhookType(v.Type),
-			Format: openapi.WebhookFormat(derefString(v.Format)),
-			Url:    derefString(v.URL),
-		})
 	case EmailConfig:
-		return channelCreateConfigToOpenAPI(&v)
+		return populateCommonChannelConfig(out, &v)
 	case *EmailConfig:
-		return out, out.FromEmail(openapi.Email{
+		if v == nil {
+			return fmt.Errorf("channel config is nil")
+		}
+		return out.FromEmail(openapi.Email{
 			Type:       openapi.EmailType(v.Type),
 			Recipients: v.Recipients,
 		})
 	case OpsgenieConfig:
-		return channelCreateConfigToOpenAPI(&v)
+		return populateCommonChannelConfig(out, &v)
 	case *OpsgenieConfig:
-		return out, out.FromOpsgenie(openapi.Opsgenie{
+		if v == nil {
+			return fmt.Errorf("channel config is nil")
+		}
+		return out.FromOpsgenie(openapi.Opsgenie{
 			Type:    openapi.OpsgenieType(v.Type),
 			AuthKey: derefString(v.AuthKey),
 			BaseUrl: v.BaseURL,
 		})
 	case PagerdutyConfig:
-		return channelCreateConfigToOpenAPI(&v)
+		return populateCommonChannelConfig(out, &v)
 	case *PagerdutyConfig:
+		if v == nil {
+			return fmt.Errorf("channel config is nil")
+		}
 		var region *openapi.PagerdutyRegion
 		if v.Region != nil {
 			r := openapi.PagerdutyRegion(*v.Region)
 			region = &r
 		}
-		return out, out.FromPagerduty(openapi.Pagerduty{
+		return out.FromPagerduty(openapi.Pagerduty{
 			Type:       openapi.PagerdutyType(v.Type),
 			RoutingKey: derefString(v.RoutingKey),
 			Region:     region,
 		})
 	case PagerdutyIntegrationConfig:
-		return channelCreateConfigToOpenAPI(&v)
+		return populateCommonChannelConfig(out, &v)
 	case *PagerdutyIntegrationConfig:
-		return out, out.FromPagerdutyIntegration(openapi.PagerdutyIntegration{
+		if v == nil {
+			return fmt.Errorf("channel config is nil")
+		}
+		return out.FromPagerdutyIntegration(openapi.PagerdutyIntegration{
 			Type:      openapi.PagerdutyIntegrationType(v.Type),
 			InstallId: derefString(v.InstallID),
 			ServiceId: derefString(v.ServiceID),
 		})
 	case SlackIntegrationConfig:
-		return channelCreateConfigToOpenAPI(&v)
+		return populateCommonChannelConfig(out, &v)
 	case *SlackIntegrationConfig:
-		return out, out.FromSlackIntegration(openapi.SlackIntegration{
+		if v == nil {
+			return fmt.Errorf("channel config is nil")
+		}
+		return out.FromSlackIntegration(openapi.SlackIntegration{
 			Type:               openapi.SlackIntegrationType(v.Type),
 			InstallId:          derefString(v.InstallID),
 			ChannelId:          derefString(v.ChannelID),
@@ -252,9 +267,28 @@ func channelCreateConfigToOpenAPI(cfg any) (openapi.ChannelCreate_Config, error)
 	default:
 		raw, err := json.Marshal(cfg)
 		if err != nil {
-			return out, fmt.Errorf("marshal channel config: %w", err)
+			return fmt.Errorf("marshal channel config: %w", err)
 		}
-		return out, out.UnmarshalJSON(raw)
+		return out.UnmarshalJSON(raw)
+	}
+}
+
+func channelCreateConfigToOpenAPI(cfg any) (openapi.ChannelCreate_Config, error) {
+	var out openapi.ChannelCreate_Config
+	switch v := cfg.(type) {
+	case WebhookConfig:
+		return channelCreateConfigToOpenAPI(&v)
+	case *WebhookConfig:
+		if v == nil {
+			return out, fmt.Errorf("channel config is nil")
+		}
+		return out, out.FromWebhook(openapi.Webhook{
+			Type:   openapi.WebhookType(v.Type),
+			Format: openapi.WebhookFormat(derefString(v.Format)),
+			Url:    derefString(v.URL),
+		})
+	default:
+		return out, populateCommonChannelConfig(&out, cfg)
 	}
 }
 
@@ -264,62 +298,16 @@ func channelUpdateConfigToOpenAPI(cfg any) (openapi.ChannelUpdate_Config, error)
 	case WebhookConfig:
 		return channelUpdateConfigToOpenAPI(&v)
 	case *WebhookConfig:
+		if v == nil {
+			return out, fmt.Errorf("channel config is nil")
+		}
 		return out, out.FromWebhookUpdate(openapi.WebhookUpdate{
 			Type:   openapi.WebhookUpdateType(v.Type),
 			Format: openapi.WebhookFormat(derefString(v.Format)),
 			Url:    derefString(v.URL),
 		})
-	case EmailConfig:
-		return channelUpdateConfigToOpenAPI(&v)
-	case *EmailConfig:
-		return out, out.FromEmail(openapi.Email{
-			Type:       openapi.EmailType(v.Type),
-			Recipients: v.Recipients,
-		})
-	case OpsgenieConfig:
-		return channelUpdateConfigToOpenAPI(&v)
-	case *OpsgenieConfig:
-		return out, out.FromOpsgenie(openapi.Opsgenie{
-			Type:    openapi.OpsgenieType(v.Type),
-			AuthKey: derefString(v.AuthKey),
-			BaseUrl: v.BaseURL,
-		})
-	case PagerdutyConfig:
-		return channelUpdateConfigToOpenAPI(&v)
-	case *PagerdutyConfig:
-		var region *openapi.PagerdutyRegion
-		if v.Region != nil {
-			r := openapi.PagerdutyRegion(*v.Region)
-			region = &r
-		}
-		return out, out.FromPagerduty(openapi.Pagerduty{
-			Type:       openapi.PagerdutyType(v.Type),
-			RoutingKey: derefString(v.RoutingKey),
-			Region:     region,
-		})
-	case PagerdutyIntegrationConfig:
-		return channelUpdateConfigToOpenAPI(&v)
-	case *PagerdutyIntegrationConfig:
-		return out, out.FromPagerdutyIntegration(openapi.PagerdutyIntegration{
-			Type:      openapi.PagerdutyIntegrationType(v.Type),
-			InstallId: derefString(v.InstallID),
-			ServiceId: derefString(v.ServiceID),
-		})
-	case SlackIntegrationConfig:
-		return channelUpdateConfigToOpenAPI(&v)
-	case *SlackIntegrationConfig:
-		return out, out.FromSlackIntegration(openapi.SlackIntegration{
-			Type:               openapi.SlackIntegrationType(v.Type),
-			InstallId:          derefString(v.InstallID),
-			ChannelId:          derefString(v.ChannelID),
-			IncludeAgentPrompt: v.IncludeAgentPrompt,
-		})
 	default:
-		raw, err := json.Marshal(cfg)
-		if err != nil {
-			return out, fmt.Errorf("marshal channel config: %w", err)
-		}
-		return out, out.UnmarshalJSON(raw)
+		return out, populateCommonChannelConfig(&out, cfg)
 	}
 }
 

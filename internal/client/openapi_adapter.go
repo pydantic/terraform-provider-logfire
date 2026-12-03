@@ -6,13 +6,13 @@ package client
 import (
 	"context"
 	"net/http"
-	"strings"
+	"net/url"
 
 	"github.com/oapi-codegen/nullable"
 )
 
 func (c *APIClient) openapiServer() string {
-	return strings.TrimSuffix(c.BaseURL.String(), "/") + "/api/"
+	return c.BaseURL.ResolveReference(&url.URL{Path: "/api/"}).String()
 }
 
 func (c *APIClient) runOpenAPI(

@@ -189,7 +189,7 @@ func (c *APIClient) doRequest(ctx context.Context, build func(context.Context) (
 	if err != nil {
 		return nil, err
 	}
-	if err := validatePath(req.Method, req.URL.Path); err != nil {
+	if err := validatePath(req.Method, req.URL.EscapedPath()); err != nil {
 		return nil, err
 	}
 	if c.organization == "" || strings.HasPrefix(req.URL.Path, instanceRoutePrefix) {

@@ -106,6 +106,13 @@ func optionalNullableBool(v types.Bool) nullable.Nullable[bool] {
 	return nullable.NewNullableWithValue(v.ValueBool())
 }
 
+func clearedNullableBool(v types.Bool) nullable.Nullable[bool] {
+	if v.IsNull() || v.IsUnknown() {
+		return nullable.NewNullNullable[bool]()
+	}
+	return nullable.NewNullableWithValue(v.ValueBool())
+}
+
 func optionalNullableEnum[T ~string](v types.String) nullable.Nullable[T] {
 	if v.IsNull() || v.IsUnknown() {
 		return nil

@@ -298,13 +298,6 @@ func (c *APIClient) GetGatewayProvider(ctx context.Context, id string) (*Gateway
 	return &read, nil
 }
 
-// GatewayProvidersPage is one page of the slug-ordered keyset-paginated
-// provider list.
-type GatewayProvidersPage struct {
-	Providers  []GatewayProviderRead `json:"providers"`
-	NextCursor *string               `json:"next_cursor"`
-}
-
 // ListGatewayProviders returns every provider owned by the authenticated
 // organization, following the list endpoint's keyset pagination. A 404 means
 // the instance predates the Gateway provider management API, because on the
