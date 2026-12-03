@@ -7,8 +7,6 @@ package client
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -43,7 +42,6 @@ type APIClient struct {
 	userAgent        string
 	headers          http.Header
 	dashboardManager string
-	tokenScope       string
 
 	// organization is the organization that ForOrganization selected. Empty
 	// means the organization of the API key.
@@ -137,7 +135,7 @@ func NewAPIClient(baseURL, token string, httpClient *http.Client, opts ...Option
 		httpClient = &http.Client{
 			Timeout: defaultRequestTimeout,
 			Transport: &retryingTransport{
-				next:        &rateLimitedTransport{next: transport},
+				next:        transport,
 				maxAttempts: defaultRetryMaxAttempts,
 				baseDelay:   defaultRetryBaseDelay,
 				maxDelay:    defaultRetryMaxDelay,
@@ -151,16 +149,10 @@ func NewAPIClient(baseURL, token string, httpClient *http.Client, opts ...Option
 	if err != nil {
 		return nil, fmt.Errorf("invalid endpoint: %w", err)
 	}
-	tokenScope := ""
-	if token != "" {
-		sum := sha256.Sum256([]byte(token))
-		tokenScope = "tok:" + hex.EncodeToString(sum[:8])
-	}
 	apiClient := &APIClient{
 		BaseURL:          u,
 		HTTP:             httpClient,
 		token:            token,
-		tokenScope:       tokenScope,
 		userAgent:        defaultUserAgent,
 		headers:          make(http.Header),
 		shared:           &clientShared{tokens: make(map[string]orgTokenEntry)},
@@ -180,32 +172,41 @@ func apiPath(segments ...string) string {
 	return path + "/"
 }
 
+type missingResourceIDError struct {
+	method string
+	route  string
+}
+
+func (e *missingResourceIDError) Error() string {
+	return fmt.Sprintf("%s %s: the resource ID is missing. Import the resource, or remove it from state if it cannot be imported", e.method, e.route)
+}
+
 func validatePath(method, path string) error {
 	// An empty ID segment would address a collection route instead of the
 	// resource. Refuse it before any request, including a token exchange.
 	if route, _, _ := strings.Cut(path, "?"); strings.Contains(route, "//") {
-		return fmt.Errorf("%s %s: the resource ID is missing. Import the resource, or remove it from state if it cannot be imported", method, route)
+		return &missingResourceIDError{method: method, route: route}
 	}
 	return nil
+}
+
+// OpenAPI returns a generated OpenAPI client wired through this APIClient's
+// authentication, organization-context token exchange, custom headers, path
+// validation, and retry transport.
+func (c *APIClient) OpenAPI() *openapi.ClientWithResponses {
+	cli, err := openapi.NewClientWithResponses(c.openapiServer(), openapi.WithHTTPClient(&apiTransport{client: c}))
+	if err != nil {
+		panic(fmt.Sprintf("build OpenAPI client: %v", err))
+	}
+	return cli
 }
 
 func (c *APIClient) doRequest(ctx context.Context, build func(context.Context) (*http.Request, error), expectedStatus ...int) (*http.Response, error) {
 	req, err := build(ctx)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
-	if err := validatePath(req.Method, req.URL.EscapedPath()); err != nil {
-		return nil, err
-	}
-	if c.organization == "" || strings.HasPrefix(req.URL.Path, instanceRoutePrefix) {
-		ctx = withRateLimitScope(ctx, c.tokenScope)
-		req = req.WithContext(ctx)
-		if c.token != "" {
-			req.Header.Set("Authorization", "Bearer "+c.token)
-		}
-		return c.send(req, expectedStatus...)
-	}
-	return c.withOrganizationContextRequest(ctx, c.organization, req, build, expectedStatus...)
+	return c.send(req, expectedStatus...)
 }
 
 func (c *APIClient) doJSON(ctx context.Context, method, path string, in, out any, expectedStatus ...int) error {
@@ -268,21 +269,22 @@ func (c *APIClient) newRequest(ctx context.Context, method, path string, body io
 	return req, nil
 }
 
-// send adds the client's headers to req and runs it. The caller drains the
-// response of a success. An unexpected status comes back with its response,
-// already drained, as an *APIError.
+// send runs req through apiTransport (path validation, headers, auth, and
+// org-context 401 refresh). The caller drains the response of a success. An
+// unexpected status comes back with its response, already drained, as an
+// *APIError with any context-attached secrets redacted.
 func (c *APIClient) send(req *http.Request, expectedStatus ...int) (*http.Response, error) {
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", c.userAgent)
-	for k, vals := range c.headers {
-		for _, v := range vals {
-			req.Header.Set(k, v)
-		}
-	}
-
-	resp, err := c.HTTP.Do(req)
+	ctx := req.Context()
+	resp, err := (&apiTransport{client: c}).RoundTrip(req)
 	if err != nil {
-		return nil, fmt.Errorf("execute request: %w", err)
+		var missingIDErr *missingResourceIDError
+		var oauthErr *OAuthTokenError
+		var unavailableErr *EndpointUnavailableError
+		var exchangeErr *tokenExchangeError
+		if errors.As(err, &missingIDErr) || errors.As(err, &oauthErr) || errors.As(err, &unavailableErr) || errors.As(err, &exchangeErr) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, redactError(ctx, err)
+		}
+		return nil, redactError(ctx, fmt.Errorf("execute request: %w", err))
 	}
 	if slices.Contains(expectedStatus, resp.StatusCode) {
 		return resp, nil
@@ -298,11 +300,11 @@ func (c *APIClient) send(req *http.Request, expectedStatus ...int) (*http.Respon
 	if !releaseVersionPattern.MatchString(version) {
 		version = ""
 	}
-	return resp, &APIError{
+	return resp, redactError(ctx, &APIError{
 		StatusCode:     resp.StatusCode,
 		Message:        msg,
 		BackendVersion: version,
-	}
+	})
 }
 
 // NullableField helps send explicit nulls (to clear values) while still

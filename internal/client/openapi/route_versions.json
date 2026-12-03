@@ -1,0 +1,85 @@
+{
+  "POST /api/oauth/token": {
+    "minimum_release": "v2026-06-25.01"
+  },
+  "GET /api/v1/api-keys/": {
+    "minimum_release": "v2026-06-09.01"
+  },
+  "POST /api/v1/api-keys/": {
+    "minimum_release": "v2026-06-09.01"
+  },
+  "GET /api/v1/gateway/endpoints/": {
+    "minimum_release": "v2026-10-29.02"
+  },
+  "POST /api/v1/gateway/endpoints/": {
+    "minimum_release": "v2026-10-29.02"
+  },
+  "GET /api/v1/gateway/guardrail-connections/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "POST /api/v1/gateway/guardrail-connections/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "PUT /api/v1/gateway/guardrails/prebuilt/{template_slug}/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "GET /api/v1/gateway/guardrails/presidio/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "POST /api/v1/gateway/guardrails/presidio/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "GET /api/v1/gateway/guardrails/regex/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "POST /api/v1/gateway/guardrails/regex/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "GET /api/v1/gateway/optimization-rules/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "POST /api/v1/gateway/optimization-rules/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "GET /api/v1/gateway/providers/": {
+    "minimum_release": "v2026-08-12.01",
+    "minimum_chart": "logfire-0.13.40"
+  },
+  "POST /api/v1/gateway/providers/": {
+    "minimum_release": "v2026-08-12.01",
+    "minimum_chart": "logfire-0.13.40"
+  },
+  "PATCH /api/v1/gateway/settings/": {
+    "minimum_release": "v2026-11-27.01"
+  },
+  "GET /api/v1/gateway/spending-limits/": {
+    "minimum_release": "v2026-10-16.01"
+  },
+  "PATCH /api/v1/gateway/spending-limits/": {
+    "minimum_release": "v2026-10-16.01"
+  },
+  "GET /api/v1/gateway/spending-limits/projects/{project_id}/": {
+    "minimum_release": "v2026-10-16.01"
+  },
+  "PATCH /api/v1/gateway/spending-limits/projects/{project_id}/": {
+    "minimum_release": "v2026-10-16.01"
+  },
+  "GET /api/v1/instance/group-mappings/": {
+    "minimum_release": "v2026-07-22.02",
+    "minimum_chart": "logfire-0.13.36"
+  },
+  "PUT /api/v1/instance/group-mappings/": {
+    "minimum_release": "v2026-07-22.02",
+    "minimum_chart": "logfire-0.13.36"
+  },
+  "GET /api/v1/instance/organizations/": {
+    "minimum_release": "v2026-06-03.01"
+  },
+  "POST /api/v1/instance/organizations/": {
+    "minimum_release": "v2026-06-03.01"
+  },
+  "POST /api/v1/notification-windows/": {
+    "minimum_release": "v2026-09-23.01",
+    "minimum_chart": "logfire-0.13.47"
+  }
+}

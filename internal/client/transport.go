@@ -4,6 +4,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -12,16 +13,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	"golang.org/x/time/rate"
 )
 
 const (
 	defaultRequestTimeout        = 90 * time.Second
-	defaultRequestsPerMinute     = 50
-	defaultRequestsPerHour       = 1000
 	defaultRetryMaxAttempts      = 5
 	maxRateLimitRetryWait        = defaultRequestTimeout
 	defaultRetryBaseDelay        = 500 * time.Millisecond
@@ -33,46 +29,6 @@ const (
 	defaultResponseHeaderTimeout = 60 * time.Second
 )
 
-var (
-	// Logfire limits API requests per organization on each backend. Clients
-	// share one limiter per (host, organization/credential scope), so calls to
-	// one organization never spend another's quota while multiple clients
-	// acting on the same organization still coordinate.
-	hostLimiters   = map[string]*rateLimiter{}
-	hostLimitersMu sync.Mutex
-)
-
-type rateLimitScopeContextKey struct{}
-
-func withRateLimitScope(ctx context.Context, scope string) context.Context {
-	if scope == "" {
-		return ctx
-	}
-	return context.WithValue(ctx, rateLimitScopeContextKey{}, scope)
-}
-
-type rateLimitedTransport struct {
-	next http.RoundTripper
-}
-
-func (t *rateLimitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	key := strings.ToLower(req.URL.Host)
-	if scope, _ := req.Context().Value(rateLimitScopeContextKey{}).(string); scope != "" {
-		key += "\x00" + scope
-	}
-	hostLimitersMu.Lock()
-	limiter := hostLimiters[key]
-	if limiter == nil {
-		limiter = newRateLimiter(defaultRequestsPerMinute, defaultRequestsPerHour)
-		hostLimiters[key] = limiter
-	}
-	hostLimitersMu.Unlock()
-	if err := limiter.Wait(req.Context()); err != nil {
-		return nil, err
-	}
-	return t.next.RoundTrip(req)
-}
-
 type retryingTransport struct {
 	next        http.RoundTripper
 	maxAttempts int
@@ -80,10 +36,13 @@ type retryingTransport struct {
 	maxDelay    time.Duration
 }
 
-type disableAutomaticRetriesContextKey struct{}
+type idempotentRetryContextKey struct{}
 
-func disableAutomaticRetries(ctx context.Context) context.Context {
-	return context.WithValue(ctx, disableAutomaticRetriesContextKey{}, true)
+// WithIdempotentRetry opts a POST request into automatic retries on transient
+// 5xx/network errors. Non-POST methods (GET, PUT, PATCH, DELETE) retry by
+// default; POST does not unless opted in here.
+func WithIdempotentRetry(ctx context.Context) context.Context {
+	return context.WithValue(ctx, idempotentRetryContextKey{}, true)
 }
 
 // retrySkipFunc reports whether a 5xx response should be returned immediately
@@ -102,7 +61,7 @@ func withRetrySkip(ctx context.Context, skip retrySkipFunc) context.Context {
 func (t *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	attempts := t.maxAttempts
-	if ctx.Value(disableAutomaticRetriesContextKey{}) == true {
+	if req.Method == http.MethodPost && ctx.Value(idempotentRetryContextKey{}) != true {
 		attempts = 1
 	}
 	skipRetry, _ := ctx.Value(retrySkipContextKey{}).(retrySkipFunc)
@@ -179,6 +138,105 @@ func (t *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	}
 }
 
+// apiTransport applies APIClient's path validation, default/custom headers,
+// Bearer authentication, and self-hosted organization-context token exchange
+// (including a single 401 refresh retry). It implements both http.RoundTripper
+// and openapi.HttpRequestDoer so generated ClientWithResponses calls share the
+// exact same transport pipeline as APIClient methods.
+type apiTransport struct {
+	client *APIClient
+}
+
+func (t *apiTransport) Do(req *http.Request) (*http.Response, error) {
+	return t.RoundTrip(req)
+}
+
+func (t *apiTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	c := t.client
+	ctx := req.Context()
+	if err := validatePath(req.Method, req.URL.EscapedPath()); err != nil {
+		return nil, redactError(ctx, err)
+	}
+
+	// Buffer non-replayable bodies once so both retryingTransport (429/5xx) and
+	// organization-context 401 token refresh can replay the exact payload.
+	getBody := req.GetBody
+	if req.Body != nil && req.Body != http.NoBody && getBody == nil {
+		raw, err := io.ReadAll(req.Body)
+		_ = req.Body.Close()
+		if err != nil {
+			return nil, redactError(ctx, err)
+		}
+		req = req.Clone(ctx)
+		if len(raw) == 0 {
+			req.Body = http.NoBody
+			req.GetBody = func() (io.ReadCloser, error) { return http.NoBody, nil }
+			req.ContentLength = 0
+		} else {
+			getBody = func() (io.ReadCloser, error) {
+				return io.NopCloser(bytes.NewReader(raw)), nil
+			}
+			req.Body = io.NopCloser(bytes.NewReader(raw))
+			req.GetBody = getBody
+			req.ContentLength = int64(len(raw))
+		}
+	}
+
+	prepare := func(base *http.Request, body io.ReadCloser, bearer string) *http.Request {
+		out := base.Clone(ctx)
+		if out.Header == nil {
+			out.Header = make(http.Header)
+		}
+		if body != nil {
+			out.Body = body
+		}
+		out.Header.Set("Accept", "application/json")
+		out.Header.Set("User-Agent", c.userAgent)
+		for k, vals := range c.headers {
+			for _, v := range vals {
+				out.Header.Set(k, v)
+			}
+		}
+		if bearer != "" {
+			out.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		return out
+	}
+
+	if req.URL.Path == tokenExchangePath {
+		resp, err := c.HTTP.Do(prepare(req, nil, ""))
+		return resp, redactError(ctx, err)
+	}
+	if c.organization == "" || strings.HasPrefix(req.URL.Path, instanceRoutePrefix) {
+		resp, err := c.HTTP.Do(prepare(req, nil, c.token))
+		return resp, redactError(ctx, err)
+	}
+
+	token, err := c.organizationContextToken(ctx, c.organization, "")
+	if err != nil {
+		return nil, redactError(ctx, err)
+	}
+	resp, err := c.HTTP.Do(prepare(req, nil, token))
+	if err != nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		return resp, redactError(ctx, err)
+	}
+
+	drainResponse(resp)
+	newToken, err := c.organizationContextToken(ctx, c.organization, token)
+	if err != nil {
+		return nil, redactError(ctx, err)
+	}
+	var retryBody io.ReadCloser
+	if getBody != nil {
+		retryBody, err = getBody()
+		if err != nil {
+			return nil, redactError(ctx, err)
+		}
+	}
+	resp, err = c.HTTP.Do(prepare(req, retryBody, newToken))
+	return resp, redactError(ctx, err)
+}
+
 // retryFitsBudget reports whether a wait of delay ends before the request
 // deadline and inside maxRateLimitRetryWait from the first attempt. The second
 // bound applies to a client without a timeout.
@@ -218,28 +276,4 @@ func retryDelay(resp *http.Response, base, maxDelay time.Duration, attempt int) 
 	delay := min(base*time.Duration(1<<attempt), maxDelay)
 	// Add jitter to avoid thundering herd on retries.
 	return delay/2 + time.Duration(rand.Int64N(int64(delay/2)))
-}
-
-// rateLimiter holds a per-minute and a per-hour token bucket. Both start full.
-// They refill on demand, so a limiter starts no goroutine and needs no cleanup.
-type rateLimiter struct {
-	perMinute *rate.Limiter
-	perHour   *rate.Limiter
-}
-
-func newRateLimiter(requestsPerMinute, requestsPerHour int) *rateLimiter {
-	bucket := func(window time.Duration, n int) *rate.Limiter {
-		return rate.NewLimiter(rate.Every(window/time.Duration(n)), n)
-	}
-	return &rateLimiter{
-		perMinute: bucket(time.Minute, requestsPerMinute),
-		perHour:   bucket(time.Hour, requestsPerHour),
-	}
-}
-
-func (l *rateLimiter) Wait(ctx context.Context) error {
-	if err := l.perMinute.Wait(ctx); err != nil {
-		return err
-	}
-	return l.perHour.Wait(ctx)
 }

@@ -4,11 +4,16 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // APIError is returned when the Logfire API responds with an unexpected status
@@ -109,10 +114,12 @@ type EndpointUnavailableError struct {
 }
 
 func (e *EndpointUnavailableError) Error() string {
-	message := "this Logfire instance does not expose " + e.Method + " " +
-		e.Path + ", which requires Logfire " + e.MinimumRelease + " or newer"
-	if e.MinimumChart != "" {
-		message += " (Helm chart " + e.MinimumChart + " or newer)"
+	message := "this Logfire instance does not expose " + e.Method + " " + e.Path
+	if e.MinimumRelease != "" {
+		message += ", which requires Logfire " + e.MinimumRelease + " or newer"
+		if e.MinimumChart != "" {
+			message += " (Helm chart " + e.MinimumChart + " or newer)"
+		}
 	}
 	if e.BackendVersion != "" {
 		message += "; the instance reports version " + e.BackendVersion
@@ -126,6 +133,12 @@ func unavailableIfNotFound(err error, method, path, minimumRelease, minimumChart
 	if !IsNotFoundError(err) {
 		return err
 	}
+	if minimumRelease == "" {
+		if rv, ok := openapi.LookupRouteVersion(method, path); ok {
+			minimumRelease = rv.MinimumRelease
+			minimumChart = rv.MinimumChart
+		}
+	}
 	return &EndpointUnavailableError{
 		Method:         method,
 		Path:           path,
@@ -133,4 +146,43 @@ func unavailableIfNotFound(err error, method, path, minimumRelease, minimumChart
 		MinimumChart:   minimumChart,
 		BackendVersion: BackendVersionFromError(err),
 	}
+}
+
+// CheckOpenAPIResponse validates the HTTP status code of an oapi-codegen
+// *WithResponse result, turning unexpected statuses into an *APIError (or an
+// *EndpointUnavailableError when a known route returns a missing-route 404)
+// with any context-attached secrets automatically redacted.
+func CheckOpenAPIResponse(ctx context.Context, method, routePath string, resp *http.Response, body []byte, expectedStatus ...int) error {
+	if resp == nil {
+		return errors.New("empty HTTP response")
+	}
+	if slices.Contains(expectedStatus, resp.StatusCode) {
+		return nil
+	}
+	msg := string(body)
+	if len(body) > maxErrorBodySize {
+		msg = string(body[:maxErrorBodySize]) + truncatedSuffix
+	}
+	version := strings.TrimSpace(resp.Header.Get("Logfire-Version"))
+	if !releaseVersionPattern.MatchString(version) {
+		version = ""
+	}
+	var err error = &APIError{
+		StatusCode:     resp.StatusCode,
+		Message:        msg,
+		BackendVersion: version,
+	}
+	err = redactError(ctx, err)
+	if isMissingRouteNotFound(err) {
+		if rv, ok := openapi.LookupRouteVersion(method, routePath); ok {
+			return &EndpointUnavailableError{
+				Method:         method,
+				Path:           routePath,
+				MinimumRelease: rv.MinimumRelease,
+				MinimumChart:   rv.MinimumChart,
+				BackendVersion: BackendVersionFromError(err),
+			}
+		}
+	}
+	return err
 }

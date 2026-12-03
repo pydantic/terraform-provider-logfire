@@ -7,16 +7,19 @@ set -euo pipefail
 # Syncs openapi/api.json and openapi/source.json from a Logfire production release.
 #
 # Usage:
-#   scripts/sync-openapi.sh                       # Fetch from production Logfire US (/api/openapi.json)
-#   scripts/sync-openapi.sh --url <openapi-url>   # Fetch from a specific public OpenAPI URL
-#   scripts/sync-openapi.sh --tag vYYYY-MM-DD.NN  # Fetch from pydantic/platform at a production release tag (requires gh)
+#   scripts/sync-openapi.sh                                     # Fetch from production Logfire US (/api/openapi.json)
+#   scripts/sync-openapi.sh --url <openapi-url>                 # Fetch from a specific public OpenAPI URL
+#   scripts/sync-openapi.sh --tag vYYYY-MM-DD.NN                # Fetch from pydantic/platform at a production release tag (requires gh)
+#   scripts/sync-openapi.sh --preserve-route-versions <file>    # Preserve earlier first-seen route versions from a pending sync branch
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_SPEC="$REPO_ROOT/openapi/api.json"
 OUT_SOURCE="$REPO_ROOT/openapi/source.json"
+OUT_ROUTE_VERSIONS="$REPO_ROOT/internal/client/openapi/route_versions.json"
 DEFAULT_URL="https://logfire-us.pydantic.dev/api/openapi.json"
 SOURCE_URL=""
 PLATFORM_TAG=""
+PRESERVE_ROUTE_VERSIONS=""
 PLATFORM_SPEC_PATH="src/services/logfire-backend/logfire_backend/tests/openapi/api.json"
 
 while [[ $# -gt 0 ]]; do
@@ -31,8 +34,13 @@ while [[ $# -gt 0 ]]; do
       PLATFORM_TAG="$2"
       shift 2
       ;;
+    --preserve-route-versions)
+      [[ $# -ge 2 ]] || { echo "--preserve-route-versions requires a value" >&2; exit 1; }
+      PRESERVE_ROUTE_VERSIONS="$2"
+      shift 2
+      ;;
     -h|--help)
-      sed -n '6,12p' "$0"
+      sed -n '6,13p' "$0"
       exit 0
       ;;
     *)
@@ -82,16 +90,32 @@ else
 fi
 
 mkdir -p "$REPO_ROOT/openapi"
-python3 - "$RAW_SPEC" "$OUT_SPEC" "$OUT_SOURCE" "$SOURCE_LABEL" "$RELEASE_TAG" "$API_VERSION" <<'PY'
+python3 - "$RAW_SPEC" "$OUT_SPEC" "$OUT_SOURCE" "$OUT_ROUTE_VERSIONS" "$SOURCE_LABEL" "$RELEASE_TAG" "$API_VERSION" "$PRESERVE_ROUTE_VERSIONS" <<'PY'
 import json
+import os
+import re
 import sys
 
-raw_path, out_spec, out_source, source_label, release_tag, api_version = sys.argv[1:7]
+(
+    raw_path,
+    out_spec,
+    out_source,
+    out_route_versions,
+    source_label,
+    release_tag,
+    api_version,
+    preserve_route_versions,
+) = sys.argv[1:9]
 with open(raw_path, "r", encoding="utf-8") as f:
     spec = json.load(f)
 
 if not isinstance(spec, dict) or not spec.get("openapi") or not spec.get("paths"):
     raise SystemExit("Downloaded file does not look like a valid OpenAPI specification")
+
+prev_spec_paths = {}
+if os.path.exists(out_spec):
+    with open(out_spec, "r", encoding="utf-8") as f:
+        prev_spec_paths = json.load(f).get("paths", {})
 
 with open(out_spec, "w", encoding="utf-8") as f:
     json.dump(spec, f, indent=2, ensure_ascii=False)
@@ -107,6 +131,70 @@ if api_version:
 with open(out_source, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2, ensure_ascii=False)
     f.write("\n")
+
+# Record the first-seen release_tag for newly added non-deprecated collection/singleton
+# /vN/* routes in route_versions.json so missing-route 404s on older self-hosted
+# deployments automatically surface an accurate upgrade floor. Only runs when a prior
+# openapi/api.json exists so bootstrapping never stamps historical routes.
+if prev_spec_paths and os.path.exists(out_route_versions):
+    with open(out_route_versions, "r", encoding="utf-8") as f:
+        route_versions = json.load(f)
+    pending_route_versions = {}
+    if preserve_route_versions:
+        with open(preserve_route_versions, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                pending_route_versions = loaded
+
+    def parse_release_tag(tag):
+        m = re.match(r"^v(\d{4}-\d{2}-\d{2})\.(\d+)$", tag or "")
+        return (m.group(1), int(m.group(2))) if m else None
+
+    current_parsed = parse_release_tag(release_tag)
+    versioned_re = re.compile(r"^/v[0-9]+/")
+    item_param_re = re.compile(r"/\{[^/]+\}/?$")
+    changed = False
+    for path, methods in spec.get("paths", {}).items():
+        if not versioned_re.match(path) or item_param_re.search(path):
+            continue
+        prev_methods_lower = {k.lower() for k in prev_spec_paths.get(path, {})}
+        for method, op in methods.items():
+            m_lower = method.lower()
+            m = method.upper()
+            if m not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                continue
+            if not isinstance(op, dict) or op.get("deprecated"):
+                continue
+            key = f"{m} /api{path}"
+            if key not in route_versions and m_lower not in prev_methods_lower:
+                pending_entry = pending_route_versions.get(key)
+                pending_min = (
+                    pending_entry.get("minimum_release")
+                    if isinstance(pending_entry, dict)
+                    else None
+                )
+                pending_parsed = parse_release_tag(pending_min) if isinstance(pending_min, str) else None
+                if (
+                    isinstance(pending_entry, dict)
+                    and isinstance(pending_min, str)
+                    and pending_min
+                    and (
+                        pending_parsed is None
+                        or current_parsed is None
+                        or pending_parsed <= current_parsed
+                    )
+                ):
+                    route_versions[key] = pending_entry
+                else:
+                    route_versions[key] = {"minimum_release": release_tag}
+                changed = True
+    if changed:
+        sorted_versions = dict(
+            sorted(route_versions.items(), key=lambda kv: (kv[0].split(" ", 1)[1], kv[0].split(" ", 1)[0]))
+        )
+        with open(out_route_versions, "w", encoding="utf-8") as f:
+            json.dump(sorted_versions, f, indent=2, ensure_ascii=False)
+            f.write("\n")
 PY
 
 echo "Synced openapi/api.json for Logfire release $RELEASE_TAG"

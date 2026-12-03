@@ -92,9 +92,10 @@ func guardrailConnectionUpdateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (o
 // not idempotent. Logfire tests an enabled connection first and answers 422 if
 // the test fails.
 func (c *APIClient) CreateGatewayGuardrailConnection(ctx context.Context, in GatewayGuardrailConnectionCreate) (*GatewayGuardrailConnectionRead, error) {
+	ctx = WithRedactedSecrets(ctx, in.Auth.Token)
 	auth, err := guardrailConnectionCreateAuthToOpenAPI(in.Auth)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
 	timeoutMS := in.TimeoutMS
 	enabled := in.Enabled
@@ -110,7 +111,7 @@ func (c *APIClient) CreateGatewayGuardrailConnection(ctx context.Context, in Gat
 		return openapi.NewCreateGatewayGuardrailConnectionV1GatewayGuardrailConnectionsPostRequest(server, body)
 	}, http.StatusCreated)
 	if err != nil {
-		return nil, unavailableIfNotFound(redactSecrets(err, in.Auth.Token), http.MethodPost, gatewayGuardrailConnectionsPath, gatewayGuardrailsMinimumRelease, "")
+		return nil, unavailableIfNotFound(err, http.MethodPost, gatewayGuardrailConnectionsPath, gatewayGuardrailsMinimumRelease, "")
 	}
 	return out, nil
 }
@@ -143,6 +144,10 @@ func (c *APIClient) FindGatewayGuardrailConnectionByName(ctx context.Context, na
 // So the caller passes the tokens that it knows as storedTokens, and the
 // client removes them and the token of the patch from an error.
 func (c *APIClient) UpdateGatewayGuardrailConnection(ctx context.Context, id string, in GatewayGuardrailConnectionUpdate, storedTokens ...*string) (*GatewayGuardrailConnectionRead, error) {
+	if in.Auth != nil {
+		storedTokens = append(storedTokens, in.Auth.Token)
+	}
+	ctx = WithRedactedSecrets(ctx, storedTokens...)
 	body := openapi.GuardrailConnectionUpdate{
 		Name:      in.Name,
 		BaseUrl:   in.BaseURL,
@@ -152,18 +157,13 @@ func (c *APIClient) UpdateGatewayGuardrailConnection(ctx context.Context, id str
 	if in.Auth != nil {
 		auth, err := guardrailConnectionUpdateAuthToOpenAPI(*in.Auth)
 		if err != nil {
-			return nil, err
+			return nil, redactError(ctx, err)
 		}
 		body.Auth = &auth
-		storedTokens = append(storedTokens, in.Auth.Token)
 	}
-	out, err := callOpenAPI[GatewayGuardrailConnectionRead](ctx, c, func(server string) (*http.Request, error) {
+	return callOpenAPI[GatewayGuardrailConnectionRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewUpdateGatewayGuardrailConnectionV1GatewayGuardrailConnectionsConnectionIdPatchRequest(server, id, body)
 	})
-	if err != nil {
-		return nil, redactSecrets(err, storedTokens...)
-	}
-	return out, nil
 }
 
 // DeleteGatewayGuardrailConnection idempotently deletes a connection. Logfire

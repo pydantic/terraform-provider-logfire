@@ -5,11 +5,51 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 )
+
+type redactedSecretsContextKey struct{}
+
+// WithRedactedSecrets attaches write-only secret values (copied by value) to
+// ctx so any API or transport error returned from requests using ctx
+// automatically scrubs them.
+func WithRedactedSecrets(ctx context.Context, secrets ...*string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var collected []string
+	if existing, ok := ctx.Value(redactedSecretsContextKey{}).([]string); ok {
+		collected = append(collected, existing...)
+	}
+	for _, s := range secrets {
+		if s != nil && *s != "" {
+			collected = append(collected, *s)
+		}
+	}
+	if len(collected) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, redactedSecretsContextKey{}, collected)
+}
+
+func redactError(ctx context.Context, err error) error {
+	if err == nil || ctx == nil {
+		return err
+	}
+	values, _ := ctx.Value(redactedSecretsContextKey{}).([]string)
+	if len(values) == 0 {
+		return err
+	}
+	ptrs := make([]*string, len(values))
+	for i := range values {
+		ptrs[i] = &values[i]
+	}
+	return redactSecrets(err, ptrs...)
+}
 
 // redactSecrets removes write-only secrets from an error. An upstream error
 // body can repeat the request, so a secret can appear in the API error text.

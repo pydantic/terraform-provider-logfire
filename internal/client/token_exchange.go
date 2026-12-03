@@ -51,8 +51,8 @@ const (
 	tokenExchangeMinimumRelease = "v2026-06-25.01"
 
 	// flightTimeout bounds an exchange that concurrent requests share. It
-	// covers fallback retries (without expires_in or delegated scopes) and the
-	// rate limiter's wait.
+	// covers fallback retries (without expires_in or delegated scopes) and
+	// transient retries.
 	flightTimeout = 3 * defaultRequestTimeout
 
 	// tokenExpiryMargin shaves the cached credential's validity so a token is
@@ -116,6 +116,15 @@ func (e *UnknownOrganizationError) Error() string {
 
 func (e *UnknownOrganizationError) Unwrap() error { return e.Err }
 
+// tokenExchangeError marks non-OAuth errors originating from postTokenExchange
+// so an outer APIClient.send call does not double-wrap them with "execute request:".
+type tokenExchangeError struct {
+	err error
+}
+
+func (e *tokenExchangeError) Error() string { return e.err.Error() }
+func (e *tokenExchangeError) Unwrap() error { return e.err }
+
 type orgTokenEntry struct {
 	token   string
 	expires time.Time
@@ -134,8 +143,8 @@ type tokenExchangeResponse struct {
 //
 // Concurrent requests for one organization share one exchange. The exchange
 // runs on a context that cancellation of the first request does not end, and
-// without a create's "no automatic retries" marker, because every waiting
-// request depends on it. The cache lock is never held across the exchange.
+// with idempotent POST retries enabled, because every waiting request depends
+// on it. The cache lock is never held across the exchange.
 func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejected string) (string, error) {
 	cached := func() (string, bool) {
 		c.shared.tokenMu.Lock()
@@ -151,9 +160,7 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 		if token, ok := cached(); ok {
 			return token, nil
 		}
-		detached := context.WithoutCancel(ctx)
-		detached = context.WithValue(
-			detached, disableAutomaticRetriesContextKey{}, false)
+		detached := WithIdempotentRetry(context.WithoutCancel(ctx))
 		detached, cancel := context.WithTimeout(detached, flightTimeout)
 		defer cancel()
 
@@ -228,7 +235,7 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 			return "", err
 		}
 		if out.AccessToken == "" {
-			return "", errors.New("token exchange returned no access token")
+			return "", &tokenExchangeError{err: errors.New("token exchange returned no access token")}
 		}
 
 		valid := time.Duration(out.ExpiresIn) * time.Second
@@ -258,12 +265,11 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 }
 
 // postTokenExchange posts a form-encoded body and decodes a JSON response,
-// sharing the transport chain (rate limiting, retries) with doJSON. No
-// Authorization header is set: the token endpoint authenticates through the
-// request body. It uses the generated request builder with raw form bytes
-// because the public OpenAPI schema for /oauth/token omits the RFC 8693
-// token-exchange form fields (subject_token, subject_token_type, audience,
-// expires_in).
+// sharing the retry transport with doJSON. No Authorization header is set: the
+// token endpoint authenticates through the request body. It uses the generated
+// request builder with raw form bytes because the public OpenAPI schema for
+// /oauth/token omits the RFC 8693 token-exchange form fields (subject_token,
+// subject_token_type, audience, expires_in).
 //
 // A failed answer with the RFC 6749 flat envelope becomes an OAuthTokenError. A
 // 404 without it means the instance does not serve the exchange. Any other
@@ -275,7 +281,7 @@ func (c *APIClient) postTokenExchange(ctx context.Context, form url.Values, out 
 	req, err := openapi.NewOauthTokenOauthTokenPostRequestWithBody(
 		c.openapiServer(), nil, "application/x-www-form-urlencoded", body)
 	if err != nil {
-		return err
+		return &tokenExchangeError{err: err}
 	}
 	req = req.WithContext(ctx)
 
@@ -302,61 +308,18 @@ func (c *APIClient) postTokenExchange(ctx context.Context, form url.Values, out 
 				BackendVersion: apiErr.BackendVersion,
 			}
 		}
-		return fmt.Errorf("token exchange failed: %s", apiErr.Error())
+		return &tokenExchangeError{err: fmt.Errorf("token exchange failed: %s", apiErr.Error())}
 	}
 	if err != nil {
-		return err
+		return &tokenExchangeError{err: err}
 	}
 	defer drainResponse(resp)
 
 	err = json.NewDecoder(resp.Body).Decode(out)
 	if err != nil && err != io.EOF {
-		return fmt.Errorf("decode response: %w", err)
+		return &tokenExchangeError{err: fmt.Errorf("decode response: %w", err)}
 	}
 	return nil
-}
-
-// withOrganizationContextRequest runs a prepared request with a valid token
-// for orgName, retrying once with a fresh exchange when the server rejects the
-// token with 401.
-func (c *APIClient) withOrganizationContextRequest(
-	ctx context.Context,
-	orgName string,
-	firstReq *http.Request,
-	build func(context.Context) (*http.Request, error),
-	expectedStatus ...int,
-) (*http.Response, error) {
-	orgCtx := withRateLimitScope(ctx, "org:"+strings.ToLower(orgName))
-	token, err := c.organizationContextToken(orgCtx, orgName, "")
-	if err != nil {
-		return nil, err
-	}
-	sendAttempt := func(req *http.Request, tok string) (*http.Response, error) {
-		req = req.WithContext(orgCtx)
-		if tok != "" {
-			req.Header.Set("Authorization", "Bearer "+tok)
-		}
-		return c.send(req, expectedStatus...)
-	}
-	if firstReq == nil {
-		firstReq, err = build(orgCtx)
-		if err != nil {
-			return nil, err
-		}
-	}
-	resp, err := sendAttempt(firstReq, token)
-	if err == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
-		return resp, err
-	}
-	token, err = c.organizationContextToken(orgCtx, orgName, token)
-	if err != nil {
-		return nil, err
-	}
-	retryReq, err := build(orgCtx)
-	if err != nil {
-		return nil, err
-	}
-	return sendAttempt(retryReq, token)
 }
 
 // GetOrganizationContext reads the organization named orgName through the
