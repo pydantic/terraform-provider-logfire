@@ -120,7 +120,7 @@ func (r *GatewayOptimizationRuleResource) Delete(ctx context.Context, req resour
 	if missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	if err := r.client.DeleteGatewayOptimizationRule(ctx, state.ID.ValueString()); err != nil {
+	if err := r.client.DeleteGatewayOptimizationRule(ctx, state.ID.ValueString()); err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway optimization rule failed", err.Error())
 	}
 }

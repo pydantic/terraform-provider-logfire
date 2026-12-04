@@ -26,10 +26,28 @@ cannot reach.
 `make generate` refreshes the Terraform Registry docs in `docs/`. Commit those
 docs whenever schema, examples, descriptions, or validators change.
 
-## API Changes
+## API Changes & Adding a New Resource
 
-For API-backed changes, keep the API models, Terraform schema, docs, validators,
-and tests in sync.
+Public API DTOs, request builders, and `*openapi.ClientWithResponses` methods are generated from `openapi/api.json` (tracked with `openapi/source.json`) into `internal/client/openapi/client.gen.go`:
+
+```bash
+./scripts/sync-openapi.sh   # fetch latest production OpenAPI snapshot and update route_versions.json
+make generate-openapi       # regenerate internal/client/openapi/client.gen.go via oapi-codegen
+```
+
+For API-backed changes, keep the OpenAPI snapshot, Terraform schema, docs, validators, and tests in sync. Standard CRUD resources should follow these conventions (enforced by `TestOpenAPI*`, `TestEmptyIDMakesNoRequests`, `TestDeleteNotFoundSucceeds`, and `TestSchemaConventions`):
+
+1. **Client layer:** Call `r.client.OpenAPI()` (`*openapi.ClientWithResponses`) directly from `internal/provider/` together with `logclient.CheckOpenAPIResponse` and `logclient.WithRedactedSecrets(ctx, ...)`. Only add a wrapper in `internal/client/` when a resource needs non-trivial pagination, custom media types, or complex discriminated-union conversion.
+2. **Schema:** Embed `configured`. Use `Attributes` only (no `Blocks`). Give `id` `Computed: true` + `stringplanmodifier.UseStateForUnknown()`, immutable create-only identifiers (`project_id`, immutable slugs/kinds) `RequiresReplace()`, and immutable timestamps `UseStateForUnknown()`. Avoid `ModifyPlan` and private state unless strictly required.
+3. **Defaults & nullability:** Static API defaults use `Optional: true, Computed: true` + a static `Default`; nullable fields without defaults use `Optional: true` only. Do not invent "omit = leave unmanaged" state-merging (`lifecycle { ignore_changes }` handles that). Use `nullable.go` helpers consistently and never silently trim user config.
+4. **Validation:** Prefer static OpenAPI-derivable validators (`OneOf`, `LengthBetween`, `Between`, `RegexMatches`) and let the backend return `400`/`422` for domain and cross-field rules. Only duplicate checks in CRUD to prevent panics or silent state corruption (e.g. for Upjet callers that bypass config validators).
+5. **CRUD & Upjet safety:**
+   - `Create`: `POST` requests do not auto-retry on 5xx/network errors by default (only on `429` with `X-RateLimit-Resource: public_api`); use `logclient.WithIdempotentRetry(ctx)` only for genuinely idempotent `POST` routes.
+   - `Read`: If `state.ID.ValueString() == ""`, call `resp.State.RemoveResource(ctx)` with zero API calls. Treat `404` (and `projectMissing(...)` for every project-scoped resource) as `RemoveResource`.
+   - `Update` / `Delete`: Guard with `missingID(state.ID, &resp.Diagnostics)`. Always treat `404` (and `projectMissing(...)` on project-scoped resources) as success in `Delete` (except singleton `PATCH`/`PUT` resets, where a `404` on an existing scope indicates an older self-hosted instance).
+6. **Canonical import IDs (`/` separator, zero API calls):** Implement `ResourceWithImportState` using `<id>` (org-scoped), `<project_id>/<id>` (project-scoped), `<project_id>/<parent_id>/<id>` (nested child), `<slug>` (natural key), or `"organization"`/`"instance"`/`<project_id>` (singleton). Set attributes only and let Terraform's post-import `Read` verify existence and populate state.
+7. **Secrets & self-hosted versions:** Always set `Sensitive: true` on secret/credential attributes and pass write-only secrets through `logclient.WithRedactedSecrets(ctx, ...)`. Rely on `internal/client/openapi/route_versions.json` (auto-updated by `scripts/sync-openapi.sh`) and `CheckOpenAPIResponse` for self-hosted minimum-release 404 hints.
+8. **Docs & tests:** Rely on `make generate` (`tfplugindocs`) + `examples/resources/` rather than hand-maintained `templates/resources/*.md.tmpl`. Add a local `<resource>_lifecycle_test.go` covering Create, No-op plan, Update/Replace, Drift, Import (`ImportStateVerify: true`), 404 Read removal, and Delete.
 
 Acceptance tests use real Logfire resources:
 

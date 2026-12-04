@@ -174,9 +174,10 @@ func (r *FrontendApplicationTokenResource) Read(ctx context.Context, req resourc
 		resp.State.RemoveResource(ctx)
 		return
 	}
+	projectID := state.ProjectID.ValueString()
 	tokens, err := r.client.ListFrontendApplicationTokens(ctx,
-		state.ProjectID.ValueString(), state.ApplicationID.ValueString())
-	if logclient.IsNotFoundError(err) {
+		projectID, state.ApplicationID.ValueString())
+	if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectID, err) {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -226,14 +227,15 @@ func (r *FrontendApplicationTokenResource) Delete(ctx context.Context, req resou
 	if !shouldRevokeFrontendApplicationToken(state.RevokeOnDestroy) {
 		return
 	}
-	err := r.client.RevokeFrontendApplicationToken(ctx, state.ProjectID.ValueString(),
+	projectID := state.ProjectID.ValueString()
+	err := r.client.RevokeFrontendApplicationToken(ctx, projectID,
 		state.ApplicationID.ValueString(), state.ID.ValueString())
 	if logclient.IsConflictError(err) {
 		resp.Diagnostics.AddError(
 			"Cannot revoke the last frontend application token",
 			"Set revoke_on_destroy to false and apply that change before destroying the token resource with its application. Application deletion revokes all attached tokens. API response: "+err.Error(),
 		)
-	} else if err != nil && !logclient.IsNotFoundError(err) {
+	} else if err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, projectID, err) {
 		resp.Diagnostics.AddError("Revoke frontend application token failed", err.Error())
 	}
 }

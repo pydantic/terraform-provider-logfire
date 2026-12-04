@@ -325,10 +325,41 @@ func channelUpdateConfigToOpenAPI(cfg any) (openapi.ChannelUpdate_Config, error)
 	}
 }
 
+func channelConfigSecrets(cfg any) []*string {
+	switch v := cfg.(type) {
+	case WebhookConfig:
+		return []*string{v.URL}
+	case *WebhookConfig:
+		if v != nil {
+			return []*string{v.URL}
+		}
+	case OpsgenieConfig:
+		return []*string{v.AuthKey}
+	case *OpsgenieConfig:
+		if v != nil {
+			return []*string{v.AuthKey}
+		}
+	case PagerdutyConfig:
+		return []*string{v.RoutingKey}
+	case *PagerdutyConfig:
+		if v != nil {
+			return []*string{v.RoutingKey}
+		}
+	case ChannelConfig:
+		return []*string{v.URL, v.AuthKey, v.RoutingKey}
+	case *ChannelConfig:
+		if v != nil {
+			return []*string{v.URL, v.AuthKey, v.RoutingKey}
+		}
+	}
+	return nil
+}
+
 func (c *APIClient) CreateChannel(ctx context.Context, in ChannelCreate) (*ChannelRead, error) {
+	ctx = WithRedactedSecrets(ctx, channelConfigSecrets(in.Config)...)
 	cfg, err := channelCreateConfigToOpenAPI(in.Config)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
 	body := openapi.ChannelCreate{
 		Label:  in.Label,
@@ -342,7 +373,7 @@ func (c *APIClient) CreateChannel(ctx context.Context, in ChannelCreate) (*Chann
 	}
 	read, err := channelReadFromOpenAPI(*out)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
 	return &read, nil
 }
@@ -378,6 +409,7 @@ func (c *APIClient) GetChannel(ctx context.Context, id string) (*ChannelRead, er
 }
 
 func (c *APIClient) UpdateChannel(ctx context.Context, id string, in ChannelUpdate) (*ChannelRead, error) {
+	ctx = WithRedactedSecrets(ctx, channelConfigSecrets(in.Config)...)
 	body := openapi.ChannelUpdate{
 		Label:  nullableFromTriState(in.Label, identity[string]),
 		Active: nullableFromTriState(in.Active, identity[bool]),
@@ -385,7 +417,7 @@ func (c *APIClient) UpdateChannel(ctx context.Context, id string, in ChannelUpda
 	if in.Config != nil {
 		cfg, err := channelUpdateConfigToOpenAPI(in.Config)
 		if err != nil {
-			return nil, err
+			return nil, redactError(ctx, err)
 		}
 		body.Config = nullable.NewNullableWithValue(cfg)
 	}
@@ -397,7 +429,7 @@ func (c *APIClient) UpdateChannel(ctx context.Context, id string, in ChannelUpda
 	}
 	read, err := channelReadFromOpenAPI(*out)
 	if err != nil {
-		return nil, err
+		return nil, redactError(ctx, err)
 	}
 	return &read, nil
 }

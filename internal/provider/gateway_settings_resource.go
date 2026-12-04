@@ -64,6 +64,10 @@ func (r *GatewaySettingsResource) Read(ctx context.Context, req resource.ReadReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if state.ID.ValueString() == "" {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	out, err := r.client.GetGatewaySettings(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Read Gateway settings failed", err.Error())
@@ -75,12 +79,22 @@ func (r *GatewaySettingsResource) Read(ctx context.Context, req resource.ReadReq
 }
 
 func (r *GatewaySettingsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var state GatewaySettingsResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Update")
 }
 
 // Delete switches the AI Gateway off, returning the organization to its default
 // state before Terraform removes the resource from state.
 func (r *GatewaySettingsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state GatewaySettingsResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
+		return
+	}
 	_, err := r.client.UpdateGatewaySettings(ctx, logclient.GatewaySettings{Enabled: false})
 	if err != nil {
 		resp.Diagnostics.AddError("Delete Gateway settings failed", err.Error())

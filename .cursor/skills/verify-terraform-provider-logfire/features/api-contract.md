@@ -18,9 +18,19 @@ A running instance serves it at `/api/openapi.json`.
 
 ## Driving it with Git and the existing checks
 
-Preconditions: Launch is complete. Set `PLATFORM_REPO` to the relevant platform
-checkout and `PLATFORM_REV` to the revision selected for this task's compatibility
-claim. This recipe records that selection. It does not define a provider-wide pin.
+The repository checks in a snapshot of production Logfire's public OpenAPI schema
+at `openapi/api.json` (with provenance in `openapi/source.json`), generates
+`internal/client/openapi/client.gen.go` via `make generate-openapi`, and tracks
+minimum self-hosted route releases in `internal/client/openapi/route_versions.json`.
+Start by running the contract suite against the checked-in snapshot:
+
+```bash
+go test -v ./internal/client -run '^TestOpenAPI'
+```
+
+When verifying against an unreleased or specific platform revision, set
+`PLATFORM_REPO` to the relevant platform checkout and `PLATFORM_REV` to the
+target revision and compare its `api.json` with `openapi/api.json`:
 
 ```bash
 : "${PLATFORM_REPO:?Select the platform checkout}"
@@ -34,17 +44,20 @@ shasum -a 256 "$RUN_DIR/evidence/api.json" > "$RUN_DIR/evidence/api.sha256" || e
 
 Read the affected operations and referenced component schemas. The schema's
 `servers` prefix is `/api`. For resource paths such as `/v1/projects/`, the Go
-client uses `/api/v1/projects/`. Compare them with `internal/client/`, the affected
-provider resource, and existing request and lifecycle test fixtures. Record the methods, fields,
-scopes, and resource actions checked. `info.version` does not identify a platform release.
+client uses `/api/v1/projects/`. Compare them with `internal/client/` (or direct
+`r.client.OpenAPI()` calls in `internal/provider/`), the affected provider
+resource, and existing request and lifecycle test fixtures. Record the methods,
+fields, scopes, and resource actions checked. `info.version` does not identify a
+platform release.
 
 Use the [shared Drive checks](../SKILL.md#drive). Review the generated
 documentation diff.
 
 ## Gotchas
 
-- The client models are handwritten. The provider has no API client generator or provider-wide platform version pin.
-- `make generate` uses the Go provider schema through `tfplugindocs`. It does not compare Go models with platform OpenAPI.
-- The client tests do not validate against OpenAPI. Compare affected request and response fixtures with the selected schema. Local lifecycle tests provide separate behavior evidence.
+- `openapi/api.json` is synced from production Logfire releases (`scripts/sync-openapi.sh`); unreleased platform changes will differ until released and synced.
+- `make generate-openapi` regenerates `internal/client/openapi/client.gen.go` via `oapi-codegen`, and `TestOpenAPI*` validates request builders, client/provider coverage, required-nullable fields, and `route_versions.json`.
+- `make generate` uses the Go provider schema through `tfplugindocs` to refresh `docs/`.
+- Local lifecycle tests use temporary HTTP mocks rather than a live Logfire server; compare affected mock fixtures with `openapi/api.json` when changing payloads.
 - Schema shape does not prove route availability, authorization, or applied fields. `TestSloDeliveryOnOlderLogfire` checks backends that accept but ignore `alerts`.
 - An untracked schema copy without a known source revision cannot establish release compatibility. Record the gap and continue the local checks.

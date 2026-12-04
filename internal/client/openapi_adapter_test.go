@@ -593,3 +593,69 @@ func TestRetryingTransportPostDefaultsAndOptIn(t *testing.T) {
 		}
 	})
 }
+
+func TestChannelMutationsRedactSecretsInErrors(t *testing.T) {
+	t.Parallel()
+	const (
+		webhookURL = "https://hooks.example.com/services/T000/B000/SUPERSECRETWEBHOOK"
+		opsKey     = "opsgenie-secret-key-12345"
+		pdKey      = "pagerduty-routing-secret-67890"
+	)
+	cases := []struct {
+		name   string
+		cfg    any
+		secret string
+	}{
+		{"webhook value", WebhookConfig{ChannelConfigBase: ChannelConfigBase{Type: "webhook"}, Format: new("auto"), URL: new(webhookURL)}, webhookURL},
+		{"webhook ptr", &WebhookConfig{ChannelConfigBase: ChannelConfigBase{Type: "webhook"}, Format: new("auto"), URL: new(webhookURL)}, webhookURL},
+		{"opsgenie value", OpsgenieConfig{ChannelConfigBase: ChannelConfigBase{Type: "opsgenie"}, AuthKey: new(opsKey)}, opsKey},
+		{"opsgenie ptr", &OpsgenieConfig{ChannelConfigBase: ChannelConfigBase{Type: "opsgenie"}, AuthKey: new(opsKey)}, opsKey},
+		{"pagerduty value", PagerdutyConfig{ChannelConfigBase: ChannelConfigBase{Type: "pagerduty"}, RoutingKey: new(pdKey)}, pdKey},
+		{"pagerduty ptr", &PagerdutyConfig{ChannelConfigBase: ChannelConfigBase{Type: "pagerduty"}, RoutingKey: new(pdKey)}, pdKey},
+		{"channel config value", ChannelConfig{Type: "webhook", Format: new("auto"), URL: new(webhookURL)}, webhookURL},
+		{"channel config ptr", &ChannelConfig{Type: "opsgenie", AuthKey: new(opsKey)}, opsKey},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"detail":"invalid credential ` + tc.secret + `"}`))
+			})
+			for _, op := range []struct {
+				name string
+				run  func() error
+			}{
+				{"CreateChannel", func() error {
+					_, err := c.CreateChannel(t.Context(), ChannelCreate{Label: "ch", Config: tc.cfg})
+					return err
+				}},
+				{"UpdateChannel", func() error {
+					_, err := c.UpdateChannel(t.Context(), "ch-1", ChannelUpdate{Config: tc.cfg})
+					return err
+				}},
+			} {
+				err := op.run()
+				if err == nil {
+					t.Fatalf("%s unexpectedly succeeded", op.name)
+				}
+				if strings.Contains(err.Error(), tc.secret) {
+					t.Fatalf("%s error leaked secret %q: %v", op.name, tc.secret, err)
+				}
+				if !strings.Contains(err.Error(), "<redacted>") {
+					t.Fatalf("%s error missing <redacted> placeholder: %v", op.name, err)
+				}
+			}
+		})
+	}
+
+	t.Run("nil pointer configs do not panic", func(t *testing.T) {
+		t.Parallel()
+		for _, cfg := range []any{(*WebhookConfig)(nil), (*OpsgenieConfig)(nil), (*PagerdutyConfig)(nil), (*ChannelConfig)(nil)} {
+			if got := channelConfigSecrets(cfg); got != nil {
+				t.Fatalf("channelConfigSecrets(%T(nil)) = %v, want nil", cfg, got)
+			}
+		}
+	})
+}
