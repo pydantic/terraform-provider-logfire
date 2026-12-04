@@ -20,11 +20,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // gatewayOrganizationSpendingLimitsID is the fixed ID of the organization
 // resource, because an organization has exactly one set of spending limits.
-const gatewayOrganizationSpendingLimitsID = "organization"
+const (
+	gatewayOrganizationSpendingLimitsID    = "organization"
+	gatewayOrganizationSpendingLimitsRoute = "/api/v1/gateway/spending-limits/"
+	gatewayProjectSpendingLimitsRoute      = "/api/v1/gateway/spending-limits/projects/{project_id}/"
+)
 
 // gatewaySpendingLimitMaxUSD is the largest limit that the API accepts.
 const gatewaySpendingLimitMaxUSD = 500_000_000
@@ -57,15 +62,15 @@ func gatewaySpendingLimitsWindowAttributes() map[string]schema.Attribute {
 	}
 }
 
-func (m *GatewaySpendingLimitsWindows) apiLimits() logclient.GatewaySpendingLimitsPatch {
-	return logclient.GatewaySpendingLimitsPatch{
+func (m *GatewaySpendingLimitsWindows) apiLimits() openapi.GatewaySpendingLimitsPatch {
+	return openapi.GatewaySpendingLimitsPatch{
 		DailyUsd:   clearedNullableInt64(m.DailyUSD),
 		WeeklyUsd:  clearedNullableInt64(m.WeeklyUSD),
 		MonthlyUsd: clearedNullableInt64(m.MonthlyUSD),
 	}
 }
 
-func (m *GatewaySpendingLimitsWindows) refresh(out *logclient.GatewaySpendingLimitsRead) {
+func (m *GatewaySpendingLimitsWindows) refresh(out *openapi.GatewaySpendingLimitsRead) {
 	m.DailyUSD = nullableInt64Value(out.DailyUsd)
 	m.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
 	m.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
@@ -116,10 +121,11 @@ func (r *GatewaySpendingLimitsResource) Read(ctx context.Context, req resource.R
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	out, err := r.client.GetGatewayOrganizationSpendingLimits(ctx)
+	rawResp, err := r.client.OpenAPI().GetOrganizationSpendingLimitsV1GatewaySpendingLimitsGet(ctx)
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
+		ctx, http.MethodGet, gatewayOrganizationSpendingLimitsRoute, rawResp, err, http.StatusOK)
 	if err != nil {
-		resp.Diagnostics.AddError("Read Gateway spending limits failed",
-			err.Error())
+		resp.Diagnostics.AddError("Read Gateway spending limits failed", err.Error())
 		return
 	}
 	state.ID = types.StringValue(gatewayOrganizationSpendingLimitsID)
@@ -143,9 +149,10 @@ func (r *GatewaySpendingLimitsResource) Delete(ctx context.Context, req resource
 	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	_, err := r.client.SetGatewayOrganizationSpendingLimits(ctx,
-		(&GatewaySpendingLimitsWindows{}).apiLimits())
-	if err != nil {
+	rawResp, err := r.client.OpenAPI().UpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatch(
+		ctx, (&GatewaySpendingLimitsWindows{}).apiLimits())
+	if err := logclient.CheckOpenAPIResponse(ctx, http.MethodPatch,
+		gatewayOrganizationSpendingLimitsRoute, rawResp, err, http.StatusOK); err != nil {
 		resp.Diagnostics.AddError("Delete Gateway spending limits failed",
 			err.Error())
 	}
@@ -169,8 +176,10 @@ func (r *GatewaySpendingLimitsResource) apply(ctx context.Context, plan tfsdk.Pl
 	if diags.HasError() {
 		return
 	}
-	out, err := r.client.SetGatewayOrganizationSpendingLimits(ctx,
-		model.apiLimits())
+	rawResp, err := r.client.OpenAPI().UpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatch(
+		ctx, model.apiLimits())
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
+		ctx, http.MethodPatch, gatewayOrganizationSpendingLimitsRoute, rawResp, err, http.StatusOK)
 	if err != nil {
 		diags.AddError(action+" Gateway spending limits failed", err.Error())
 		return
@@ -235,7 +244,9 @@ func (r *GatewayProjectSpendingLimitsResource) Read(ctx context.Context, req res
 		return
 	}
 	projectID := state.ProjectID.ValueString()
-	out, err := r.client.GetGatewayProjectSpendingLimits(ctx, projectID)
+	rawResp, err := r.client.OpenAPI().GetProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdGet(ctx, projectID)
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
+		ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 	err = r.classify(ctx, projectID, http.MethodGet, err)
 	if logclient.IsNotFoundError(err) {
 		resp.State.RemoveResource(ctx)
@@ -268,8 +279,9 @@ func (r *GatewayProjectSpendingLimitsResource) Delete(ctx context.Context, req r
 		return
 	}
 	projectID := state.ProjectID.ValueString()
-	_, err := r.client.SetGatewayProjectSpendingLimits(ctx, projectID,
-		(&GatewaySpendingLimitsWindows{}).apiLimits())
+	rawResp, err := r.client.OpenAPI().UpdateProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdPatch(
+		ctx, projectID, (&GatewaySpendingLimitsWindows{}).apiLimits())
+	err = logclient.CheckOpenAPIResponse(ctx, http.MethodPatch, "", rawResp, err, http.StatusOK)
 	err = r.classify(ctx, projectID, http.MethodPatch, err)
 	if err != nil && !logclient.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Delete Gateway project spending limits failed",
@@ -298,8 +310,10 @@ func (r *GatewayProjectSpendingLimitsResource) apply(ctx context.Context, plan t
 		return
 	}
 	projectID := model.ProjectID.ValueString()
-	out, err := r.client.SetGatewayProjectSpendingLimits(ctx, projectID,
-		model.apiLimits())
+	rawResp, err := r.client.OpenAPI().UpdateProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdPatch(
+		ctx, projectID, model.apiLimits())
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
+		ctx, http.MethodPatch, "", rawResp, err, http.StatusOK)
 	err = r.classify(ctx, projectID, http.MethodPatch, err)
 	if err != nil {
 		diags.AddError(action+" Gateway project spending limits failed",
@@ -311,14 +325,14 @@ func (r *GatewayProjectSpendingLimitsResource) apply(ctx context.Context, plan t
 	diags.Append(state.Set(ctx, &model)...)
 }
 
-// classify keeps a 404 when the project is gone. Otherwise a 404 means the
-// instance predates the spending limits API, and the error carries an upgrade
-// hint. Supported releases answer a deleted project with 403, which is returned
-// unchanged because it cannot be told apart from lost access.
+// classify keeps a 404 when the project is gone. Otherwise a missing-route 404
+// means the instance predates the spending limits API, and the error carries an
+// upgrade hint. Supported releases answer a deleted project with 403, which is
+// returned unchanged because it cannot be told apart from lost access.
 func (r *GatewayProjectSpendingLimitsResource) classify(ctx context.Context, projectID, method string, err error) error {
 	if logclient.IsNotFoundError(err) &&
 		!projectMissing(ctx, r.client, projectID, err) {
-		return logclient.GatewayProjectSpendingLimitsUnavailableError(method, err)
+		return logclient.UnavailableIfMissingRoute(err, method, gatewayProjectSpendingLimitsRoute, "", "")
 	}
 	return err
 }

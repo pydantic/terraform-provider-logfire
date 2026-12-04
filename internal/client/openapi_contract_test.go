@@ -151,10 +151,7 @@ func builderOperationKey(funcName string) (string, bool) {
 // responseMethodOperationKey extracts the normalized operation key from an
 // oapi-codegen ClientWithResponses method name (<Op>WithResponse,
 // <Op>WithBodyWithResponse, <Op>WithFormdataBodyWithResponse, etc.).
-func responseMethodOperationKey(methodName string) (string, bool) {
-	if !strings.HasSuffix(methodName, "WithResponse") {
-		return "", false
-	}
+func clientMethodOperationKey(methodName string) (string, bool) {
 	rest := strings.TrimSuffix(methodName, "WithResponse")
 	if idx := strings.LastIndex(rest, "With"); idx > 0 && strings.HasSuffix(rest[idx:], "Body") {
 		rest = rest[:idx]
@@ -175,21 +172,32 @@ func parseGeneratedOpenAPI(t *testing.T) *ast.File {
 	return file
 }
 
-// indexClientWithResponseMethods returns all *WithResponse method names defined
-// on *ClientWithResponses in client.gen.go so AST discovery never false-matches
-// unrelated helpers ending in "WithResponse".
-func indexClientWithResponseMethods(genFile *ast.File) map[string]bool {
-	methods := map[string]bool{}
+// indexOpenAPIClientMethods returns all operation method names defined on
+// *Client or *ClientWithResponses in client.gen.go mapped to their normalized
+// operation keys so AST discovery never false-matches unrelated selectors.
+func indexOpenAPIClientMethods(genFile *ast.File) map[string]string {
+	generatedOps := map[string]bool{}
+	for _, decl := range genFile.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil {
+			continue
+		}
+		if norm, isBuilder := builderOperationKey(fn.Name.Name); isBuilder {
+			generatedOps[norm] = true
+		}
+	}
+	methods := map[string]string{}
 	for _, decl := range genFile.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 {
 			continue
 		}
-		if receiverTypeName(fn.Recv.List[0].Type) != "ClientWithResponses" {
+		recv := receiverTypeName(fn.Recv.List[0].Type)
+		if recv != "Client" && recv != "ClientWithResponses" {
 			continue
 		}
-		if strings.HasSuffix(fn.Name.Name, "WithResponse") {
-			methods[fn.Name.Name] = true
+		if norm, ok := clientMethodOperationKey(fn.Name.Name); ok && generatedOps[norm] {
+			methods[fn.Name.Name] = norm
 		}
 	}
 	return methods
@@ -197,11 +205,11 @@ func indexClientWithResponseMethods(genFile *ast.File) map[string]bool {
 
 // discoverClientOpenAPIBuilders parses every non-test Go file in internal/client
 // and internal/provider and returns all referenced OpenAPI request builders
-// (openapi.New*Request*) and ClientWithResponses methods (*WithResponse) mapped
-// to their normalized operation keys.
+// (openapi.New*Request*) and *Client / *ClientWithResponses operation methods
+// mapped to their normalized operation keys.
 func discoverClientOpenAPIBuilders(t *testing.T, genFile *ast.File) map[string]string {
 	t.Helper()
-	knownRespMethods := indexClientWithResponseMethods(genFile)
+	knownClientMethods := indexOpenAPIClientMethods(genFile)
 	dirs := []string{".", filepath.Join("..", "provider")}
 	fset := token.NewFileSet()
 	builders := map[string]string{}
@@ -246,10 +254,8 @@ func discoverClientOpenAPIBuilders(t *testing.T, genFile *ast.File) map[string]s
 						}
 					}
 				}
-				if knownRespMethods[sel.Sel.Name] {
-					if norm, isResp := responseMethodOperationKey(sel.Sel.Name); isResp {
-						builders[sel.Sel.Name] = norm
-					}
+				if norm, ok := knownClientMethods[sel.Sel.Name]; ok {
+					builders[sel.Sel.Name] = norm
 				}
 				return true
 			})
@@ -307,12 +313,12 @@ func TestOpenAPISnapshotMetadata(t *testing.T) {
 	}
 }
 
-// TestOpenAPIRouteCoverage auto-discovers every openapi.New*Request* builder
-// called in internal/client/*.go and verifies:
+// TestOpenAPIRouteCoverage auto-discovers every OpenAPI request builder and
+// client operation method called in internal/client and internal/provider and verifies:
 //   - openapi/client.gen.go and openapi/api.json have the exact same set of operations
-//   - no production client code calls a deprecated operation
+//   - no production code calls a deprecated operation
 //   - every non-deprecated /vN/* route in openapi/api.json is either called by
-//     internal/client or explicitly ignored in openapi/coverage.json
+//     internal/client or internal/provider, or explicitly ignored in openapi/coverage.json
 //   - openapi/coverage.json has no stale, already-covered, or graduated entries
 func TestOpenAPIRouteCoverage(t *testing.T) {
 	doc, _, cov := loadOpenAPI(t)
@@ -383,7 +389,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 	}
 	sort.Strings(uncovered)
 	if len(uncovered) > 0 {
-		t.Errorf("uncovered non-deprecated versioned OpenAPI routes (implement in internal/client or add to openapi/coverage.json):\n  %s",
+		t.Errorf("uncovered non-deprecated versioned OpenAPI routes (implement in internal/client or internal/provider, or add to openapi/coverage.json):\n  %s",
 			strings.Join(uncovered, "\n  "))
 	}
 
@@ -392,7 +398,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 			t.Errorf("stale openapi/coverage.json ignored route %q: absent or deprecated in openapi/api.json", key)
 		}
 		if covered[key] {
-			t.Errorf("openapi/coverage.json lists %q as ignored, but internal/client calls it; remove it from ignored", key)
+			t.Errorf("openapi/coverage.json lists %q as ignored, but provider/client code calls it; remove it from ignored", key)
 		}
 	}
 

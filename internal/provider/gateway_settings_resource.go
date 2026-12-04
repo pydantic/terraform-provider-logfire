@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -16,10 +17,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
-// gatewaySettingsID is the fixed ID of the organization singleton resource.
-const gatewaySettingsID = "organization"
+const (
+	// gatewaySettingsID is the fixed ID of the organization singleton resource.
+	gatewaySettingsID    = "organization"
+	gatewaySettingsRoute = "/api/v1/gateway/settings/"
+	organizationRoute    = "/api/v1/organization/"
+)
 
 // GatewaySettingsResource manages whether the AI Gateway is enabled for an
 // organization. The setting always exists on the organization, so create and
@@ -68,13 +74,17 @@ func (r *GatewaySettingsResource) Read(ctx context.Context, req resource.ReadReq
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	out, err := r.client.GetGatewaySettings(ctx)
+	rawResp, err := r.client.OpenAPI().GetCurrentOrganizationV1OrganizationGet(ctx)
+	org, err := logclient.DecodeOpenAPIResponse[openapi.OrganizationReadV1](
+		ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 	if err != nil {
+		rv, _ := openapi.LookupRouteVersion(http.MethodPatch, gatewaySettingsRoute)
+		err = logclient.UnavailableIfMissingRoute(err, http.MethodGet, organizationRoute, rv.MinimumRelease, rv.MinimumChart)
 		resp.Diagnostics.AddError("Read Gateway settings failed", err.Error())
 		return
 	}
 	state.ID = types.StringValue(gatewaySettingsID)
-	state.Enabled = types.BoolValue(out.Enabled)
+	state.Enabled = types.BoolValue(org.GatewayEnabled)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -95,8 +105,10 @@ func (r *GatewaySettingsResource) Delete(ctx context.Context, req resource.Delet
 	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
 		return
 	}
-	_, err := r.client.UpdateGatewaySettings(ctx, logclient.GatewaySettings{Enabled: false})
-	if err != nil {
+	rawResp, err := r.client.OpenAPI().UpdateGatewaySettingsV1GatewaySettingsPatch(
+		ctx, openapi.GatewaySettingsPatchV1{Enabled: false})
+	if err := logclient.CheckOpenAPIResponse(ctx, http.MethodPatch, gatewaySettingsRoute,
+		rawResp, err, http.StatusOK); err != nil {
 		resp.Diagnostics.AddError("Delete Gateway settings failed", err.Error())
 	}
 }
@@ -125,9 +137,10 @@ func (r *GatewaySettingsResource) apply(ctx context.Context, plan tfsdk.Plan, st
 			"The enabled attribute must be explicitly set to true or false.")
 		return
 	}
-	out, err := r.client.UpdateGatewaySettings(ctx, logclient.GatewaySettings{
-		Enabled: model.Enabled.ValueBool(),
-	})
+	rawResp, err := r.client.OpenAPI().UpdateGatewaySettingsV1GatewaySettingsPatch(
+		ctx, openapi.GatewaySettingsPatchV1{Enabled: model.Enabled.ValueBool()})
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySettingsReadV1](
+		ctx, http.MethodPatch, gatewaySettingsRoute, rawResp, err, http.StatusOK)
 	if err != nil {
 		diags.AddError(action+" Gateway settings failed", err.Error())
 		return

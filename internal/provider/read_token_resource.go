@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	stringvalidator "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -18,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // tokenResource implements logfire_read_token and logfire_write_token, which
@@ -51,8 +53,10 @@ func NewReadTokenResource() resource.Resource {
 		kind: "read",
 		create: func(ctx context.Context, c *logclient.APIClient,
 			projectID string, expiresAt nullable.Nullable[string], prior tokenModel) (tokenModel, error) {
-			out, err := c.CreateReadToken(ctx, projectID,
-				logclient.CreateReadTokenInput{ExpiresAt: expiresAt})
+			rawResp, err := c.OpenAPI().CreateReadTokenV1ProjectsProjectIdReadTokensPost(
+				ctx, projectID, openapi.CreateReadTokenInput{ExpiresAt: expiresAt})
+			out, err := logclient.DecodeOpenAPIResponse[openapi.ReadTokenPublicAPIRead](
+				ctx, http.MethodPost, "", rawResp, err, http.StatusCreated, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, err
 			}
@@ -60,11 +64,13 @@ func NewReadTokenResource() resource.Resource {
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
-			items, err := c.ListReadTokens(ctx, projectID)
+			rawResp, err := c.OpenAPI().ListReadTokensV1ProjectsProjectIdReadTokensGet(ctx, projectID)
+			items, err := logclient.DecodeOpenAPIResponse[[]openapi.ReadTokenRead](
+				ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, false, err
 			}
-			for _, t := range items {
+			for _, t := range *items {
 				if t.Id == tokenID {
 					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
 				}
@@ -73,7 +79,8 @@ func NewReadTokenResource() resource.Resource {
 		},
 		remove: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string) error {
-			return c.DeleteReadToken(ctx, projectID, tokenID)
+			rawResp, err := c.OpenAPI().RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete(ctx, projectID, tokenID)
+			return logclient.CheckOpenAPIResponse(ctx, http.MethodDelete, "", rawResp, err, http.StatusNoContent)
 		},
 	}
 }

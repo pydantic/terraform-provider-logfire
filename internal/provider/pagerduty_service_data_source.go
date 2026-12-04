@@ -6,6 +6,7 @@ package provider
 import (
 	"cmp"
 	"context"
+	"net/http"
 
 	stringvalidator "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 type PagerDutyServiceDataSource struct {
@@ -80,10 +82,16 @@ func (d *PagerDutyServiceDataSource) Read(ctx context.Context, req datasource.Re
 	}
 
 	region := cmp.Or(config.Region.ValueString(), "us")
-	service, err := d.client.GetPagerDutyService(
-		ctx, config.AccountSubdomain.ValueString(), region,
-		config.PagerDutyServiceID.ValueString(),
+	r := openapi.PagerdutyRegion(region)
+	params := &openapi.GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGetParams{
+		AccountSubdomain: config.AccountSubdomain.ValueString(),
+		Region:           &r,
+	}
+	rawResp, err := d.client.OpenAPI().GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGet(
+		ctx, config.PagerDutyServiceID.ValueString(), params,
 	)
+	service, err := logclient.DecodeOpenAPIResponse[openapi.PagerDutyServiceView](
+		ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to read PagerDuty service", err.Error())
 		return
