@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // fakeScheduleLogfire serves the schedule routes under route, which is the
@@ -65,7 +65,7 @@ func fakeScheduleLogfire(t *testing.T, route string) string {
 			"timezone": s.Timezone, "windows": s.Windows, "created_at": "2026-09-22T00:00:00Z", "updated_at": nil,
 		})
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		if !strings.HasPrefix(r.URL.Path, route) {
@@ -99,8 +99,10 @@ func fakeScheduleLogfire(t *testing.T, route string) string {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
+	}), openapitest.SkipRequest(func(r *http.Request) bool {
+		// Legacy self-hosted fallback route removed from current openapi/api.json.
+		return strings.HasPrefix(r.URL.Path, "/api/v1/schedules/")
 	}))
-	t.Cleanup(server.Close)
 	return server.URL
 }
 

@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 const (
@@ -43,7 +44,7 @@ func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI)
 	api := &gatewaySettingsAPI{
 		requests: map[string]int{},
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -60,11 +61,7 @@ func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI)
 				_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"id":                "org-1",
-				"organization_name": "acme",
-				"gateway_enabled":   api.enabled,
-			})
+			_ = json.NewEncoder(w).Encode(testOrganizationRead(testOrgID, "acme", api.enabled))
 		case r.Method == http.MethodPatch && r.URL.Path == gatewaySettingsURL:
 			if api.routesMissing {
 				w.WriteHeader(http.StatusNotFound)
@@ -82,7 +79,7 @@ func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI)
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Enabled == nil {
 				t.Errorf("%s invalid body: %v", route, err)
 				w.WriteHeader(http.StatusUnprocessableEntity)
-				_, _ = w.Write([]byte(`{"detail":"enabled is required"}`))
+				_, _ = w.Write([]byte(`{"detail":[{"loc":["body","enabled"],"msg":"Field required","type":"missing"}]}`))
 				return
 			}
 			api.enabled = *body.Enabled
@@ -92,7 +89,6 @@ func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 
@@ -282,12 +278,11 @@ func TestGatewaySettingsPreservesDomain404(t *testing.T) {
 	for _, detail := range []string{"Organization not found", "Gateway feature not available"} {
 		t.Run(detail, func(t *testing.T) {
 			t.Parallel()
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusNotFound)
 				_ = json.NewEncoder(w).Encode(map[string]string{"detail": detail})
 			}))
-			t.Cleanup(server.Close)
 			c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 			if err != nil {
 				t.Fatal(err)
@@ -321,13 +316,12 @@ func TestGatewaySettingsPreservesDomain404(t *testing.T) {
 
 func TestGatewaySettingsUnavailableOnOlderLogfireReadAndDelete(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Logfire-Version", "v2026-11-26.04")
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
 	}))
-	t.Cleanup(server.Close)
 
 	c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 	if err != nil {
@@ -358,7 +352,7 @@ func TestGatewaySettingsUnavailableOnOlderLogfireReadAndDelete(t *testing.T) {
 
 func TestGatewaySettingsUnknownOrganizationTokenExchange(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/oauth/token" {
 			w.WriteHeader(http.StatusBadRequest)
@@ -368,7 +362,6 @@ func TestGatewaySettingsUnknownOrganizationTokenExchange(t *testing.T) {
 		t.Errorf("unexpected request after failed token exchange: %s %s", r.Method, r.URL.Path)
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
-	t.Cleanup(server.Close)
 
 	base, err := logclient.NewAPIClient(server.URL, "admin-key", server.Client())
 	if err != nil {

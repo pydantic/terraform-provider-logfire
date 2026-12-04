@@ -58,6 +58,6 @@ documentation diff.
 - `openapi/api.json` is synced from production Logfire releases (`scripts/sync-openapi.sh`); unreleased platform changes will differ until released and synced.
 - `make generate-openapi` regenerates `internal/client/openapi/client.gen.go` via `oapi-codegen`, and `TestOpenAPI*` validates request builders, client/provider coverage, required-nullable fields, and `route_versions.json`.
 - `make generate` uses the Go provider schema through `tfplugindocs` to refresh `docs/`.
-- Local lifecycle tests use temporary HTTP mocks rather than a live Logfire server; compare affected mock fixtures with `openapi/api.json` when changing payloads.
+- Local lifecycle tests wrapped with `internal/openapitest` (`openapitest.NewServer` / `openapitest.WrapTransport`) validate requests and responses against `openapi/api.json` at test time, catching schema, format, status-code, and undeclared-field drift; still compare with platform's `api.json` when targeting unreleased platform changes or mocks not yet wrapped with `openapitest`.
 - Schema shape does not prove route availability, authorization, or applied fields. `TestSloDeliveryOnOlderLogfire` checks backends that accept but ignore `alerts`.
 - An untracked schema copy without a known source revision cannot establish release compatibility. Record the gap and continue the local checks.

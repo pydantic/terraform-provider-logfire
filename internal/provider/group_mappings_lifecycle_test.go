@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // runUnitTest runs steps against the provider with no real Terraform backend.
@@ -40,7 +41,7 @@ func serveOrgToken(w http.ResponseWriter, r *http.Request) bool {
 	if r.URL.Path != "/api/oauth/token" {
 		return false
 	}
-	_, _ = w.Write([]byte(`{"access_token":"test-org-token","expires_in":900}`))
+	_, _ = w.Write([]byte(testOrgTokenStr))
 	return true
 }
 
@@ -69,7 +70,7 @@ func newGroupMappingsAPI(t *testing.T) (*httptest.Server, *groupMappingsAPI) {
 		projects: map[string][]string{"team-a": {"api", "worker"}, "team-b": {}},
 		stored:   []logclient.GroupMapping{},
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -134,8 +135,10 @@ func newGroupMappingsAPI(t *testing.T) (*httptest.Server, *groupMappingsAPI) {
 			t.Errorf("unexpected method %s", r.Method)
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
-	}))
-	t.Cleanup(server.Close)
+	}),
+		openapitest.AllowRedirects(),
+		openapitest.SkipRequest(func(r *http.Request) bool { return r.URL.Query().Get("moved") == "1" }),
+	)
 	return server, api
 }
 

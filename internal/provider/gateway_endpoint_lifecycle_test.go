@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 const (
@@ -49,7 +50,7 @@ type endpointAPI struct {
 func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 	t.Helper()
 	api := &endpointAPI{requests: map[string]int{}, bodies: map[string]map[string]any{}}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -138,8 +139,26 @@ func newEndpointAPI(t *testing.T) (*httptest.Server, *endpointAPI) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(api.read(t))
+	}), openapitest.SkipResponse(func(r *http.Request, resp *http.Response) bool {
+		// Scope skips to 200/201 endpoint payloads only so /api/oauth/token, DELETE, and errors stay validated.
+		if !strings.HasPrefix(r.URL.Path, "/api/v1/gateway/endpoints/") ||
+			(resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated) {
+			return false
+		}
+		api.Lock()
+		defer api.Unlock()
+		if api.legacy {
+			return true
+		}
+		// Forward-compatibility tests (TestLifecycleGatewayEndpointRoutingUnsupportedStrategy*)
+		// intentionally serve a future routing strategy not yet in openapi/api.json.
+		if api.endpoint != nil && api.endpoint.Routing != nil {
+			if r, err := api.endpoint.Routing.Get(); err == nil && r.Strategy != "" && string(r.Strategy) != "smart" {
+				return true
+			}
+		}
+		return false
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 
@@ -161,7 +180,7 @@ func (api *endpointAPI) read(t *testing.T) map[string]any {
 	if api.legacy {
 		delete(out, "routing")
 	} else if routing, ok := out["routing"].(map[string]any); ok {
-		if _, ok := routing["rules"]; !ok {
+		if v, ok := routing["rules"]; !ok || v == nil {
 			routing["rules"] = []any{}
 		}
 		if _, ok := routing["default"]; !ok {

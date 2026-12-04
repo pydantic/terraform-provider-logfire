@@ -15,9 +15,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
-const alertPolicyProjectID = "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff"
+const (
+	alertPolicyProjectID = "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff"
+	alertPolicyAlertID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a7aa01"
+)
 
 type alertPolicyAPI struct {
 	sync.Mutex
@@ -33,12 +37,23 @@ func newAlertPolicyAPI(t *testing.T) (*httptest.Server, *alertPolicyAPI) {
 	t.Helper()
 	api := &alertPolicyAPI{}
 	collection := "/api/v1/projects/" + alertPolicyProjectID + "/alerts/"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	itemURL := collection + alertPolicyAlertID + "/"
+	cloneAlert := func(extra map[string]any) map[string]any {
+		out := make(map[string]any, len(api.alert)+len(extra))
+		for k, v := range api.alert {
+			out[k] = v
+		}
+		for k, v := range extra {
+			out[k] = v
+		}
+		return out
+	}
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == collection, r.Method == http.MethodPut && r.URL.Path == collection+"alert-1/":
+		case r.Method == http.MethodPost && r.URL.Path == collection, r.Method == http.MethodPut && r.URL.Path == itemURL:
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("%s body: %v", r.Method, err)
@@ -53,7 +68,23 @@ func newAlertPolicyAPI(t *testing.T) (*httptest.Server, *alertPolicyAPI) {
 				delete(body, "instance_policy")
 			}
 			if api.alert == nil {
-				api.alert = map[string]any{"id": "alert-1", "project_id": alertPolicyProjectID, "channels": []any{}, "active": true}
+				api.alert = map[string]any{
+					"id":                  alertPolicyAlertID,
+					"organization_id":     testOrgID,
+					"project_id":          alertPolicyProjectID,
+					"created_at":          "2026-01-01T00:00:00Z",
+					"updated_at":          "2026-01-01T00:00:00Z",
+					"created_by_name":     nil,
+					"updated_by_name":     nil,
+					"description":         "",
+					"watermark":           "PT10S",
+					"environments":        []any{},
+					"channels":            []any{},
+					"channel_assignments": []any{},
+					"active":              true,
+					"snoozed_until":       nil,
+					"suppression":         nil,
+				}
 			}
 			for key, value := range body {
 				api.alert[key] = value
@@ -61,17 +92,23 @@ func newAlertPolicyAPI(t *testing.T) (*httptest.Server, *alertPolicyAPI) {
 			if r.Method == http.MethodPost {
 				w.WriteHeader(http.StatusCreated)
 			}
-			_ = json.NewEncoder(w).Encode(api.alert)
-		case r.Method == http.MethodGet && r.URL.Path == collection+"alert-1/":
-			_ = json.NewEncoder(w).Encode(api.alert)
-		case r.Method == http.MethodDelete && r.URL.Path == collection+"alert-1/":
+			_ = json.NewEncoder(w).Encode(cloneAlert(map[string]any{"query_check": nil}))
+		case r.Method == http.MethodGet && r.URL.Path == itemURL:
+			_ = json.NewEncoder(w).Encode(cloneAlert(map[string]any{
+				"last_run":      nil,
+				"has_matches":   false,
+				"fired":         false,
+				"has_errors":    false,
+				"result_length": 0,
+				"result":        nil,
+			}))
+		case r.Method == http.MethodDelete && r.URL.Path == itemURL:
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Errorf("unexpected API request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 

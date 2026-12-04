@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 const (
@@ -44,12 +45,11 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 	api := &optimizationRuleAPI{
 		rules: map[string]*logclient.GatewayOptimizationRuleRead{}, nextID: optimizationRuleTestID, requests: map[string]int{},
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/oauth/token" {
-			_, _ = w.Write([]byte(`{"access_token":"test-org-token","expires_in":900}`))
+		if serveOrgToken(w, r) {
 			return
 		}
 		route := r.Method + " " + r.URL.Path
@@ -88,13 +88,16 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 			_, _ = w.Write([]byte(`{"detail":"The pattern could not be checked right now. Try saving again shortly."}`))
 		case r.Method == http.MethodPost && triggerPattern == "proxy-down":
 			// A proxy in front of Logfire sends a 503 without the pattern-check detail.
+			w.Header().Set("Content-Type", "text/plain")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("upstream connect error"))
 		case route == "POST "+optimizationRulesURL:
 			for _, rule := range api.rules {
 				if rule.Name == payload.Name {
 					w.WriteHeader(http.StatusConflict)
-					_, _ = fmt.Fprintf(w, `{"detail":"An optimization rule named %q already exists."}`, payload.Name)
+					_ = json.NewEncoder(w).Encode(map[string]string{
+						"detail": fmt.Sprintf("An optimization rule named %q already exists.", payload.Name),
+					})
 					return
 				}
 			}
@@ -141,8 +144,10 @@ func newOptimizationRuleAPI(t *testing.T) (*httptest.Server, *optimizationRuleAP
 			t.Errorf("unexpected API request: %s", route)
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
+	}), openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+		// Proxy fault test returns plain-text 503 ("upstream connect error").
+		return resp.StatusCode == http.StatusServiceUnavailable && !strings.Contains(resp.Header.Get("Content-Type"), "json")
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 

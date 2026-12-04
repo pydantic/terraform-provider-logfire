@@ -20,9 +20,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
-const frontendApplicationsURL = "/api/v1/projects/project-1/frontend-applications/"
+const (
+	frontendAppProjectID    = "018f45c0-3cab-7b2f-a8f7-8a0b55a7fa00"
+	frontendAppID1          = "018f45c0-3cab-7b2f-a8f7-8a0b55a7fa01"
+	frontendAppID2          = "018f45c0-3cab-7b2f-a8f7-8a0b55a7fa02"
+	frontendTokenID1        = "018f45c0-3cab-7b2f-a8f7-8a0b55a7fb01"
+	frontendApplicationsURL = "/api/v1/projects/" + frontendAppProjectID + "/frontend-applications/"
+)
 
 type frontendApplicationAPI struct {
 	sync.Mutex
@@ -33,7 +40,7 @@ type frontendApplicationAPI struct {
 func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplicationAPI) {
 	t.Helper()
 	api := &frontendApplicationAPI{}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -48,9 +55,10 @@ func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplica
 				t.Errorf("create body: %v", err)
 			}
 			api.creates++
+			id := fmt.Sprintf("018f45c0-3cab-7b2f-a8f7-8a0b55a7fa%02d", api.creates)
 			api.application = &logclient.FrontendApplication{
-				Id:               fmt.Sprintf("app-%d", api.creates),
-				ProjectId:        "project-1",
+				Id:               id,
+				ProjectId:        frontendAppProjectID,
 				Name:             in.Name,
 				ServiceNamespace: nullable.NewNullNullable[string](),
 				Environment:      nullable.NewNullNullable[string](),
@@ -64,7 +72,7 @@ func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplica
 				ServiceNamespace: api.application.ServiceNamespace,
 				Environment:      api.application.Environment,
 				CreatedAt:        api.application.CreatedAt,
-				TokenId:          "token-1",
+				TokenId:          frontendTokenID1,
 				Token:            "secret",
 			})
 		case api.application == nil || !strings.HasPrefix(route[strings.Index(route, " ")+1:], api.application.Id+"/"):
@@ -72,7 +80,7 @@ func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplica
 		case route == "GET "+api.application.Id+"/":
 			_ = json.NewEncoder(w).Encode(api.application)
 		case route == "GET "+api.application.Id+"/tokens/":
-			_, _ = w.Write([]byte(`{"data":[{"id":"token-1","status":"active","token":"secret","created_at":"2026-11-18T00:00:00Z"}],"next_cursor":null}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"` + frontendTokenID1 + `","status":"active","token":"secret","description":null,"expires_at":null,"last_used_at":null,"created_at":"2026-11-18T00:00:00Z"}],"next_cursor":null}`))
 		case route == "DELETE "+api.application.Id+"/":
 			api.application = nil
 			w.WriteHeader(http.StatusNoContent)
@@ -81,7 +89,6 @@ func newFrontendApplicationAPI(t *testing.T) (*httptest.Server, *frontendApplica
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 
@@ -90,11 +97,11 @@ func TestLifecycleFrontendApplicationUIRename(t *testing.T) {
 	t.Parallel()
 	server, api := newFrontendApplicationAPI(t)
 	config := func(name string) string {
-		return lifecycleConfig(server.URL, "frontend_application", fmt.Sprintf("project_id = \"project-1\"\nname = %q", name))
+		return lifecycleConfig(server.URL, "frontend_application", fmt.Sprintf("project_id = %q\nname = %q", frontendAppProjectID, name))
 	}
 	const resourceName = "logfire_frontend_application.test"
 	runUnitTest(t,
-		resource.TestStep{Config: config("browser"), Check: resource.TestCheckResourceAttr(resourceName, "id", "app-1")},
+		resource.TestStep{Config: config("browser"), Check: resource.TestCheckResourceAttr(resourceName, "id", frontendAppID1)},
 		resource.TestStep{
 			PreConfig: func() {
 				api.Lock()
@@ -104,7 +111,7 @@ func TestLifecycleFrontendApplicationUIRename(t *testing.T) {
 			Config: config("browser"), PlanOnly: true,
 		},
 		resource.TestStep{
-			Config: config("browser"), ResourceName: resourceName, ImportState: true, ImportStateId: "project-1/app-1",
+			Config: config("browser"), ResourceName: resourceName, ImportState: true, ImportStateId: frontendAppProjectID + "/" + frontendAppID1,
 			ImportStateCheck: func(states []*terraform.InstanceState) error {
 				if got := states[0].Attributes["name"]; got != "renamed-in-ui" {
 					return fmt.Errorf("imported name = %q, want the name from the API", got)
@@ -114,21 +121,21 @@ func TestLifecycleFrontendApplicationUIRename(t *testing.T) {
 		},
 		resource.TestStep{
 			Config: lifecycleConfig(server.URL, "frontend_application",
-				"project_id = \"project-1\"\nname = \"renamed-in-ui\"\nservice_namespace = \"web\""),
+				fmt.Sprintf("project_id = %q\nname = \"renamed-in-ui\"\nservice_namespace = \"web\"", frontendAppProjectID)),
 			ExpectError: regexp.MustCompile("Same-name replacement requires adoption"),
 		},
 		resource.TestStep{
 			Config:           config("renamed-in-ui"),
 			ConfigPlanChecks: expectAction(resourceName, plancheck.ResourceActionUpdate),
 			Check: resource.ComposeTestCheckFunc(
-				resource.TestCheckResourceAttr(resourceName, "id", "app-1"),
+				resource.TestCheckResourceAttr(resourceName, "id", frontendAppID1),
 				resource.TestCheckResourceAttr(resourceName, "name", "renamed-in-ui"),
 			),
 		},
 		resource.TestStep{
 			Config:           config("other"),
 			ConfigPlanChecks: expectAction(resourceName, plancheck.ResourceActionDestroyBeforeCreate),
-			Check:            resource.TestCheckResourceAttr(resourceName, "id", "app-2"),
+			Check:            resource.TestCheckResourceAttr(resourceName, "id", frontendAppID2),
 		},
 	)
 	api.Lock()
@@ -150,28 +157,27 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		t.Helper()
 		var mu sync.Mutex
 		var seen []string
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mu.Lock()
 			seen = append(seen, r.Method+" "+r.URL.Path)
 			mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
-			if r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/project-1/" {
+			if r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/"+frontendAppProjectID+"/" {
 				w.WriteHeader(projectStatus)
 				if projectStatus == http.StatusOK {
-					_, _ = w.Write([]byte(`{"id":"project-1","project_name":"demo","visibility":"private"}`))
+					_ = json.NewEncoder(w).Encode(testProjectListRead(frontendAppProjectID, "demo"))
 				} else {
 					_, _ = w.Write([]byte(`{"detail":"project lookup status"}`))
 				}
 				return
 			}
-			if allowAppGet && r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/project-1/frontend-applications/app-1/" {
-				_, _ = w.Write([]byte(`{"id":"app-1","project_id":"project-1","name":"browser","created_at":"2026-11-18T00:00:00Z"}`))
+			if allowAppGet && r.Method == http.MethodGet && r.URL.Path == frontendApplicationsURL+frontendAppID1+"/" {
+				_, _ = w.Write([]byte(`{"id":"` + frontendAppID1 + `","project_id":"` + frontendAppProjectID + `","name":"browser","service_namespace":null,"environment":null,"created_at":"2026-11-18T00:00:00Z"}`))
 				return
 			}
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"detail":"You do not have permission to access this project"}`))
 		}))
-		t.Cleanup(server.Close)
 		c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 		if err != nil {
 			t.Fatal(err)
@@ -184,8 +190,8 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		c, seen, mu := newMock(t, http.StatusNotFound, false)
 		r := &FrontendApplicationResource{configured: configured{client: c}}
 		state := stateOf(t, r, FrontendApplicationModel{
-			ID:        types.StringValue("app-1"),
-			ProjectID: types.StringValue("project-1"),
+			ID:        types.StringValue(frontendAppID1),
+			ProjectID: types.StringValue(frontendAppProjectID),
 			Name:      types.StringValue("browser"),
 		})
 
@@ -204,7 +210,10 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		mu.Lock()
 		got := strings.Join(*seen, ", ")
 		mu.Unlock()
-		want := "GET /api/v1/projects/project-1/frontend-applications/app-1/, GET /api/v1/projects/project-1/, DELETE /api/v1/projects/project-1/frontend-applications/app-1/, GET /api/v1/projects/project-1/"
+		want := fmt.Sprintf(
+			"GET %s%s/, GET /api/v1/projects/%s/, DELETE %s%s/, GET /api/v1/projects/%s/",
+			frontendApplicationsURL, frontendAppID1, frontendAppProjectID, frontendApplicationsURL, frontendAppID1, frontendAppProjectID,
+		)
 		if got != want {
 			t.Fatalf("requests = [%s], want [%s]", got, want)
 		}
@@ -215,8 +224,8 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		c, seen, mu := newMock(t, http.StatusNotFound, true)
 		r := &FrontendApplicationResource{configured: configured{client: c}}
 		state := stateOf(t, r, FrontendApplicationModel{
-			ID:        types.StringValue("app-1"),
-			ProjectID: types.StringValue("project-1"),
+			ID:        types.StringValue(frontendAppID1),
+			ProjectID: types.StringValue(frontendAppProjectID),
 			Name:      types.StringValue("browser"),
 		})
 
@@ -229,7 +238,10 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		mu.Lock()
 		got := strings.Join(*seen, ", ")
 		mu.Unlock()
-		want := "GET /api/v1/projects/project-1/frontend-applications/app-1/, GET /api/v1/projects/project-1/frontend-applications/app-1/tokens/, GET /api/v1/projects/project-1/"
+		want := fmt.Sprintf(
+			"GET %s%s/, GET %s%s/tokens/, GET /api/v1/projects/%s/",
+			frontendApplicationsURL, frontendAppID1, frontendApplicationsURL, frontendAppID1, frontendAppProjectID,
+		)
 		if got != want {
 			t.Fatalf("requests = [%s], want [%s]", got, want)
 		}
@@ -240,9 +252,9 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		c, seen, mu := newMock(t, http.StatusNotFound, false)
 		r := &FrontendApplicationTokenResource{configured: configured{client: c}}
 		state := stateOf(t, r, FrontendApplicationTokenModel{
-			ID:              types.StringValue("token-1"),
-			ProjectID:       types.StringValue("project-1"),
-			ApplicationID:   types.StringValue("app-1"),
+			ID:              types.StringValue(frontendTokenID1),
+			ProjectID:       types.StringValue(frontendAppProjectID),
+			ApplicationID:   types.StringValue(frontendAppID1),
 			RevokeOnDestroy: types.BoolValue(true),
 		})
 
@@ -261,7 +273,10 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 		mu.Lock()
 		got := strings.Join(*seen, ", ")
 		mu.Unlock()
-		want := "GET /api/v1/projects/project-1/frontend-applications/app-1/tokens/, GET /api/v1/projects/project-1/, POST /api/v1/projects/project-1/frontend-applications/app-1/tokens/token-1/revoke/, GET /api/v1/projects/project-1/"
+		want := fmt.Sprintf(
+			"GET %s%s/tokens/, GET /api/v1/projects/%s/, POST %s%s/tokens/%s/revoke/, GET /api/v1/projects/%s/",
+			frontendApplicationsURL, frontendAppID1, frontendAppProjectID, frontendApplicationsURL, frontendAppID1, frontendTokenID1, frontendAppProjectID,
+		)
 		if got != want {
 			t.Fatalf("requests = [%s], want [%s]", got, want)
 		}
@@ -274,8 +289,8 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 
 			appRes := &FrontendApplicationResource{configured: configured{client: c}}
 			appState := stateOf(t, appRes, FrontendApplicationModel{
-				ID:        types.StringValue("app-1"),
-				ProjectID: types.StringValue("project-1"),
+				ID:        types.StringValue(frontendAppID1),
+				ProjectID: types.StringValue(frontendAppProjectID),
 				Name:      types.StringValue("browser"),
 			})
 			appRead := fwresource.ReadResponse{State: appState}
@@ -291,9 +306,9 @@ func TestFrontendApplicationAndTokenParentProjectMissing(t *testing.T) {
 
 			tokRes := &FrontendApplicationTokenResource{configured: configured{client: c}}
 			tokState := stateOf(t, tokRes, FrontendApplicationTokenModel{
-				ID:              types.StringValue("token-1"),
-				ProjectID:       types.StringValue("project-1"),
-				ApplicationID:   types.StringValue("app-1"),
+				ID:              types.StringValue(frontendTokenID1),
+				ProjectID:       types.StringValue(frontendAppProjectID),
+				ApplicationID:   types.StringValue(frontendAppID1),
 				RevokeOnDestroy: types.BoolValue(true),
 			})
 			tokRead := fwresource.ReadResponse{State: tokState}

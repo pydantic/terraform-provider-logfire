@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 const (
@@ -29,7 +30,7 @@ func organizationJSON(id, name string) string {
 	"updated_at":"2026-01-01T00:00:00Z","organization_display_name":null,
 	"github_handle":null,"location":null,"avatar":null,"links":[],"description":null,
 	"spending_cap":null,"spending_cap_reached_at":null,"planless_grace_period_ends_at":null,
-	"gateway_enabled":false,"ai_enabled":false}`, id, name)
+	"gateway_enabled":false,"ai_enabled":false,"ai_training_enabled":false}`, id, name)
 }
 
 type organizationTestTransport struct {
@@ -42,7 +43,7 @@ func (t organizationTestTransport) RoundTrip(req *http.Request) (*http.Response,
 	respond := func(status int, body string) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: status,
-			Header:     make(http.Header),
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(body)),
 			Request:    req,
 		}, nil
@@ -69,7 +70,9 @@ func (t organizationTestTransport) RoundTrip(req *http.Request) (*http.Response,
 
 func newOrganizationTestResource(t *testing.T, transport organizationTestTransport) *OrganizationResource {
 	t.Helper()
-	c, err := logclient.NewAPIClient("https://example.invalid", "admin-key", &http.Client{Transport: transport})
+	c, err := logclient.NewAPIClient("https://example.invalid", "admin-key", &http.Client{
+		Transport: openapitest.WrapTransport(t, transport),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

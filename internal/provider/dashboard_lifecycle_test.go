@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,11 +17,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
+)
+
+const (
+	dashboardLifecycleProjectID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7da00"
+	dashboardLifecycleID1       = "018f45c0-3cab-7b2f-a8f7-8a0b55a7da01"
+	dashboardLifecycleID2       = "018f45c0-3cab-7b2f-a8f7-8a0b55a7da02"
 )
 
 const dashboardLifecycleFile = `{
   "kind": "Dashboard",
-  "metadata": {"name": "Copied", "project": "source", "version": 7, "layoutUpdatedAt": "old"},
+  "metadata": {"name": "Copied", "project": "source", "version": 7, "layoutUpdatedAt": "2026-01-01T00:00:00Z"},
   "spec": {
     "display": {"name": "Dashboard title"},
     "panels": {"text": {"kind": "Panel", "spec": {"display": {"name": "Text"}, "plugin": {"kind": "Markdown", "spec": {"text": "initial", "largeInteger": 9007199254740993, "number": 1e0, "fraction": 0.333333333333333333333333333333333333}}}}},
@@ -35,7 +41,7 @@ const dashboardLifecycleFile = `{
 
 // A literal API response includes the defaults, aliases, and rounded fractions
 // observed in platform. The fixture does not call the provider's normalizer.
-const dashboardLifecycleAPI = `{"kind":"Dashboard","metadata":{"name":"Main","project":"test","version":8,"layoutUpdatedAt":"new"},"spec":{"display":{"name":"Dashboard title","description":null},"panels":{"text":{"kind":"Panel","spec":{"display":{"name":"Text"},"plugin":{"kind":"Markdown","spec":{"text":"initial","largeInteger":9007199254740993,"number":1.0,"fraction":0.3333333333333333}}}}},"layouts":[{"kind":"Grid","spec":{"items":[{"x":0,"y":0,"width":12,"height":4,"content":{"$ref":"#/spec/panels/text"}}]}}],"variables":[],"datasources":{},"duration":"1h","refreshInterval":"0s"}}`
+const dashboardLifecycleAPI = `{"kind":"Dashboard","metadata":{"name":"Main","project":"test","version":8,"layoutUpdatedAt":"2026-01-02T00:00:00Z"},"spec":{"display":{"name":"Dashboard title","description":null},"panels":{"text":{"kind":"Panel","spec":{"display":{"name":"Text"},"plugin":{"kind":"Markdown","spec":{"text":"initial","largeInteger":9007199254740993,"number":1.0,"fraction":0.3333333333333333}}}}},"layouts":[{"kind":"Grid","spec":{"items":[{"x":0,"y":0,"width":12,"height":4,"content":{"$ref":"#/spec/panels/text"}}]}}],"variables":[],"datasources":{},"duration":"1h","refreshInterval":"0s"}}`
 
 type dashboardLifecycleAPIState struct {
 	sync.Mutex
@@ -47,33 +53,52 @@ type dashboardLifecycleAPIState struct {
 	writes               []string
 	queries              []string
 	denyProjectRead      bool
+	rawDefinitionStored  bool
 }
 
 func (a *dashboardLifecycleAPIState) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	a.Lock()
 	defer a.Unlock()
 	w.Header().Set("Content-Type", "application/json")
-	const base = "/api/v1/projects/project-1/dashboards/"
-	dashboard := func() any {
-		d := map[string]any{"id": a.id, "project_id": "project-1", "dashboard_name": a.name, "dashboard_slug": "main", "definition": json.RawMessage(a.definition)}
+	const base = "/api/v1/projects/" + dashboardLifecycleProjectID + "/dashboards/"
+	summary := func() map[string]any {
+		d := map[string]any{
+			"id":              a.id,
+			"project_id":      dashboardLifecycleProjectID,
+			"created_at":      "2026-01-01T00:00:00Z",
+			"updated_at":      "2026-01-02T00:00:00Z",
+			"created_by_name": nil,
+			"updated_by_name": nil,
+			"dashboard_name":  a.name,
+			"dashboard_slug":  "main",
+			"version":         8,
+			"managed_by_name": nil,
+		}
 		if a.managedBy != "" {
 			d["managed_by"], d["managed_allow_edits"] = a.managedBy, a.allowEdits
+		} else if !a.olderLogfire {
+			d["managed_by"], d["managed_allow_edits"] = nil, false
 		}
+		return d
+	}
+	dashboard := func() map[string]any {
+		d := summary()
+		d["definition"] = json.RawMessage(a.definition)
 		return d
 	}
 	switch {
 	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/":
-		_, _ = io.WriteString(w, `[{"id":"project-1","project_name":"test"}]`)
-	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/project-1/":
+		_ = json.NewEncoder(w).Encode([]map[string]any{testProjectListRead(dashboardLifecycleProjectID, "test")})
+	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/"+dashboardLifecycleProjectID+"/":
 		if a.denyProjectRead {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		_, _ = io.WriteString(w, `{"id":"project-1","project_name":"test"}`)
+		_ = json.NewEncoder(w).Encode(testProjectListRead(dashboardLifecycleProjectID, "test"))
 	case req.Method == http.MethodGet && req.URL.Path == base:
 		summaries := []any{}
 		if a.id != "" {
-			summaries = append(summaries, dashboard())
+			summaries = append(summaries, summary())
 		}
 		_ = json.NewEncoder(w).Encode(summaries)
 	case req.Method == http.MethodPost && req.URL.Path == base,
@@ -103,10 +128,16 @@ func (a *dashboardLifecycleAPIState) ServeHTTP(w http.ResponseWriter, req *http.
 		}
 		if req.Method == http.MethodPost {
 			a.creates++
-			a.id, a.definition = fmt.Sprintf("dashboard-%d", a.creates), dashboardLifecycleAPI
-			w.WriteHeader(http.StatusCreated)
+			if a.creates == 1 {
+				a.id = dashboardLifecycleID1
+			} else {
+				a.id = dashboardLifecycleID2
+			}
+			a.definition = dashboardLifecycleAPI
+			a.rawDefinitionStored = false
 		} else if payload.Definition != nil {
 			a.definition = string(payload.Definition)
+			a.rawDefinitionStored = true
 		}
 		_ = json.NewEncoder(w).Encode(dashboard())
 	case req.Method == http.MethodGet && a.id != "" && req.URL.Path == base+a.id+"/":
@@ -138,8 +169,28 @@ func (a *dashboardLifecycleAPIState) mutate(change func()) func() {
 
 func startDashboardLifecycleAPI(t *testing.T, api *dashboardLifecycleAPIState) string {
 	t.Helper()
-	server := httptest.NewServer(api)
-	t.Cleanup(server.Close)
+	const base = "/api/v1/projects/" + dashboardLifecycleProjectID + "/dashboards/"
+	server := openapitest.NewServer(t, api,
+		// Dashboard lifecycle tests intentionally submit raw Perses JSON exports (e.g. content.ref,
+		// annotations/links, variables: null) accepted by platform's Pydantic aliases/extra="ignore".
+		openapitest.SkipRequestBody(func(r *http.Request) bool {
+			return strings.HasPrefix(r.URL.Path, base) && (r.Method == http.MethodPost || r.Method == http.MethodPut)
+		}),
+		// Older Logfire tests omit managed_by/managed_allow_edits on dashboard responses;
+		// PUT tests echo raw unnormalized Perses JSON back on item PUT/GET 200 responses.
+		openapitest.SkipResponse(func(r *http.Request, resp *http.Response) bool {
+			if !strings.HasPrefix(r.URL.Path, base) {
+				return false
+			}
+			api.Lock()
+			defer api.Unlock()
+			if api.olderLogfire {
+				return true
+			}
+			isItem := api.id != "" && r.URL.Path == base+api.id+"/"
+			return api.rawDefinitionStored && isItem && resp.StatusCode == http.StatusOK && (r.Method == http.MethodPut || r.Method == http.MethodGet)
+		}),
+	)
 	return server.URL
 }
 
@@ -153,7 +204,7 @@ func writeDashboardFile(t *testing.T, content string) string {
 }
 
 func dashboardLifecycleConfig(baseURL, name, path, extra string) string {
-	body := fmt.Sprintf("project_id = \"project-1\"\nname = %q\nslug = \"main\"\ndefinition = file(%q)\n%s", name, path, extra)
+	body := fmt.Sprintf("project_id = %q\nname = %q\nslug = \"main\"\ndefinition = file(%q)\n%s", dashboardLifecycleProjectID, name, path, extra)
 	return lifecycleConfig(baseURL, "dashboard", body)
 }
 
@@ -172,7 +223,7 @@ func TestLifecycleDashboardJSONFile(t *testing.T) {
 	t.Parallel()
 	api := &dashboardLifecycleAPIState{}
 	baseURL := startDashboardLifecycleAPI(t, api)
-	withoutMetadata := strings.Replace(dashboardLifecycleFile, `  "metadata": {"name": "Copied", "project": "source", "version": 7, "layoutUpdatedAt": "old"},`+"\n", "", 1)
+	withoutMetadata := strings.Replace(dashboardLifecycleFile, `  "metadata": {"name": "Copied", "project": "source", "version": 7, "layoutUpdatedAt": "2026-01-01T00:00:00Z"},`+"\n", "", 1)
 	withoutMetadata = strings.Replace(withoutMetadata, `"display": {"title": "", "collapse": {"open": true}}, `, "", 1)
 	edited := strings.Replace(dashboardLifecycleFile, `"text": "initial"`, `"text": "edited"`, 1)
 	reexportedAPI := `{"kind":"Dashboard","metadata":{"name":"Renamed","project":"test","version":8},"spec":{"display":{"name":"Dashboard title","description":null},"panels":{"text":{"kind":"Panel","spec":{"display":{"name":"Text"},"plugin":{"kind":"Markdown","spec":{"text":"edited","largeInteger":9007199254740992,"number":1.0,"fraction":0.3333333333333333}}}},"extra":{"kind":"Panel","spec":{"display":{"name":"Added in UI"},"plugin":{"kind":"Markdown","spec":{"text":"added in UI"}}}}},"layouts":[{"kind":"Grid","spec":{"items":[{"x":8,"y":4,"width":16,"height":6,"content":{"$ref":"#/spec/panels/text"}},{"x":0,"y":0,"width":8,"height":4,"content":{"$ref":"#/spec/panels/extra"}}]}}],"variables":[],"datasources":{},"duration":"1h","refreshInterval":"0s"}}`
@@ -186,7 +237,7 @@ func TestLifecycleDashboardJSONFile(t *testing.T) {
 	}
 	inPlace := accPreApply(plancheck.ExpectResourceAction(dashboardAddress, plancheck.ResourceActionUpdate))
 	empty := accPreApply(plancheck.ExpectEmptyPlan())
-	checkID := resource.TestCheckResourceAttr(dashboardAddress, "id", "dashboard-1")
+	checkID := resource.TestCheckResourceAttr(dashboardAddress, "id", dashboardLifecycleID1)
 	resource.Test(t, resource.TestCase{
 		IsUnitTest: true, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -234,6 +285,7 @@ func TestLifecycleDashboardJSONFile(t *testing.T) {
 				Config: config("Renamed", updated), ConfigPlanChecks: empty,
 				PreConfig: api.mutate(func() {
 					api.definition = reexportedAPI
+					api.rawDefinitionStored = false
 					if err := os.WriteFile(updated, []byte(reexported), 0600); err != nil {
 						t.Fatal(err)
 					}
@@ -262,7 +314,7 @@ func TestLifecycleDashboardJSONFile(t *testing.T) {
 				ConfigPlanChecks: accPreApply(
 					plancheck.ExpectResourceAction(dashboardAddress, plancheck.ResourceActionCreate),
 				),
-				Check: resource.TestCheckResourceAttr(dashboardAddress, "id", "dashboard-2"),
+				Check: resource.TestCheckResourceAttr(dashboardAddress, "id", dashboardLifecycleID2),
 			},
 		},
 	})
