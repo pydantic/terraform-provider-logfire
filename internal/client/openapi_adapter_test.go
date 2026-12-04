@@ -442,7 +442,7 @@ func TestSloOpenAPIWireFormat(t *testing.T) {
 	}
 }
 
-func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
+func TestOpenAPIClientAuthOrgRefreshAndErrors(t *testing.T) {
 	t.Parallel()
 
 	var exchanges atomic.Int32
@@ -476,19 +476,18 @@ func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
 		t.Fatalf("NewAPIClient: %v", err)
 	}
 
-	resp, err := c.ForOrganization("acme").OpenAPI().UpdateProjectV1ProjectsProjectIdPutWithResponse(
+	rawResp, err := c.ForOrganization("acme").OpenAPI().UpdateProjectV1ProjectsProjectIdPut(
 		t.Context(),
 		"proj-1",
 		openapi.ProjectUpdate{ProjectName: nullable.NewNullableWithValue("renamed")},
 	)
+	got, err := DecodeOpenAPIResponse[openapi.ProjectRead](
+		t.Context(), http.MethodPut, "/api/v1/projects/{project_id}/", rawResp, err, http.StatusOK)
 	if err != nil {
-		t.Fatalf("UpdateProjectWithResponse: %v", err)
+		t.Fatalf("DecodeOpenAPIResponse: %v", err)
 	}
-	if err := CheckOpenAPIResponse(t.Context(), http.MethodPut, "/api/v1/projects/{project_id}/", resp.HTTPResponse, resp.Body, http.StatusOK); err != nil {
-		t.Fatalf("CheckOpenAPIResponse: %v", err)
-	}
-	if resp.JSON200 == nil || resp.JSON200.ProjectName != "renamed" {
-		t.Fatalf("JSON200 = %+v, want renamed", resp.JSON200)
+	if got.ProjectName != "renamed" {
+		t.Fatalf("ProjectName = %q, want renamed", got.ProjectName)
 	}
 	if gotCustomHeader != "yes" {
 		t.Fatalf("X-Custom = %q, want yes", gotCustomHeader)
@@ -501,7 +500,10 @@ func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
 	}
 
 	// Empty path param must be refused by apiTransport before reaching the server.
-	if _, err := c.OpenAPI().GetProjectInfoV1ProjectsProjectIdGetWithResponse(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "resource ID is missing") {
+	if resp, err := c.OpenAPI().GetProjectInfoV1ProjectsProjectIdGet(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "resource ID is missing") {
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
 		t.Fatalf("empty ID err = %v, want missing resource ID error", err)
 	}
 
@@ -512,8 +514,12 @@ func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
 		errCtx,
 		http.MethodPost,
 		"/api/v1/gateway/providers/",
-		&http.Response{StatusCode: http.StatusUnprocessableEntity, Header: http.Header{}},
-		[]byte(`{"detail":"invalid credential super-secret-value"}`),
+		&http.Response{
+			StatusCode: http.StatusUnprocessableEntity,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"detail":"invalid credential super-secret-value"}`)),
+		},
+		nil,
 		http.StatusCreated,
 	)
 	if err422 == nil || strings.Contains(err422.Error(), secret) || !strings.Contains(err422.Error(), "<redacted>") {
@@ -524,8 +530,12 @@ func TestOpenAPIClientWithResponsesAuthOrgRefreshAndErrors(t *testing.T) {
 		t.Context(),
 		http.MethodGet,
 		"/api/v1/gateway/providers/",
-		&http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Logfire-Version": []string{"v2026-07-01.01"}}},
-		[]byte(`{"detail":"Not Found"}`),
+		&http.Response{
+			StatusCode: http.StatusNotFound,
+			Header:     http.Header{"Logfire-Version": []string{"v2026-07-01.01"}},
+			Body:       io.NopCloser(strings.NewReader(`{"detail":"Not Found"}`)),
+		},
+		nil,
 		http.StatusOK,
 	)
 	var unavailable *EndpointUnavailableError
@@ -656,6 +666,114 @@ func TestChannelMutationsRedactSecretsInErrors(t *testing.T) {
 			if got := channelConfigSecrets(cfg); got != nil {
 				t.Fatalf("channelConfigSecrets(%T(nil)) = %v, want nil", cfg, got)
 			}
+		}
+	})
+}
+
+func TestDecodeOpenAPIResponseAndRouteHelpers(t *testing.T) {
+	t.Parallel()
+	type payload struct {
+		ID string `json:"id"`
+	}
+
+	t.Run("decodes struct and slice across alternate accepted statuses", func(t *testing.T) {
+		t.Parallel()
+		resp := &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader(`{"id":"p-2"}`)),
+		}
+		got, err := DecodeOpenAPIResponse[payload](t.Context(), http.MethodPost, "", resp, nil, http.StatusCreated, http.StatusOK)
+		if err != nil || got == nil || got.ID != "p-2" {
+			t.Fatalf("got=%+v err=%v, want id=p-2", got, err)
+		}
+
+		sliceResp := &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader(`[{"id":"a"},{"id":"b"}]`)),
+		}
+		items, err := DecodeOpenAPIResponse[[]payload](t.Context(), http.MethodGet, "", sliceResp, nil, http.StatusOK)
+		if err != nil || items == nil || len(*items) != 2 || (*items)[1].ID != "b" {
+			t.Fatalf("slice got=%+v err=%v, want 2 items", items, err)
+		}
+	})
+
+	t.Run("preserves APIError on non-conforming 422 and empty 429 JSON responses and caps error body", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/api/v1/gateway/settings/":
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(`{"detail":"enabled is required"}`))
+			case "/api/v1/projects/p1/read-tokens/":
+				w.WriteHeader(http.StatusTooManyRequests)
+			default:
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(strings.Repeat("x", maxErrorBodySize+200)))
+			}
+		})
+
+		raw422, err := c.OpenAPI().UpdateGatewaySettingsV1GatewaySettingsPatch(t.Context(), openapi.GatewaySettingsPatchV1{Enabled: true})
+		_, err = DecodeOpenAPIResponse[openapi.GatewaySettingsReadV1](t.Context(), http.MethodPatch, "/api/v1/gateway/settings/", raw422, err, http.StatusOK)
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(apiErr.Message, "enabled is required") {
+			t.Fatalf("422 err = %T (%v), want 422 *APIError preserving detail", err, err)
+		}
+
+		raw429, err := c.OpenAPI().ListReadTokensV1ProjectsProjectIdReadTokensGet(t.Context(), "p1")
+		_, err = DecodeOpenAPIResponse[[]openapi.ReadTokenRead](t.Context(), http.MethodGet, "", raw429, err, http.StatusOK)
+		if !IsRateLimitError(err) {
+			t.Fatalf("429 err = %T (%v), want IsRateLimitError == true", err, err)
+		}
+
+		raw500, err := c.OpenAPI().GetCurrentOrganizationV1OrganizationGet(t.Context())
+		_, err = DecodeOpenAPIResponse[openapi.OrganizationReadV1](t.Context(), http.MethodGet, "", raw500, err, http.StatusOK)
+		if !errors.As(err, &apiErr) || !strings.HasSuffix(apiErr.Message, truncatedSuffix) {
+			t.Fatalf("500 err = %T (%v), want truncated *APIError", err, err)
+		}
+	})
+
+	t.Run("rejects nil response, empty body, and redacts invalid JSON decode errors", func(t *testing.T) {
+		t.Parallel()
+		if _, err := DecodeOpenAPIResponse[payload](t.Context(), http.MethodGet, "", nil, nil, http.StatusOK); err == nil || !strings.Contains(err.Error(), "empty HTTP response") {
+			t.Fatalf("nil resp err = %v, want empty HTTP response", err)
+		}
+		emptyResp := &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader("   ")),
+		}
+		if _, err := DecodeOpenAPIResponse[payload](t.Context(), http.MethodGet, "", emptyResp, nil, http.StatusOK); err == nil || !strings.Contains(err.Error(), "empty response body") {
+			t.Fatalf("empty body err = %v, want empty response body", err)
+		}
+		secret := "bad-secret-token"
+		secretCtx := WithRedactedSecrets(t.Context(), &secret)
+		badJSONResp := &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader("bad-secret-token")),
+		}
+		if _, err := DecodeOpenAPIResponse[payload](secretCtx, http.MethodGet, "", badJSONResp, nil, http.StatusOK); err == nil || !strings.Contains(err.Error(), "decode response") || strings.Contains(err.Error(), secret) {
+			t.Fatalf("invalid json err = %v, want redacted decode response error", err)
+		}
+	})
+
+	t.Run("UnavailableIfMissingRoute supports route_versions lookup and preserves domain 404", func(t *testing.T) {
+		t.Parallel()
+		notFound := &APIError{StatusCode: http.StatusNotFound, Message: `{"detail":"Not Found"}`}
+		domain404 := &APIError{StatusCode: http.StatusNotFound, Message: `{"detail":"Organization not found"}`}
+
+		var unavailable *EndpointUnavailableError
+		if err := UnavailableIfMissingRoute(notFound, http.MethodGet, "/api/v1/gateway/spending-limits/projects/{project_id}/", "", ""); !errors.As(err, &unavailable) || unavailable.MinimumRelease != "v2026-10-16.01" {
+			t.Fatalf("UnavailableIfMissingRoute lookup err = %T (%v), want v2026-10-16.01", err, err)
+		}
+		if err := UnavailableIfMissingRoute(notFound, http.MethodGet, "/api/v1/organization/", "v2026-11-27.01", ""); !errors.As(err, &unavailable) || unavailable.MinimumRelease != "v2026-11-27.01" {
+			t.Fatalf("UnavailableIfMissingRoute explicit err = %T (%v), want v2026-11-27.01", err, err)
+		}
+		if err := UnavailableIfMissingRoute(domain404, http.MethodGet, "/api/v1/organization/", "v2026-11-27.01", ""); err != domain404 {
+			t.Fatalf("UnavailableIfMissingRoute domain 404 = %T (%v), want unchanged domain404", err, err)
 		}
 	})
 }

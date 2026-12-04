@@ -10,12 +10,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -272,5 +274,121 @@ func TestGatewaySettingsApplyRejectsNullEnabled(t *testing.T) {
 	}
 	if got := api.requests["PATCH "+gatewaySettingsURL]; got != 0 {
 		t.Fatalf("PATCH requests = %d, want 0", got)
+	}
+}
+
+func TestGatewaySettingsPreservesDomain404(t *testing.T) {
+	t.Parallel()
+	for _, detail := range []string{"Organization not found", "Gateway feature not available"} {
+		t.Run(detail, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(map[string]string{"detail": detail})
+			}))
+			t.Cleanup(server.Close)
+			c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &GatewaySettingsResource{configured: configured{client: c}}
+			state := stateOf(t, r, GatewaySettingsResourceModel{
+				ID:      types.StringValue("organization"),
+				Enabled: types.BoolValue(true),
+			})
+
+			readResp := fwresource.ReadResponse{State: state}
+			r.Read(t.Context(), fwresource.ReadRequest{State: state}, &readResp)
+			if !readResp.Diagnostics.HasError() || !strings.Contains(readResp.Diagnostics[0].Detail(), detail) || strings.Contains(readResp.Diagnostics[0].Detail(), "does not expose") {
+				t.Fatalf("Read diags = %v, want domain 404 %q without EndpointUnavailableError", readResp.Diagnostics, detail)
+			}
+
+			updResp := fwresource.UpdateResponse{State: state}
+			r.Update(t.Context(), fwresource.UpdateRequest{Plan: tfsdk.Plan(state), State: state}, &updResp)
+			if !updResp.Diagnostics.HasError() || !strings.Contains(updResp.Diagnostics[0].Detail(), detail) || strings.Contains(updResp.Diagnostics[0].Detail(), "does not expose") {
+				t.Fatalf("Update diags = %v, want domain 404 %q without EndpointUnavailableError", updResp.Diagnostics, detail)
+			}
+
+			delResp := fwresource.DeleteResponse{State: state}
+			r.Delete(t.Context(), fwresource.DeleteRequest{State: state}, &delResp)
+			if !delResp.Diagnostics.HasError() || !strings.Contains(delResp.Diagnostics[0].Detail(), detail) || strings.Contains(delResp.Diagnostics[0].Detail(), "does not expose") {
+				t.Fatalf("Delete diags = %v, want domain 404 %q without EndpointUnavailableError", delResp.Diagnostics, detail)
+			}
+		})
+	}
+}
+
+func TestGatewaySettingsUnavailableOnOlderLogfireReadAndDelete(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Logfire-Version", "v2026-11-26.04")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
+	}))
+	t.Cleanup(server.Close)
+
+	c, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &GatewaySettingsResource{configured: configured{client: c}}
+	state := stateOf(t, r, GatewaySettingsResourceModel{
+		ID:      types.StringValue("organization"),
+		Enabled: types.BoolValue(true),
+	})
+
+	readResp := fwresource.ReadResponse{State: state}
+	r.Read(t.Context(), fwresource.ReadRequest{State: state}, &readResp)
+	if !readResp.Diagnostics.HasError() ||
+		!strings.Contains(readResp.Diagnostics[0].Detail(), "v2026-11-27.01") ||
+		!strings.Contains(readResp.Diagnostics[0].Detail(), "reports version v2026-11-26.04") {
+		t.Fatalf("Read diags = %v, want minimum release v2026-11-27.01 and reported version v2026-11-26.04", readResp.Diagnostics)
+	}
+
+	delResp := fwresource.DeleteResponse{State: state}
+	r.Delete(t.Context(), fwresource.DeleteRequest{State: state}, &delResp)
+	if !delResp.Diagnostics.HasError() ||
+		!strings.Contains(delResp.Diagnostics[0].Detail(), "v2026-11-27.01") ||
+		!strings.Contains(delResp.Diagnostics[0].Detail(), "reports version v2026-11-26.04") {
+		t.Fatalf("Delete diags = %v, want minimum release v2026-11-27.01 and reported version v2026-11-26.04", delResp.Diagnostics)
+	}
+}
+
+func TestGatewaySettingsUnknownOrganizationTokenExchange(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/oauth/token" {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid_target","error_description":"unknown organization: 'missing'"}`))
+			return
+		}
+		t.Errorf("unexpected request after failed token exchange: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+
+	base, err := logclient.NewAPIClient(server.URL, "admin-key", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &GatewaySettingsResource{configured: configured{client: base.ForOrganization("missing")}}
+	state := stateOf(t, r, GatewaySettingsResourceModel{
+		ID:      types.StringValue("organization"),
+		Enabled: types.BoolValue(true),
+	})
+
+	readResp := fwresource.ReadResponse{State: state}
+	r.Read(t.Context(), fwresource.ReadRequest{State: state}, &readResp)
+	if !readResp.Diagnostics.HasError() || !strings.Contains(readResp.Diagnostics[0].Detail(), "does not exist on this instance") {
+		t.Fatalf("Read diags = %v, want missing organization token exchange error", readResp.Diagnostics)
+	}
+
+	updResp := fwresource.UpdateResponse{State: state}
+	r.Update(t.Context(), fwresource.UpdateRequest{Plan: tfsdk.Plan(state), State: state}, &updResp)
+	if !updResp.Diagnostics.HasError() || !strings.Contains(updResp.Diagnostics[0].Detail(), "does not exist on this instance") {
+		t.Fatalf("Update diags = %v, want missing organization token exchange error", updResp.Diagnostics)
 	}
 }

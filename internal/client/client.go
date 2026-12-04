@@ -192,9 +192,11 @@ func validatePath(method, path string) error {
 
 // OpenAPI returns a generated OpenAPI client wired through this APIClient's
 // authentication, organization-context token exchange, custom headers, path
-// validation, and retry transport.
-func (c *APIClient) OpenAPI() *openapi.ClientWithResponses {
-	cli, err := openapi.NewClientWithResponses(c.openapiServer(), openapi.WithHTTPClient(&apiTransport{client: c}))
+// validation, secret redaction, and retry transport. Use DecodeOpenAPIResponse
+// or CheckOpenAPIResponse to handle status checking, bounded error reading,
+// secret redaction, and self-hosted minimum-release 404 classification.
+func (c *APIClient) OpenAPI() *openapi.Client {
+	cli, err := openapi.NewClient(c.openapiServer(), openapi.WithHTTPClient(&apiTransport{client: c}))
 	if err != nil {
 		panic(fmt.Sprintf("build OpenAPI client: %v", err))
 	}

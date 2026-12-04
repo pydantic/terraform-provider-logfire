@@ -4,10 +4,12 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"slices"
@@ -148,16 +150,10 @@ func unavailableIfNotFound(err error, method, path, minimumRelease, minimumChart
 	}
 }
 
-// CheckOpenAPIResponse validates the HTTP status code of an oapi-codegen
-// *WithResponse result, turning unexpected statuses into an *APIError (or an
-// *EndpointUnavailableError when a known route returns a missing-route 404)
-// with any context-attached secrets automatically redacted.
-func CheckOpenAPIResponse(ctx context.Context, method, routePath string, resp *http.Response, body []byte, expectedStatus ...int) error {
-	if resp == nil {
-		return errors.New("empty HTTP response")
-	}
-	if slices.Contains(expectedStatus, resp.StatusCode) {
-		return nil
+func openAPIStatusError(ctx context.Context, method, routePath string, resp *http.Response) error {
+	var body []byte
+	if resp.Body != nil {
+		body, _ = io.ReadAll(io.LimitReader(resp.Body, maxErrorBodySize+1))
 	}
 	msg := string(body)
 	if len(body) > maxErrorBodySize {
@@ -185,4 +181,79 @@ func CheckOpenAPIResponse(ctx context.Context, method, routePath string, resp *h
 		}
 	}
 	return err
+}
+
+// CheckOpenAPIResponse closes resp.Body, validates reqErr and the HTTP status
+// code of a generated *openapi.Client call, and turns unexpected statuses into
+// an *APIError (or *EndpointUnavailableError when a known route returns a
+// missing-route 404) with bounded error body reads and automatic secret
+// redaction.
+func CheckOpenAPIResponse(ctx context.Context, method, routePath string, resp *http.Response, reqErr error, expectedStatus ...int) error {
+	if resp != nil && resp.Body != nil {
+		defer func() {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBodySize))
+			_ = resp.Body.Close()
+		}()
+	}
+	if reqErr != nil {
+		return redactError(ctx, reqErr)
+	}
+	if resp == nil {
+		return errors.New("empty HTTP response")
+	}
+	if slices.Contains(expectedStatus, resp.StatusCode) {
+		return nil
+	}
+	return openAPIStatusError(ctx, method, routePath, resp)
+}
+
+// DecodeOpenAPIResponse validates a generated *openapi.Client response (closing
+// resp.Body, handling status errors, bounded error reads, secret redaction, and
+// missing-route 404 classification) and decodes the JSON body into a new T.
+func DecodeOpenAPIResponse[T any](
+	ctx context.Context,
+	method, routePath string,
+	resp *http.Response,
+	reqErr error,
+	expectedStatus ...int,
+) (*T, error) {
+	if resp != nil && resp.Body != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
+	if reqErr != nil {
+		return nil, redactError(ctx, reqErr)
+	}
+	if resp == nil {
+		return nil, errors.New("empty HTTP response")
+	}
+	if !slices.Contains(expectedStatus, resp.StatusCode) {
+		return nil, openAPIStatusError(ctx, method, routePath, resp)
+	}
+	if resp.Body == nil {
+		return nil, errors.New("empty response body")
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, redactError(ctx, fmt.Errorf("read response: %w", err))
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return nil, errors.New("empty response body")
+	}
+	var out T
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, redactError(ctx, fmt.Errorf("decode response: %w", err))
+	}
+	return &out, nil
+}
+
+// UnavailableIfMissingRoute translates a missing-route 404 (FastAPI's default
+// "Not Found" or a proxy 404 with no JSON detail) into an
+// *EndpointUnavailableError, preserving domain 404 errors unchanged. When
+// minimumRelease is empty, the version is looked up in route_versions.json for
+// method + routePath.
+func UnavailableIfMissingRoute(err error, method, routePath, minimumRelease, minimumChart string) error {
+	if !isMissingRouteNotFound(err) {
+		return err
+	}
+	return unavailableIfNotFound(err, method, routePath, minimumRelease, minimumChart)
 }

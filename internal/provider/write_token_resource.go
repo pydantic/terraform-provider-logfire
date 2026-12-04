@@ -5,10 +5,12 @@ package provider
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/oapi-codegen/nullable"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // NewWriteTokenResource returns the write token resource, which shares its
@@ -18,8 +20,10 @@ func NewWriteTokenResource() resource.Resource {
 		kind: "write",
 		create: func(ctx context.Context, c *logclient.APIClient,
 			projectID string, expiresAt nullable.Nullable[string], prior tokenModel) (tokenModel, error) {
-			out, err := c.CreateWriteToken(ctx, projectID,
-				logclient.CreateWriteTokenInput{ExpiresAt: expiresAt})
+			rawResp, err := c.OpenAPI().CreateWriteTokenV1ProjectsProjectIdWriteTokensPost(
+				ctx, projectID, openapi.CreateWriteTokenInput{ExpiresAt: expiresAt})
+			out, err := logclient.DecodeOpenAPIResponse[openapi.CreateWriteTokenOutput](
+				ctx, http.MethodPost, "", rawResp, err, http.StatusCreated, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, err
 			}
@@ -27,11 +31,13 @@ func NewWriteTokenResource() resource.Resource {
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
-			items, err := c.ListWriteTokens(ctx, projectID)
+			rawResp, err := c.OpenAPI().ListWriteTokensV1ProjectsProjectIdWriteTokensGet(ctx, projectID)
+			items, err := logclient.DecodeOpenAPIResponse[[]openapi.WriteTokenRead](
+				ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, false, err
 			}
-			for _, t := range items {
+			for _, t := range *items {
 				if t.Id == tokenID {
 					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
 				}
@@ -40,7 +46,8 @@ func NewWriteTokenResource() resource.Resource {
 		},
 		remove: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string) error {
-			return c.DeleteWriteToken(ctx, projectID, tokenID)
+			rawResp, err := c.OpenAPI().RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete(ctx, projectID, tokenID)
+			return logclient.CheckOpenAPIResponse(ctx, http.MethodDelete, "", rawResp, err, http.StatusNoContent)
 		},
 	}
 }
