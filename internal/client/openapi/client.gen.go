@@ -1451,7 +1451,6 @@ const (
 	TimeZoneNameJapan                          TimeZoneName = "Japan"
 	TimeZoneNameKwajalein                      TimeZoneName = "Kwajalein"
 	TimeZoneNameLibya                          TimeZoneName = "Libya"
-	TimeZoneNameLocaltime                      TimeZoneName = "localtime"
 	TimeZoneNameMET                            TimeZoneName = "MET"
 	TimeZoneNameMST                            TimeZoneName = "MST"
 	TimeZoneNameMST7MDT                        TimeZoneName = "MST7MDT"
@@ -4783,7 +4782,7 @@ type TimeZoneName string
 // are the §2.2.1 "one temporary credential for a different temporary credential" case
 // and return none. The Platform exchange returns one when it binds an
 // organization-scoped grant to a project, which
-// `OAuthService.exchange_platform_access_token` documents.
+// `OAuthTokenExchange.exchange_platform_access_token` documents.
 //
 // `expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the
 // Platform exchange caps the derived token at the source token's expiry, the OIDC workload

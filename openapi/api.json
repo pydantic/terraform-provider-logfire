@@ -16690,8 +16690,7 @@
                 "type": "null"
               }
             ],
-            "title": "Duration",
-            "default": "1h"
+            "title": "Duration"
           },
           "refreshInterval": {
             "type": "string",
@@ -17206,8 +17205,7 @@
                 "type": "null"
               }
             ],
-            "title": "Duration",
-            "default": "1h"
+            "title": "Duration"
           },
           "refreshInterval": {
             "type": "string",
@@ -25416,7 +25414,7 @@
           "scope"
         ],
         "title": "TokenExchangeResponse",
-        "description": "RFC 8693 §2.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 §5.1):\n`issued_token_type` is mandatory per §2.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the §2.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthService.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
+        "description": "RFC 8693 §2.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 §5.1):\n`issued_token_type` is mandatory per §2.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the §2.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthTokenExchange.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
       },
       "TokenResponse": {
         "properties": {
@@ -27402,8 +27400,7 @@
           "Universal",
           "W-SU",
           "WET",
-          "Zulu",
-          "localtime"
+          "Zulu"
         ]
       }
     },
