@@ -582,6 +582,51 @@ func TestErrorPolicyAndEscapeHatches(t *testing.T) {
 		}
 		_ = resp.Body.Close()
 	})
+	t.Run("null JSON response rejected for ambiguous oneOf with two nullable branches", func(t *testing.T) {
+		t.Parallel()
+		spec := []byte(`{
+			"openapi": "3.1.0",
+			"info": {"title": "test", "version": "1.0.0"},
+			"paths": {
+				"/item": {
+					"get": {
+						"responses": {
+							"200": {
+								"description": "ok",
+								"content": {
+									"application/json": {
+										"schema": {
+											"oneOf": [
+												{"type": ["string", "null"]},
+												{"type": ["integer", "null"]}
+											]
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}`)
+		v, err := NewValidator(spec)
+		if err != nil {
+			t.Fatalf("NewValidator: %v", err)
+		}
+		spy := newSpyTB(t)
+		server := NewServer(spy, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `null`)
+		}), WithValidator(v))
+		resp, err := http.Get(server.URL + "/item")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if !strings.Contains(spy.joined(), "JSON null") {
+			t.Fatalf("expected ambiguous oneOf null rejection, got: %s", spy.joined())
+		}
+	})
 }
 
 func TestProductionPackagesDoNotImportOpenAPITest(t *testing.T) {

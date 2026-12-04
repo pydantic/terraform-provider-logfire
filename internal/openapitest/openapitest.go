@@ -35,6 +35,7 @@ import (
 	"github.com/pb33f/libopenapi-validator/helpers"
 	"github.com/pb33f/libopenapi-validator/paths"
 	"github.com/pb33f/libopenapi-validator/radix"
+	"github.com/pb33f/libopenapi-validator/schema_validation"
 	"github.com/pb33f/libopenapi/datamodel/high/base"
 	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
 	"github.com/pb33f/libopenapi/orderedmap"
@@ -761,10 +762,12 @@ func (v *Validator) validateResponse(
 					status, req.Method, req.URL.RequestURI(), foundPath, resp.Header.Get("Content-Type"))
 				return
 			}
-			if isJSON && bytes.Equal(trimmed, []byte("null")) && !schemaAllowsNull(mediaType.Schema.Schema()) {
-				tb.Errorf("openapitest: RESPONSE validation failed (%d) for %s %s (spec path %s): response body is JSON null for non-nullable schema",
-					status, req.Method, req.URL.RequestURI(), foundPath)
-				return
+			if isJSON && bytes.Equal(trimmed, []byte("null")) {
+				if nullErr := v.validateNullAgainstSchema(mediaType.Schema.Schema()); nullErr != nil {
+					tb.Errorf("openapitest: RESPONSE validation failed (%d) for %s %s (spec path %s): response body is JSON null for non-nullable schema: %v",
+						status, req.Method, req.URL.RequestURI(), foundPath, nullErr)
+					return
+				}
 			}
 		}
 	}
@@ -781,29 +784,26 @@ func (v *Validator) validateResponse(
 	}
 }
 
-func schemaAllowsNull(s *base.Schema) bool {
-	if s == nil {
-		return true
+// validateNullAgainstSchema evaluates a literal JSON null response against the
+// compiled OpenAPI 3.1 / JSON Schema 2020-12 response schema (handling oneOf,
+// allOf, anyOf, not, enum, const, type, and nullable accurately).
+func (v *Validator) validateNullAgainstSchema(schema *base.Schema) error {
+	if schema == nil {
+		return nil
 	}
-	if s.Nullable != nil && *s.Nullable {
-		return true
+	compiled, err := schema_validation.CompileSchemaForValidation(
+		schema,
+		schema_validation.SchemaValidationPurposeResponseBody,
+		v.valOpts,
+		helpers.VersionToFloat(v.v3Model.Version),
+	)
+	if err != nil {
+		return fmt.Errorf("compile response schema: %w", err)
 	}
-	for _, typ := range s.Type {
-		if typ == "null" {
-			return true
-		}
+	if compiled == nil || compiled.CompiledSchema == nil {
+		return nil
 	}
-	for _, proxy := range s.AnyOf {
-		if proxy != nil && schemaAllowsNull(proxy.Schema()) {
-			return true
-		}
-	}
-	for _, proxy := range s.OneOf {
-		if proxy != nil && schemaAllowsNull(proxy.Schema()) {
-			return true
-		}
-	}
-	return false
+	return compiled.CompiledSchema.Validate(nil)
 }
 
 func isFastAPIHTTPExceptionBody(body []byte) bool {
