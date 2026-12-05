@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // An answer with no body decodes to nothing, so a list would look empty and a refresh would drop every
@@ -18,7 +20,10 @@ func TestListProjectsRejectsAnEmptyBody(t *testing.T) {
 			t.Parallel()
 			c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
 				return stubResponse(req, http.StatusOK, body), nil
-			})
+			}, openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+				// Intentionally returns an empty/blank 200 body to verify the client rejects it.
+				return resp.StatusCode == http.StatusOK
+			}))
 			projects, err := c.ListProjects(t.Context())
 			if err == nil || !strings.Contains(err.Error(), "empty body") {
 				t.Fatalf("ListProjects = %v, %v, want an error that names the empty body", projects, err)
@@ -30,7 +35,8 @@ func TestListProjectsRejectsAnEmptyBody(t *testing.T) {
 // An answer that carries no content on purpose is not an empty body.
 func TestNoContentAnswerNeedsNoBody(t *testing.T) {
 	t.Parallel()
-	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
+	// Synthetic non-OpenAPI route "/x/" unit-tests internal doJSON 204 handling.
+	c := newRawStubClient(t, func(req *http.Request) (*http.Response, error) {
 		return stubResponse(req, http.StatusNoContent, ""), nil
 	})
 	var out struct{}

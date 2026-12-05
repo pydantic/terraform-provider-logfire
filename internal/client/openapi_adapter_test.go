@@ -15,6 +15,7 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 func TestOpenAPIServerResolvesFromOrigin(t *testing.T) {
@@ -30,14 +31,14 @@ func TestOpenAPIServerResolvesFromOrigin(t *testing.T) {
 			var gotPaths []string
 			var gotAuths []string
 			c, err := NewAPIClient(baseURL, "inst-secret", &http.Client{
-				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				Transport: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					gotPaths = append(gotPaths, req.URL.Path)
 					gotAuths = append(gotAuths, req.Header.Get("Authorization"))
 					if req.URL.Path == "/api/v1/projects/" {
 						return stubResponse(req, http.StatusOK, `[]`), nil
 					}
-					return stubResponse(req, http.StatusOK, `[{"id":"org-1","organization_name":"acme"}]`), nil
-				}),
+					return stubResponse(req, http.StatusOK, `[`+testOrgReadJSON(testClientOrgID, "acme")+`]`), nil
+				})),
 			})
 			if err != nil {
 				t.Fatalf("NewAPIClient: %v", err)
@@ -67,7 +68,7 @@ func TestOpenAPIWriteReplaysBodyOnRetry(t *testing.T) {
 	c, err := NewAPIClient("https://example.com", "secret", &http.Client{
 		Transport: &retryingTransport{
 			maxAttempts: 2,
-			next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				raw, err := io.ReadAll(req.Body)
 				if err != nil {
 					t.Fatalf("read body: %v", err)
@@ -78,14 +79,14 @@ func TestOpenAPIWriteReplaysBodyOnRetry(t *testing.T) {
 					resp.Header.Set("Retry-After", "0")
 					return resp, nil
 				}
-				return stubResponse(req, http.StatusOK, `{"id":"proj-1","organization_name":"acme","project_name":"renamed"}`), nil
-			}),
+				return stubResponse(req, http.StatusOK, testProjectReadJSON(testClientProjectID, "acme", "renamed")), nil
+			})),
 		},
 	})
 	if err != nil {
 		t.Fatalf("NewAPIClient: %v", err)
 	}
-	got, err := c.UpdateProject(t.Context(), "proj-1", ProjectUpdate{ProjectName: nullable.NewNullableWithValue("renamed")})
+	got, err := c.UpdateProject(t.Context(), testClientProjectID, ProjectUpdate{ProjectName: nullable.NewNullableWithValue("renamed")})
 	if err != nil {
 		t.Fatalf("UpdateProject: %v", err)
 	}
@@ -100,7 +101,8 @@ func TestOpenAPIWriteReplaysBodyOnRetry(t *testing.T) {
 func TestValidatePathAllowsPercentEncodedSlashes(t *testing.T) {
 	t.Parallel()
 	var gotEscaped string
-	c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+	// Deliberately sends non-UUID "a//b" to test percent-encoded slash handling in validatePath.
+	c := newRawServerClient(t, func(w http.ResponseWriter, r *http.Request) {
 		gotEscaped = r.URL.EscapedPath()
 		_, _ = w.Write([]byte(`{"id":"a//b","organization_name":"acme","project_name":"demo"}`))
 	})
@@ -114,10 +116,16 @@ func TestValidatePathAllowsPercentEncodedSlashes(t *testing.T) {
 
 func TestChannelNotificationAndWebPushPreserveRecipients(t *testing.T) {
 	t.Parallel()
+	const (
+		u1 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70101"
+		u2 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70102"
+		u3 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70103"
+	)
 	c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[
-			{"id":"ch-1","organization_id":"org-1","label":"In-app","active":true,"config":{"type":"notification","recipients":["u-1","u-2"]}},
-			{"id":"ch-2","organization_id":"org-1","label":"Browser","active":true,"config":{"type":"web-push","recipients":["u-3"]}}
+			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a1","organization_id":"` + testClientOrgID + `","label":"In-app","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"notification","recipients":["` + u1 + `","` + u2 + `"]}},
+			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a2","organization_id":"` + testClientOrgID + `","label":"Browser","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"web-push","recipients":["` + u3 + `"]}}
 		]`))
 	})
 	channels, err := c.ListChannels(t.Context())
@@ -127,11 +135,11 @@ func TestChannelNotificationAndWebPushPreserveRecipients(t *testing.T) {
 	if len(channels) != 2 {
 		t.Fatalf("len(channels) = %d, want 2", len(channels))
 	}
-	if !reflect.DeepEqual(channels[0].Config.Recipients, []string{"u-1", "u-2"}) {
-		t.Fatalf("notification recipients = %v, want [u-1 u-2]", channels[0].Config.Recipients)
+	if !reflect.DeepEqual(channels[0].Config.Recipients, []string{u1, u2}) {
+		t.Fatalf("notification recipients = %v, want [%s %s]", channels[0].Config.Recipients, u1, u2)
 	}
-	if !reflect.DeepEqual(channels[1].Config.Recipients, []string{"u-3"}) {
-		t.Fatalf("web_push recipients = %v, want [u-3]", channels[1].Config.Recipients)
+	if !reflect.DeepEqual(channels[1].Config.Recipients, []string{u3}) {
+		t.Fatalf("web_push recipients = %v, want [%s]", channels[1].Config.Recipients, u3)
 	}
 }
 
@@ -151,6 +159,11 @@ func TestChannelConfigRejectsTypedNilPointers(t *testing.T) {
 
 func TestListGatewayProvidersPagination(t *testing.T) {
 	t.Parallel()
+	const (
+		p1 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70071"
+		p2 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70072"
+		p3 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70073"
+	)
 	for _, tc := range []struct {
 		name      string
 		pages     []string
@@ -160,8 +173,8 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "multi-page then null cursor",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
-				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":null}`,
+				`{"providers":[{"id":"` + p1 + `","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+				`{"providers":[{"id":"` + p2 + `","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":null}`,
 			},
 			wantSlugs: []string{"openai", "anthropic"},
 			wantCalls: 2,
@@ -169,7 +182,7 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "empty string cursor stops",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`,
+				`{"providers":[{"id":"` + p1 + `","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`,
 			},
 			wantSlugs: []string{"openai"},
 			wantCalls: 1,
@@ -177,8 +190,8 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "repeated cursor stops",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
-				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
+				`{"providers":[{"id":"` + p1 + `","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
+				`{"providers":[{"id":"` + p2 + `","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"same"}`,
 			},
 			wantSlugs: []string{"openai", "anthropic"},
 			wantCalls: 2,
@@ -186,9 +199,9 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 		{
 			name: "multi-page cycle stops",
 			pages: []string{
-				`{"providers":[{"id":"p1","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
-				`{"providers":[{"id":"p2","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c2"}`,
-				`{"providers":[{"id":"p3","slug":"google","provider":{"vendor":"google-gla"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+				`{"providers":[{"id":"` + p1 + `","slug":"openai","provider":{"vendor":"openai"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
+				`{"providers":[{"id":"` + p2 + `","slug":"anthropic","provider":{"vendor":"anthropic"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c2"}`,
+				`{"providers":[{"id":"` + p3 + `","slug":"google","provider":{"vendor":"google-gla"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":"c1"}`,
 			},
 			wantSlugs: []string{"openai", "anthropic", "google"},
 			wantCalls: 3,
@@ -206,6 +219,7 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 						t.Fatalf("second page missing cursor query param")
 					}
 				}
+				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(tc.pages[calls]))
 				calls++
 			})
@@ -226,13 +240,20 @@ func TestListGatewayProvidersPagination(t *testing.T) {
 
 func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Parallel()
+	// Every subtest here intentionally returns either a schema-violating payload
+	// or a future union discriminator not yet in openapi/api.json; requests are
+	// still validated against OpenAPI.
+	skipResp := openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+		return resp.StatusCode == http.StatusOK
+	})
 
 	t.Run("malformed channel webhook returns error", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"ch-1","organization_id":"org-1","label":"wh","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook","format":"auto","url":123}}`))
-		})
-		if got, err := c.GetChannel(t.Context(), "ch-1"); err == nil {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientChannelID + `","organization_id":"` + testClientOrgID + `","label":"wh","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook","format":"auto","url":123}}`))
+		}, skipResp)
+		if got, err := c.GetChannel(t.Context(), testClientChannelID); err == nil {
 			t.Fatalf("GetChannel succeeded with %+v, want error", got)
 		}
 	})
@@ -240,9 +261,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("unknown channel discriminator falls back cleanly", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"ch-2","organization_id":"org-1","label":"future","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"future-channel"}}`))
-		})
-		got, err := c.GetChannel(t.Context(), "ch-2")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientChannelID + `","organization_id":"` + testClientOrgID + `","label":"future","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"future-channel"}}`))
+		}, skipResp)
+		got, err := c.GetChannel(t.Context(), testClientChannelID)
 		if err != nil {
 			t.Fatalf("GetChannel future variant: %v", err)
 		}
@@ -254,9 +276,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("malformed guardrail target returns error", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"g-1","name":"rule","pattern":"x","flags":"","targets":[{"target":{"type":"endpoint","endpoint_slug":123},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
-		})
-		if got, err := c.GetGatewayRegexGuardrail(t.Context(), "g-1"); err == nil {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientGuardrailID + `","name":"rule","pattern":"x","flags":"","targets":[{"target":{"type":"endpoint","endpoint_slug":123},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
+		}, skipResp)
+		if got, err := c.GetGatewayRegexGuardrail(t.Context(), testClientGuardrailID); err == nil {
 			t.Fatalf("GetGatewayRegexGuardrail succeeded with %+v, want error", got)
 		}
 	})
@@ -264,9 +287,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("missing guardrail target discriminator returns error", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"g-2","name":"rule","pattern":"x","flags":"","targets":[{"target":{},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
-		})
-		if got, err := c.GetGatewayRegexGuardrail(t.Context(), "g-2"); err == nil {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientGuardrailID + `","name":"rule","pattern":"x","flags":"","targets":[{"target":{},"action":"block"}],"sample_messages":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`))
+		}, skipResp)
+		if got, err := c.GetGatewayRegexGuardrail(t.Context(), testClientGuardrailID); err == nil {
 			t.Fatalf("GetGatewayRegexGuardrail succeeded with %+v, want error", got)
 		}
 	})
@@ -274,9 +298,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("malformed gateway provider returns error", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"p-1","slug":"b","provider":{"vendor":"bedrock","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
-		})
-		if got, err := c.GetGatewayProvider(t.Context(), "p-1"); err == nil {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientProviderID + `","slug":"b","provider":{"vendor":"bedrock","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		}, skipResp)
+		if got, err := c.GetGatewayProvider(t.Context(), testClientProviderID); err == nil {
 			t.Fatalf("GetGatewayProvider succeeded with %+v, want error", got)
 		}
 	})
@@ -284,9 +309,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("unknown gateway provider with malformed config returns error", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"p-2","slug":"f","provider":{"vendor":"future-vendor","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
-		})
-		if got, err := c.GetGatewayProvider(t.Context(), "p-2"); err == nil {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientProviderID + `","slug":"f","provider":{"vendor":"future-vendor","config":"not-an-object"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		}, skipResp)
+		if got, err := c.GetGatewayProvider(t.Context(), testClientProviderID); err == nil {
 			t.Fatalf("GetGatewayProvider succeeded with %+v, want error", got)
 		}
 	})
@@ -294,9 +320,10 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 	t.Run("unknown gateway provider falls back cleanly", func(t *testing.T) {
 		t.Parallel()
 		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"id":"p-3","slug":"f","provider":{"vendor":"future-vendor"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
-		})
-		got, err := c.GetGatewayProvider(t.Context(), "p-3")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + testClientProviderID + `","slug":"f","provider":{"vendor":"future-vendor"},"pricing":{"required":false},"created_at":"2026-01-01T00:00:00Z"}`))
+		}, skipResp)
+		got, err := c.GetGatewayProvider(t.Context(), testClientProviderID)
 		if err != nil {
 			t.Fatalf("GetGatewayProvider future vendor: %v", err)
 		}
@@ -308,44 +335,49 @@ func TestUnionDecodeErrorsAndForwardCompat(t *testing.T) {
 
 func TestSloOpenAPIWireFormat(t *testing.T) {
 	t.Parallel()
-	const sloJSON = `{"id":"slo-1","project_id":"p1","scope_kind":"service","scope_value":"api","name":"latency","source":"metrics","metric_aggregation":"histogram_threshold","total_query":"true","bad_query":"","threshold":"500","comparison":"less_than","target_percent":"99.9","rolling_window":"28d","environments":[],"created_at":"2026-12-01T00:00:00Z","predicate_version":1}`
+	const sloWithoutAlertsJSON = `{"id":"` + testClientSloID + `","project_id":"` + testClientProjectID + `","scope_kind":"service","scope_value":"api","name":"latency","description":null,"source":"metrics","metric_aggregation":"histogram_threshold","total_query":"true","bad_query":"","threshold":"500","comparison":"less_than","target_percent":"99.9","rolling_window":"P28D","environments":[],"created_at":"2026-12-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"current_sli_percent":null,"budget_remaining_percent":null,"last_checked_at":null,"predicate_version":1}`
+	const sloWithAlertsJSON = `{"id":"` + testClientSloID + `","project_id":"` + testClientProjectID + `","scope_kind":"service","scope_value":"api","name":"latency","description":null,"source":"metrics","metric_aggregation":"histogram_threshold","total_query":"true","bad_query":"","threshold":"500","comparison":"less_than","target_percent":"99.9","rolling_window":"P28D","environments":[],"created_at":"2026-12-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"current_sli_percent":null,"budget_remaining_percent":null,"last_checked_at":null,"predicate_version":1,"alerts":{"fast":{"alert_id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700b1","severity":"page","viable":true,"channel_assignments":[]},"medium":{"alert_id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700b2","severity":"page","viable":true,"channel_assignments":[]},"slow":{"alert_id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700b3","severity":"ticket","viable":true,"channel_assignments":[]}}}`
 	var createBody map[string]any
 	var patchBodies []map[string]any
 	var gotGet, gotList, gotDelete bool
 	c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects/p1/slos/":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects/"+testClientProjectID+"/slos/":
 			if err := json.NewDecoder(r.Body).Decode(&createBody); err != nil {
 				t.Fatal(err)
 			}
 			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(sloJSON))
-		case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			_, _ = w.Write([]byte(sloWithoutAlertsJSON))
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/projects/"+testClientProjectID+"/slos/"+testClientSloID+"/":
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Fatal(err)
 			}
 			patchBodies = append(patchBodies, body)
-			_, _ = w.Write([]byte(sloJSON))
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			_, _ = w.Write([]byte(sloWithAlertsJSON))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/"+testClientProjectID+"/slos/"+testClientSloID+"/":
 			gotGet = true
-			_, _ = w.Write([]byte(sloJSON))
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/p1/slos/":
+			_, _ = w.Write([]byte(sloWithAlertsJSON))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/"+testClientProjectID+"/slos/":
 			gotList = true
-			_, _ = w.Write([]byte(`[` + sloJSON + `]`))
-		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/projects/p1/slos/slo-1/":
+			_, _ = w.Write([]byte(`[` + sloWithAlertsJSON + `]`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/projects/"+testClientProjectID+"/slos/"+testClientSloID+"/":
 			gotDelete = true
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
-	})
+	}, openapitest.SkipResponse(func(r *http.Request, resp *http.Response) bool {
+		// POST intentionally omits `alerts` to test older-backend compatibility; PATCH/GET/List/DELETE stay validated.
+		return r.Method == http.MethodPost && resp.StatusCode == http.StatusCreated
+	}))
 
 	source := "metrics"
 	agg := "histogram_threshold"
 	threshold := "500"
 	cmp := "less_than"
-	created, err := c.CreateSlo(t.Context(), "p1", SloCreate{
+	created, err := c.CreateSlo(t.Context(), testClientProjectID, SloCreate{
 		ScopeKind:            "service",
 		ScopeValue:           "api",
 		Name:                 "latency",
@@ -390,7 +422,7 @@ func TestSloOpenAPIWireFormat(t *testing.T) {
 	}
 
 	target := "99.5"
-	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{
+	if _, err := c.UpdateSlo(t.Context(), testClientProjectID, testClientSloID, SloUpdate{
 		TargetPercent: &target,
 		Threshold:     NullableFieldNull[string](),
 		Comparison:    NullableFieldNull[string](),
@@ -409,7 +441,7 @@ func TestSloOpenAPIWireFormat(t *testing.T) {
 
 	emptyDesc := ""
 	emptyEnvs := []string{}
-	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{
+	if _, err := c.UpdateSlo(t.Context(), testClientProjectID, testClientSloID, SloUpdate{
 		Description:  &emptyDesc,
 		Environments: &emptyEnvs,
 		Threshold:    NullableFieldValue("250"),
@@ -424,20 +456,20 @@ func TestSloOpenAPIWireFormat(t *testing.T) {
 		t.Fatalf("empty environments pointer should serialize as [], got %#v", patchBodies[1]["environments"])
 	}
 
-	if _, err := c.UpdateSlo(t.Context(), "p1", "slo-1", SloUpdate{}); err != nil {
+	if _, err := c.UpdateSlo(t.Context(), testClientProjectID, testClientSloID, SloUpdate{}); err != nil {
 		t.Fatalf("UpdateSlo unset: %v", err)
 	}
 	if len(patchBodies[2]) != 0 {
 		t.Fatalf("empty SloUpdate should marshal to {}, got %v", patchBodies[2])
 	}
 
-	if got, err := c.GetSlo(t.Context(), "p1", "slo-1"); err != nil || got.ID != "slo-1" || !gotGet {
+	if got, err := c.GetSlo(t.Context(), testClientProjectID, testClientSloID); err != nil || got.ID != testClientSloID || !gotGet {
 		t.Fatalf("GetSlo: got=%+v err=%v hit=%v", got, err, gotGet)
 	}
-	if list, err := c.ListSlos(t.Context(), "p1"); err != nil || len(list) != 1 || !gotList {
+	if list, err := c.ListSlos(t.Context(), testClientProjectID); err != nil || len(list) != 1 || !gotList {
 		t.Fatalf("ListSlos: list=%+v err=%v hit=%v", list, err, gotList)
 	}
-	if err := c.DeleteSlo(t.Context(), "p1", "slo-1"); err != nil || !gotDelete {
+	if err := c.DeleteSlo(t.Context(), testClientProjectID, testClientSloID); err != nil || !gotDelete {
 		t.Fatalf("DeleteSlo: err=%v hit=%v", err, gotDelete)
 	}
 }
@@ -452,13 +484,13 @@ func TestOpenAPIClientAuthOrgRefreshAndErrors(t *testing.T) {
 	var gotCustomHeader string
 
 	c, err := NewAPIClient("https://example.invalid", "admin-secret", &http.Client{
-		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		Transport: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			if req.URL.Path == tokenExchangePath {
 				n := exchanges.Add(1)
 				if req.Header.Get("Authorization") != "" {
 					t.Errorf("token exchange must not send Authorization header")
 				}
-				return stubResponse(req, http.StatusOK, `{"access_token":"org-tok-`+string('0'+n)+`","expires_in":900}`), nil
+				return stubResponse(req, http.StatusOK, `{"access_token":"org-tok-`+string('0'+n)+`","token_type":"Bearer","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","expires_in":900,"scope":"organization:read organization:write"}`), nil
 			}
 			gotCustomHeader = req.Header.Get("X-Custom")
 			gotAuths = append(gotAuths, req.Header.Get("Authorization"))
@@ -467,10 +499,8 @@ func TestOpenAPIClientAuthOrgRefreshAndErrors(t *testing.T) {
 			if puts.Add(1) == 1 {
 				return stubResponse(req, http.StatusUnauthorized, `{"detail":"expired"}`), nil
 			}
-			okResp := stubResponse(req, http.StatusOK, `{"id":"proj-1","organization_name":"acme","project_name":"renamed"}`)
-			okResp.Header.Set("Content-Type", "application/json")
-			return okResp, nil
-		}),
+			return stubResponse(req, http.StatusOK, testProjectReadJSON(testClientProjectID, "acme", "renamed")), nil
+		})),
 	}, WithAdditionalHeaders(http.Header{"X-Custom": []string{"yes"}}))
 	if err != nil {
 		t.Fatalf("NewAPIClient: %v", err)
@@ -478,7 +508,7 @@ func TestOpenAPIClientAuthOrgRefreshAndErrors(t *testing.T) {
 
 	rawResp, err := c.ForOrganization("acme").OpenAPI().UpdateProjectV1ProjectsProjectIdPut(
 		t.Context(),
-		"proj-1",
+		testClientProjectID,
 		openapi.ProjectUpdate{ProjectName: nullable.NewNullableWithValue("renamed")},
 	)
 	got, err := DecodeOpenAPIResponse[openapi.ProjectRead](
@@ -556,18 +586,18 @@ func TestRetryingTransportPostDefaultsAndOptIn(t *testing.T) {
 		c, err := NewAPIClient("https://example.invalid", "tok", &http.Client{
 			Transport: &retryingTransport{
 				maxAttempts: 3,
-				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					attempts++
 					resp := stubResponse(req, http.StatusServiceUnavailable, "")
 					resp.Header.Set("Retry-After", "0")
 					return resp, nil
-				}),
+				})),
 			},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.doJSON(t.Context(), http.MethodPost, "/api/v1/projects/", map[string]string{"project_name": "p"}, nil, http.StatusCreated); err == nil {
+		if err := c.doJSON(t.Context(), http.MethodPost, "/api/v1/projects/", map[string]string{"project_name": "proj"}, nil, http.StatusCreated); err == nil {
 			t.Fatal("expected 503 error")
 		}
 		if attempts != 1 {
@@ -581,7 +611,7 @@ func TestRetryingTransportPostDefaultsAndOptIn(t *testing.T) {
 		c, err := NewAPIClient("https://example.invalid", "tok", &http.Client{
 			Transport: &retryingTransport{
 				maxAttempts: 3,
-				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					attempts++
 					if attempts == 1 {
 						resp := stubResponse(req, http.StatusServiceUnavailable, "")
@@ -589,13 +619,13 @@ func TestRetryingTransportPostDefaultsAndOptIn(t *testing.T) {
 						return resp, nil
 					}
 					return stubResponse(req, http.StatusNoContent, ""), nil
-				}),
+				})),
 			},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.RevokeFrontendApplicationToken(t.Context(), "p1", "app-1", "tok-1"); err != nil {
+		if err := c.RevokeFrontendApplicationToken(t.Context(), testClientProjectID, testClientAppID, testClientTokenID1); err != nil {
 			t.Fatalf("RevokeFrontendApplicationToken: %v", err)
 		}
 		if attempts != 2 {
@@ -642,7 +672,7 @@ func TestChannelMutationsRedactSecretsInErrors(t *testing.T) {
 					return err
 				}},
 				{"UpdateChannel", func() error {
-					_, err := c.UpdateChannel(t.Context(), "ch-1", ChannelUpdate{Config: tc.cfg})
+					_, err := c.UpdateChannel(t.Context(), testClientChannelID, ChannelUpdate{Config: tc.cfg})
 					return err
 				}},
 			} {
@@ -707,13 +737,16 @@ func TestDecodeOpenAPIResponseAndRouteHelpers(t *testing.T) {
 			case "/api/v1/gateway/settings/":
 				w.WriteHeader(http.StatusUnprocessableEntity)
 				_, _ = w.Write([]byte(`{"detail":"enabled is required"}`))
-			case "/api/v1/projects/p1/read-tokens/":
+			case "/api/v1/projects/" + testClientProjectID + "/read-tokens/":
 				w.WriteHeader(http.StatusTooManyRequests)
 			default:
 				w.WriteHeader(http.StatusInternalServerError)
 				_, _ = w.Write([]byte(strings.Repeat("x", maxErrorBodySize+200)))
 			}
-		})
+		}, openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+			// Intentionally returns empty body with application/json Content-Type on 429 and oversized non-JSON body on 500.
+			return resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusInternalServerError
+		}))
 
 		raw422, err := c.OpenAPI().UpdateGatewaySettingsV1GatewaySettingsPatch(t.Context(), openapi.GatewaySettingsPatchV1{Enabled: true})
 		_, err = DecodeOpenAPIResponse[openapi.GatewaySettingsReadV1](t.Context(), http.MethodPatch, "/api/v1/gateway/settings/", raw422, err, http.StatusOK)
@@ -722,7 +755,7 @@ func TestDecodeOpenAPIResponseAndRouteHelpers(t *testing.T) {
 			t.Fatalf("422 err = %T (%v), want 422 *APIError preserving detail", err, err)
 		}
 
-		raw429, err := c.OpenAPI().ListReadTokensV1ProjectsProjectIdReadTokensGet(t.Context(), "p1")
+		raw429, err := c.OpenAPI().ListReadTokensV1ProjectsProjectIdReadTokensGet(t.Context(), testClientProjectID)
 		_, err = DecodeOpenAPIResponse[[]openapi.ReadTokenRead](t.Context(), http.MethodGet, "", raw429, err, http.StatusOK)
 		if !IsRateLimitError(err) {
 			t.Fatalf("429 err = %T (%v), want IsRateLimitError == true", err, err)

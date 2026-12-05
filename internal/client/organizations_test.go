@@ -29,7 +29,7 @@ const organizationReadBody = `{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","orga
 	"updated_at":"2026-01-01T00:00:00Z","organization_display_name":null,
 	"github_handle":null,"location":null,"avatar":null,"links":[],"description":null,
 	"spending_cap":null,"spending_cap_reached_at":null,"planless_grace_period_ends_at":null,
-	"gateway_enabled":false,"ai_enabled":false}`
+	"gateway_enabled":false,"ai_enabled":false,"ai_training_enabled":false}`
 
 const exchangeOKBody = `{"access_token":"exchanged-token","token_type":"Bearer","expires_in":900,
 	"scope":"organization:read organization:write","issued_token_type":"urn:ietf:params:oauth:token-type:access_token"}`

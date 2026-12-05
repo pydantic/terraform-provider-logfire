@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 type channelListTransport struct {
@@ -26,7 +27,7 @@ func (t channelListTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	}
 	return &http.Response{
 		StatusCode: http.StatusOK,
-		Header:     make(http.Header),
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(t.body)),
 		Request:    req,
 	}, nil
@@ -58,7 +59,7 @@ func TestChannelImport(t *testing.T) {
 			// A UUID import resolves through the same channel list, matching by ID.
 			name: "by uuid",
 			list: `[
-				{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","organization_id":"22222222-2222-2222-2222-222222222222","label":"other-channel","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook"}}
+				{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","organization_id":"22222222-2222-2222-2222-222222222222","label":"other-channel","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"webhook","format":"auto","url":"https://example.com/hook"}}
 			]`,
 			id: "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff",
 		},
@@ -67,15 +68,15 @@ func TestChannelImport(t *testing.T) {
 			// label, not to whatever the UUID-shaped string would point at as an ID.
 			name: "uuid-shaped label",
 			list: `[
-				{"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","label":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook"}}
+				{"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","label":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"webhook","format":"auto","url":"https://example.com/hook"}}
 			]`,
 			id: "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff",
 		},
 		{
 			name: "by label",
 			list: `[
-				{"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","label":"opsgenie-channel","active":true,"created_at":"2026-01-01T00:00:00Z","config":{"type":"opsgenie"}},
-				{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","organization_id":"22222222-2222-2222-2222-222222222222","label":"alerts-webhook","active":true,"created_at":"2026-01-02T00:00:00Z","config":{"type":"webhook","format":"auto","url":"https://example.com/hook"}}
+				{"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","label":"opsgenie-channel","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"opsgenie","auth_key":"**********"}},
+				{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","organization_id":"22222222-2222-2222-2222-222222222222","label":"alerts-webhook","active":true,"created_at":"2026-01-02T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"webhook","format":"auto","url":"https://example.com/hook"}}
 			]`,
 			id: " alerts-webhook ",
 		},
@@ -86,7 +87,7 @@ func TestChannelImport(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			httpClient := &http.Client{Transport: channelListTransport{body: tc.list}}
+			httpClient := &http.Client{Transport: openapitest.WrapTransport(t, channelListTransport{body: tc.list})}
 			c, err := logclient.NewAPIClient("https://example.invalid", "test-token", httpClient)
 			if err != nil {
 				t.Fatal(err)

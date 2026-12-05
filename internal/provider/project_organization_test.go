@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -22,9 +23,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
-const testAPIKey = "test-token"
+const (
+	testAPIKey         = "test-token"
+	testProject1ID     = "018f45c0-3cab-7b2f-a8f7-8a0b55a71001"
+	testProjectTakenID = "018f45c0-3cab-7b2f-a8f7-8a0b55a710fe"
+	testProjectOtherID = "018f45c0-3cab-7b2f-a8f7-8a0b55a710ff"
+)
+
+// testOrgUUID returns a deterministic valid UUID for a synthetic organization name in tests.
+func testOrgUUID(name string) string {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(name))
+	return fmt.Sprintf("018f45c0-3cab-7b2f-a8f7-%012x", h.Sum64()&0xffffffffffff)
+}
 
 type testProject struct {
 	ID, Name, Description, Visibility, OrganizationID string
@@ -66,22 +80,21 @@ type organizationInstance struct {
 func newOrganizationInstance(t *testing.T, names ...string) *organizationInstance {
 	t.Helper()
 	api := &organizationInstance{
-		organizations: map[string]string{"org-admin": "admin"},
+		organizations: map[string]string{testOrgUUID("admin"): "admin"},
 		projects:      map[string]*testProject{},
 		apiKeys:       map[string]*testOrgAPIKey{},
 	}
 	for _, name := range names {
-		api.organizations["org-"+name] = name
+		api.organizations[testOrgUUID(name)] = name
 	}
-	api.Server = httptest.NewServer(http.HandlerFunc(api.serve))
-	t.Cleanup(api.Close)
+	api.Server = openapitest.NewServer(t, http.HandlerFunc(api.serve))
 	return api
 }
 
 func (api *organizationInstance) rename(oldName, newName string) {
 	api.Lock()
 	defer api.Unlock()
-	api.organizations["org-"+oldName] = newName
+	api.organizations[testOrgUUID(oldName)] = newName
 }
 
 func (api *organizationInstance) addOrganization(id, name string) {
@@ -93,7 +106,7 @@ func (api *organizationInstance) addOrganization(id, name string) {
 func (api *organizationInstance) deleteOrganization(name string) {
 	api.Lock()
 	defer api.Unlock()
-	id := "org-" + name
+	id := testOrgUUID(name)
 	delete(api.organizations, id)
 	for projectID, project := range api.projects {
 		if project.OrganizationID == id {
@@ -124,17 +137,23 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(body)
 		}
 	}
-	projectJSON := func(p *testProject) map[string]any {
+	projectReadJSON := func(p *testProject) map[string]any {
 		return map[string]any{
 			"id": p.ID, "project_name": p.Name, "description": nilIfEmpty(p.Description),
 			"visibility": p.Visibility, "organization_name": api.organizations[p.OrganizationID],
+			"created_at": "2026-01-01T00:00:00Z",
 		}
+	}
+	projectListReadJSON := func(p *testProject) map[string]any {
+		m := projectReadJSON(p)
+		m["updated_at"] = "2026-01-01T00:00:00Z"
+		return m
 	}
 	authorization := r.Header.Get("Authorization")
 	callerOrganization := ""
 	switch {
 	case authorization == "Bearer "+testAPIKey:
-		callerOrganization = "org-admin"
+		callerOrganization = testOrgUUID("admin")
 	case strings.HasPrefix(authorization, "Bearer tok:"):
 		callerOrganization = strings.TrimPrefix(authorization, "Bearer tok:")
 	}
@@ -150,7 +169,13 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.PostForm.Get("audience"), "http://"+r.Host+"/")
 		for id, organizationName := range api.organizations {
 			if organizationName == name {
-				reply(http.StatusOK, map[string]any{"access_token": "tok:" + id, "expires_in": 900})
+				reply(http.StatusOK, map[string]any{
+					"access_token":      "tok:" + id,
+					"token_type":        "Bearer",
+					"issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+					"expires_in":        900,
+					"scope":             api.exchangeScope,
+				})
 				return
 			}
 		}
@@ -167,14 +192,14 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 				Name string `json:"organization_name"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&in)
-			id := "org-" + in.Name
+			id := testOrgUUID(in.Name)
 			api.organizations[id] = in.Name
-			reply(http.StatusCreated, map[string]any{"id": id, "organization_name": in.Name})
+			reply(http.StatusCreated, testOrganizationRead(id, in.Name, false))
 			return
 		}
-		var list []map[string]any
+		list := []map[string]any{}
 		for id, name := range api.organizations {
-			list = append(list, map[string]any{"id": id, "organization_name": name})
+			list = append(list, testOrganizationRead(id, name, false))
 		}
 		reply(http.StatusOK, list)
 		return
@@ -185,10 +210,9 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Path == "/api/v1/organization/" {
-		organization := map[string]any{"id": callerOrganization, "organization_name": api.organizations[callerOrganization]}
 		switch r.Method {
 		case http.MethodGet:
-			reply(http.StatusOK, organization)
+			reply(http.StatusOK, testOrganizationRead(callerOrganization, api.organizations[callerOrganization], false))
 		case http.MethodPut:
 			var in struct {
 				Name *string `json:"organization_name"`
@@ -197,8 +221,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			if in.Name != nil {
 				api.organizations[callerOrganization] = *in.Name
 			}
-			organization["organization_name"] = api.organizations[callerOrganization]
-			reply(http.StatusOK, organization)
+			reply(http.StatusOK, testOrganizationRead(callerOrganization, api.organizations[callerOrganization], false))
 		case http.MethodDelete:
 			delete(api.organizations, callerOrganization)
 			reply(http.StatusNoContent, nil)
@@ -213,7 +236,9 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 				"description": k.Description, "scopes": k.Scopes, "project_id": k.ProjectID,
 				"project_name": nil, "all_projects": k.ProjectID == nil,
 				"created_by": nil, "created_by_name": nil, "created_at": "2026-11-30T00:00:00Z",
-				"user_id": nil, "active": true, "claims": k.Claims,
+				"last_used_at": nil, "expires_at": nil,
+				"user_id": nil, "active": true, "updated_at": nil, "updated_by": nil,
+				"claims": k.Claims,
 			}
 		}
 		keyID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/api-keys/"), "/")
@@ -310,7 +335,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		list := []map[string]any{}
 		for _, project := range api.projects {
 			if project.OrganizationID == callerOrganization {
-				list = append(list, projectJSON(project))
+				list = append(list, projectListReadJSON(project))
 			}
 		}
 		reply(http.StatusOK, list)
@@ -322,7 +347,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		api.nextProject++
-		project := &testProject{ID: fmt.Sprintf("project-%d", api.nextProject), Name: in.ProjectName, Visibility: "public", OrganizationID: callerOrganization}
+		project := &testProject{ID: fmt.Sprintf("018f45c0-3cab-7b2f-a8f7-8a0b55a71%03d", api.nextProject), Name: in.ProjectName, Visibility: "public", OrganizationID: callerOrganization}
 		if in.Description != nil {
 			project.Description = *in.Description
 		}
@@ -331,7 +356,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		api.projects[project.ID] = project
 		api.creates++
-		reply(http.StatusCreated, projectJSON(project))
+		reply(http.StatusCreated, projectReadJSON(project))
 	case strings.HasPrefix(r.URL.Path, "/api/v1/projects/") && api.proxyForbids:
 		reply(http.StatusForbidden, map[string]string{"detail": "Blocked by proxy"})
 	case strings.HasPrefix(r.URL.Path, "/api/v1/projects/"):
@@ -343,7 +368,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		switch r.Method {
 		case http.MethodGet:
-			reply(http.StatusOK, projectJSON(project))
+			reply(http.StatusOK, projectListReadJSON(project))
 		case http.MethodPut:
 			var in map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&in)
@@ -356,7 +381,7 @@ func (api *organizationInstance) serve(w http.ResponseWriter, r *http.Request) {
 			if v, ok := in["visibility"].(string); ok {
 				project.Visibility = v
 			}
-			reply(http.StatusOK, projectJSON(project))
+			reply(http.StatusOK, projectReadJSON(project))
 		case http.MethodDelete:
 			delete(api.projects, id)
 			api.deletes++
@@ -426,7 +451,7 @@ func projectIDKept() (remember, same tfresource.TestCheckFunc) {
 
 func projectModel(organization, organizationID types.String) ProjectModel {
 	return ProjectModel{
-		ID: types.StringValue("project-1"), Organization: organization, OrganizationID: organizationID,
+		ID: types.StringValue(testProject1ID), Organization: organization, OrganizationID: organizationID,
 		Name: types.StringValue("svc"), Description: types.StringNull(), Visibility: types.StringValue("public"),
 	}
 }
@@ -467,9 +492,9 @@ func TestLifecycleProjectsInTheProviderAndAnotherOrganization(t *testing.T) {
 			Config: config,
 			Check: tfresource.ComposeTestCheckFunc(
 				tfresource.TestCheckResourceAttr("logfire_project.a", "organization", "team-a"),
-				tfresource.TestCheckResourceAttr("logfire_project.a", "organization_id", "org-team-a"),
+				tfresource.TestCheckResourceAttr("logfire_project.a", "organization_id", testOrgUUID("team-a")),
 				tfresource.TestCheckResourceAttr("logfire_project.b", "organization", "team-b"),
-				tfresource.TestCheckResourceAttr("logfire_project.b", "organization_id", "org-team-b"),
+				tfresource.TestCheckResourceAttr("logfire_project.b", "organization_id", testOrgUUID("team-b")),
 			),
 		},
 		{Config: config, ConfigPlanChecks: expectNoChange},
@@ -500,7 +525,7 @@ func TestLifecycleProjectOrganizationFromTheEnvironment(t *testing.T) {
 				Config: svcProject(api, tc.provider),
 				Check: tfresource.ComposeTestCheckFunc(
 					tfresource.TestCheckResourceAttr(svcAddress, "organization", tc.want),
-					tfresource.TestCheckResourceAttr(svcAddress, "organization_id", "org-"+tc.want),
+					tfresource.TestCheckResourceAttr(svcAddress, "organization_id", testOrgUUID(tc.want)),
 				),
 			}})
 			if left := api.projectsIn(tc.want); len(left) != 0 {
@@ -517,7 +542,7 @@ func TestLifecycleProjectOrganizationArgument(t *testing.T) {
 		return providerBlock(api, "") + projectBlock("svc", body)
 	}
 	runLifecycleSteps(t, []tfresource.TestStep{
-		{Config: config("team-a", "one"), Check: tfresource.TestCheckResourceAttr(svcAddress, "organization_id", "org-team-a")},
+		{Config: config("team-a", "one"), Check: tfresource.TestCheckResourceAttr(svcAddress, "organization_id", testOrgUUID("team-a"))},
 		{Config: config("team-a", "one"), ConfigPlanChecks: expectNoChange},
 		{
 			Config:           config("team-a", "two"),
@@ -528,7 +553,7 @@ func TestLifecycleProjectOrganizationArgument(t *testing.T) {
 		{
 			Config:           config("team-b", "two"),
 			ConfigPlanChecks: expectPlan(svcAddress, plancheck.ResourceActionDestroyBeforeCreate),
-			Check:            tfresource.TestCheckResourceAttr(svcAddress, "organization_id", "org-team-b"),
+			Check:            tfresource.TestCheckResourceAttr(svcAddress, "organization_id", testOrgUUID("team-b")),
 		},
 	})
 	if left := api.projectsIn("team-a"); len(left) != 0 {
@@ -586,7 +611,7 @@ func TestLifecycleProjectMoveFailsAtPlanOnANameTaken(t *testing.T) {
 		{
 			PreConfig: func() {
 				api.Lock()
-				api.projects["taken"] = &testProject{ID: "taken", Name: "svc", Visibility: "public", OrganizationID: "org-team-b"}
+				api.projects[testProjectTakenID] = &testProject{ID: testProjectTakenID, Name: "svc", Visibility: "public", OrganizationID: testOrgUUID("team-b")}
 				api.Unlock()
 			},
 			Config:      svcInOrganization(api, "team-b"),
@@ -605,7 +630,7 @@ func TestLifecycleProjectMoveFailsAtPlanOnANameTaken(t *testing.T) {
 // updates in place, instead of reporting its own name as taken.
 func TestProjectPlanForTheKeysRenamedOrganizationIsNoMove(t *testing.T) {
 	api := newOrganizationInstance(t)
-	api.projects["project-1"] = &testProject{ID: "project-1", Name: "svc", Visibility: "public", OrganizationID: "org-admin"}
+	api.projects[testProject1ID] = &testProject{ID: testProject1ID, Name: "svc", Visibility: "public", OrganizationID: testOrgUUID("admin")}
 	api.rename("admin", "admin-2")
 	state := projectModel(types.StringValue("admin"), types.StringNull())
 	plan := projectModel(types.StringValue("admin-2"), types.StringNull())
@@ -627,7 +652,7 @@ func TestLifecycleProjectFollowsAnOrganizationRename(t *testing.T) {
 			ConfigPlanChecks: expectNoChange,
 			Check: tfresource.ComposeTestCheckFunc(
 				tfresource.TestCheckResourceAttr(svcAddress, "organization", "team-z"),
-				tfresource.TestCheckResourceAttr(svcAddress, "organization_id", "org-team-a"),
+				tfresource.TestCheckResourceAttr(svcAddress, "organization_id", testOrgUUID("team-a")),
 				sameID,
 			),
 		},
@@ -648,13 +673,13 @@ func TestLifecycleProjectFollowsARenameWhenAnotherOrganizationTakesTheOldName(t 
 		{
 			PreConfig: func() {
 				api.rename("team-a", "team-z")
-				api.addOrganization("org-team-a-new", "team-a")
+				api.addOrganization(testOrgUUID("team-a-new"), "team-a")
 			},
 			Config:           config,
 			ConfigPlanChecks: expectNoChange,
 			Check: tfresource.ComposeTestCheckFunc(
 				tfresource.TestCheckResourceAttr(svcAddress, "organization", "team-z"),
-				tfresource.TestCheckResourceAttr(svcAddress, "organization_id", "org-team-a"),
+				tfresource.TestCheckResourceAttr(svcAddress, "organization_id", testOrgUUID("team-a")),
 			),
 		},
 	})
@@ -725,8 +750,8 @@ func TestLifecycleProjectOfTheKeyKeepsStateWhenTheListFails(t *testing.T) {
 // a key of another organization the project stays in state.
 func TestLifecycleProjectKeepsStateWithAKeyOfAnotherOrganization(t *testing.T) {
 	api := newOrganizationInstance(t, "team-a")
-	api.projects["other"] = &testProject{ID: "other", Name: "other", Visibility: "public", OrganizationID: "org-admin"}
-	teamKey := fmt.Sprintf("provider \"logfire\" {\nbase_url = %q\napi_key = \"tok:org-team-a\"\n}\n", api.URL) +
+	api.projects[testProjectOtherID] = &testProject{ID: testProjectOtherID, Name: "other", Visibility: "public", OrganizationID: testOrgUUID("admin")}
+	teamKey := fmt.Sprintf("provider \"logfire\" {\nbase_url = %q\napi_key = \"tok:%s\"\n}\n", api.URL, testOrgUUID("team-a")) +
 		projectBlock("svc", "name = \"svc\"")
 	runLifecycleSteps(t, []tfresource.TestStep{
 		{Config: teamKey},
@@ -760,9 +785,9 @@ func TestProjectDeleteOfAProjectAlreadyGone(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			api := newOrganizationInstance(t, "team-a")
-			api.projects["other"] = &testProject{ID: "other", Name: "other", Visibility: "public", OrganizationID: "org-admin"}
+			api.projects[testProjectOtherID] = &testProject{ID: testProjectOtherID, Name: "other", Visibility: "public", OrganizationID: testOrgUUID("admin")}
 			if tt.projectListed {
-				api.projects["project-1"] = &testProject{ID: "project-1", Name: "svc", Visibility: "public", OrganizationID: "org-admin"}
+				api.projects[testProject1ID] = &testProject{ID: testProject1ID, Name: "svc", Visibility: "public", OrganizationID: testOrgUUID("admin")}
 				api.projectDenied = true
 			}
 			api.projectListRefused = tt.listRefused
@@ -831,8 +856,8 @@ resource "logfire_gateway_api_key" "gw" {
 			return fmt.Errorf("api keys = %d, want 2", len(api.apiKeys))
 		}
 		for _, k := range api.apiKeys {
-			if k.OrganizationID != "org-team-a" {
-				return fmt.Errorf("api key %q organization = %q, want org-team-a", k.Name, k.OrganizationID)
+			if k.OrganizationID != testOrgUUID("team-a") {
+				return fmt.Errorf("api key %q organization = %q, want %s", k.Name, k.OrganizationID, testOrgUUID("team-a"))
 			}
 		}
 		return nil
@@ -931,7 +956,7 @@ func TestProjectPlanReplacesOnlyForAnotherKnownOrganization(t *testing.T) {
 		"a name no organization has":           {planned: types.StringValue("nobody")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			state := projectModel(types.StringValue("team-a"), types.StringValue("org-team-a"))
+			state := projectModel(types.StringValue("team-a"), types.StringValue(testOrgUUID("team-a")))
 			response := modifyProjectPlan(t, api, state, projectModel(tc.planned, types.StringUnknown()))
 			if response.Diagnostics.HasError() {
 				t.Fatal(response.Diagnostics)

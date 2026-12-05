@@ -25,20 +25,22 @@ func TestUpdateDashboardLayoutReplacementIsOptIn(t *testing.T) {
 				if err != nil {
 					t.Error(err)
 				}
-				if req.Method != http.MethodPut || req.URL.Path != "/api/v1/projects/project-id/dashboards/dashboard-id/" || req.URL.RawQuery != tc.query {
+				if req.Method != http.MethodPut || req.URL.Path != "/api/v1/projects/"+testClientProjectID+"/dashboards/"+testClientDashboardID+"/" || req.URL.RawQuery != tc.query {
 					t.Errorf("unexpected update request: %s %s", req.Method, req.URL)
 				}
-				if string(body) != `{"definition":{"kind":"Dashboard","spec":{}}}` {
+				const wantBody = `{"definition":{"kind":"Dashboard","spec":{"display":{"name":"Main"},"layouts":[],"panels":{}}}}`
+				if string(body) != wantBody {
 					t.Errorf("unexpected update body: %s", body)
 				}
-				_, _ = io.WriteString(w, `{"id":"dashboard-id","dashboard_name":"Main"}`)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"id":"`+testClientDashboardID+`","project_id":"`+testClientProjectID+`","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","created_by_name":null,"updated_by_name":null,"dashboard_name":"Main","dashboard_slug":"main","version":1,"managed_by":null,"managed_by_name":null,"managed_allow_edits":false,"definition":{"kind":"Dashboard","metadata":{"name":"Main","project":"test"},"spec":{"display":{"name":"Main"},"variables":[],"panels":{},"layouts":[]}}}`)
 			})
-			definition := json.RawMessage(`{"kind":"Dashboard","spec":{}}`)
-			out, err := client.UpdateDashboard(t.Context(), "project-id", "dashboard-id", DashboardUpdateRequest{Definition: &definition, ReplaceLayout: tc.replace})
+			definition := json.RawMessage(`{"kind":"Dashboard","spec":{"display":{"name":"Main"},"layouts":[],"panels":{}}}`)
+			out, err := client.UpdateDashboard(t.Context(), testClientProjectID, testClientDashboardID, DashboardUpdateRequest{Definition: &definition, ReplaceLayout: tc.replace})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out.ID != "dashboard-id" || out.DashboardName != "Main" {
+			if out.ID != testClientDashboardID || out.DashboardName != "Main" {
 				t.Fatalf("unexpected dashboard: %+v", out)
 			}
 		})

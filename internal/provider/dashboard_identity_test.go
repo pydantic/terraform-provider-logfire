@@ -6,7 +6,6 @@ package provider
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,12 +16,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
+)
+
+const (
+	dashboardIdentityProjectID     = "018f45c0-3cab-7b2f-a8f7-8a0b55a7d100"
+	dashboardIdentityOldID         = "018f45c0-3cab-7b2f-a8f7-8a0b55a7d101"
+	dashboardIdentityReplacementID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7d102"
 )
 
 func newDashboardResource(t *testing.T, handler http.HandlerFunc) *DashboardResource {
 	t.Helper()
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
+	server := openapitest.NewServer(t, handler)
 	client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +42,7 @@ func dashboardIdentityState(t *testing.T, r *DashboardResource, id types.String)
 	state := tfsdk.State{Schema: schema.Schema, Raw: tftypes.NewValue(schema.Schema.Type().TerraformType(t.Context()), nil)}
 	m := DashboardModel{
 		ID:         id,
-		ProjectID:  types.StringValue("project-1"),
+		ProjectID:  types.StringValue(dashboardIdentityProjectID),
 		Name:       types.StringValue("Original"),
 		Slug:       types.StringValue("target"),
 		Definition: types.StringValue(`{"kind":"Dashboard","metadata":{},"spec":{}}`),
@@ -133,19 +138,34 @@ func TestDashboardLifecycleDoesNotAdoptReusedSlug(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			t.Parallel()
 			r := newDashboardResource(t, func(w http.ResponseWriter, req *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
 				switch {
-				case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/project-1/":
-					_, _ = w.Write([]byte(`{"project_name":"my-project"}`))
-				case req.URL.Path == "/api/v1/projects/project-1/dashboards/old-dashboard/":
+				case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/"+dashboardIdentityProjectID+"/":
+					_ = json.NewEncoder(w).Encode(testProjectListRead(dashboardIdentityProjectID, "my-project"))
+				case req.URL.Path == "/api/v1/projects/"+dashboardIdentityProjectID+"/dashboards/"+dashboardIdentityOldID+"/":
 					w.WriteHeader(http.StatusNotFound)
-				case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/project-1/dashboards/":
-					_ = json.NewEncoder(w).Encode([]logclient.DashboardSummary{{Id: "replacement", DashboardSlug: "target"}})
+					_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
+				case req.Method == http.MethodGet && req.URL.Path == "/api/v1/projects/"+dashboardIdentityProjectID+"/dashboards/":
+					_ = json.NewEncoder(w).Encode([]map[string]any{{
+						"id":                  dashboardIdentityReplacementID,
+						"project_id":          dashboardIdentityProjectID,
+						"created_at":          "2026-01-01T00:00:00Z",
+						"updated_at":          "2026-01-01T00:00:00Z",
+						"created_by_name":     nil,
+						"updated_by_name":     nil,
+						"dashboard_name":      "Replacement",
+						"dashboard_slug":      "target",
+						"version":             1,
+						"managed_by":          nil,
+						"managed_by_name":     nil,
+						"managed_allow_edits": false,
+					}})
 				default:
 					t.Errorf("operation adopted another dashboard: %s %s", req.Method, req.URL.Path)
 					w.WriteHeader(http.StatusNotFound)
 				}
 			})
-			state := dashboardIdentityState(t, r, types.StringValue("old-dashboard"))
+			state := dashboardIdentityState(t, r, types.StringValue(dashboardIdentityOldID))
 			got, diags := runDashboardLifecycleOperation(t, r, state, operation)
 			if operation == "update" {
 				if !diags.HasError() {

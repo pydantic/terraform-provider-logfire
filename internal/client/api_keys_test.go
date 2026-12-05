@@ -99,7 +99,7 @@ func TestCreateAPIKeyOmitsEmptyOptionals(t *testing.T) {
 				t.Fatalf("expected %q to be omitted, got %v", key, body[key])
 			}
 		}
-		return stubResponse(req, http.StatusCreated, `{"api_key": {"id":"id","organization_id":"org","name":"mgmt","scopes":["organization:read"],"all_projects":true,"active":true,"created_at":"2026-01-01T00:00:00Z","claims":{}}, "token":"secret"}`), nil
+		return stubResponse(req, http.StatusCreated, `{"api_key": {"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","name":"mgmt","description":null,"scopes":["organization:read"],"project_id":null,"project_name":null,"all_projects":true,"created_by":null,"created_by_name":null,"created_at":"2026-01-01T00:00:00Z","last_used_at":null,"expires_at":null,"user_id":null,"active":true,"updated_at":null,"updated_by":null,"claims":{}}, "token":"secret"}`), nil
 	})
 	if _, err := c.CreateAPIKey(context.Background(), APIKeyCreate{Name: "mgmt", Scopes: []OAuthScopeID{"organization:read"}}); err != nil {
 		t.Fatal(err)
@@ -109,6 +109,7 @@ func TestCreateAPIKeyOmitsEmptyOptionals(t *testing.T) {
 func TestGetAPIKey(t *testing.T) {
 	t.Parallel()
 	const keyID = "44444444-4444-4444-4444-444444444444"
+	const missingID = "55555555-5555-5555-5555-555555555555"
 	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
 		case "/api/v1/api-keys/" + keyID + "/":
@@ -120,7 +121,7 @@ func TestGetAPIKey(t *testing.T) {
    "expires_at":null,"user_id":null,"active":true,"updated_at":null,"updated_by":null,
    "claims":{"project:gateway_proxy":{"spending_limit_daily":10,"spending_limit_weekly":null,
    "spending_limit_monthly":null,"spending_limit_total":null,"cache_enabled":true}}}`), nil
-		case "/api/v1/api-keys/missing/":
+		case "/api/v1/api-keys/" + missingID + "/":
 			return stubResponse(req, http.StatusNotFound, `{"detail":"API key not found"}`), nil
 		default:
 			t.Fatalf("unexpected request: %s %s", req.Method, req.URL.Path)
@@ -134,7 +135,7 @@ func TestGetAPIKey(t *testing.T) {
 	if found.Name != "gateway" || found.Claims == nil || found.Claims.ProjectGatewayProxy == nil || found.Claims.ProjectGatewayProxy.SpendingLimitDaily.MustGet() != 10 {
 		t.Fatalf("unexpected key: %+v", found)
 	}
-	if _, err := c.GetAPIKey(context.Background(), "missing"); !IsNotFoundError(err) {
+	if _, err := c.GetAPIKey(context.Background(), missingID); !IsNotFoundError(err) {
 		t.Fatalf("expected not-found error, got %v", err)
 	}
 }
@@ -200,10 +201,10 @@ func TestGetAPIKeyDoesNotLatch405WhenListFails(t *testing.T) {
 		getByIDCalls++
 		return stubResponse(req, http.StatusMethodNotAllowed, `{"detail":"Method Not Allowed"}`), nil
 	})
-	if _, err := c.GetAPIKey(context.Background(), "key-1"); err == nil {
+	if _, err := c.GetAPIKey(context.Background(), "11111111-1111-1111-1111-111111111111"); err == nil {
 		t.Fatal("expected error from failing list fallback")
 	}
-	if _, err := c.GetAPIKey(context.Background(), "key-1"); err == nil {
+	if _, err := c.GetAPIKey(context.Background(), "11111111-1111-1111-1111-111111111111"); err == nil {
 		t.Fatal("expected error on second attempt")
 	}
 	if getByIDCalls != 2 {
@@ -230,8 +231,10 @@ func TestUpdateAPIKeyRequest(t *testing.T) {
 		if !ok || proxy["spending_limit_daily"] != nil || proxy["cache_enabled"] != false {
 			t.Fatalf("gateway claims = %v", claims)
 		}
-		return stubResponse(req, http.StatusOK, `{"id":"11111111-1111-1111-1111-111111111111","organization_id":"org","name":"renamed",
-			"scopes":["project:write_otlp"],"all_projects":false,"active":true,"created_at":"2026-01-01T00:00:00Z","claims":{}}`), nil
+		return stubResponse(req, http.StatusOK, `{"id":"11111111-1111-1111-1111-111111111111","organization_id":"22222222-2222-2222-2222-222222222222","name":"renamed",
+			"description":null,"scopes":["project:write_otlp"],"project_id":"33333333-3333-3333-3333-333333333333","project_name":"prod",
+			"all_projects":false,"created_by":null,"created_by_name":null,"created_at":"2026-01-01T00:00:00Z","last_used_at":null,
+			"expires_at":null,"user_id":null,"active":true,"updated_at":null,"updated_by":null,"claims":{}}`), nil
 	})
 	renamed := "renamed"
 	claims := ScopeClaims{ProjectGatewayProxy: &GatewayProxyClaims{
