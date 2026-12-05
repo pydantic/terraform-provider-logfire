@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // scheduleTransport answers the schedule routes from fixed bodies and records
@@ -49,7 +50,7 @@ func (t scheduleTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 	return &http.Response{
 		StatusCode: status,
-		Header:     make(http.Header),
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(body)),
 		Request:    req,
 	}, nil
@@ -63,7 +64,9 @@ const officeHoursRead = `{"id":"33333333-3333-3333-3333-333333333333",` +
 
 func newScheduleResource(t *testing.T, transport scheduleTransport) *ScheduleResource {
 	t.Helper()
-	c, err := logclient.NewAPIClient("https://example.invalid", "test-token", &http.Client{Transport: transport})
+	c, err := logclient.NewAPIClient("https://example.invalid", "test-token", &http.Client{
+		Transport: openapitest.WrapTransport(t, transport),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

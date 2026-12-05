@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 	"github.com/pydantic/terraform-provider-logfire/internal/provider"
 )
 
@@ -40,7 +41,9 @@ func gatewayResource(t *testing.T, transport http.RoundTripper) (*provider.Gatew
 	var response resource.SchemaResponse
 	r.Schema(t.Context(), resource.SchemaRequest{}, &response)
 	if transport != nil {
-		c, err := client.NewAPIClient("https://example.invalid", "test-token", &http.Client{Transport: transport})
+		c, err := client.NewAPIClient("https://example.invalid", "test-token", &http.Client{
+			Transport: openapitest.WrapTransport(t, transport),
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,8 +73,9 @@ func gatewayState(t *testing.T, s schema.Schema, values map[string]any) tfsdk.St
 }
 
 const (
+	gatewayTestProviderID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a7e101"
 	gatewayProvidersPath    = "/api/v1/gateway/providers/"
-	gatewayProviderItemPath = gatewayProvidersPath + "provider-id/"
+	gatewayProviderItemPath = gatewayProvidersPath + gatewayTestProviderID + "/"
 )
 
 func TestGatewayProviderConfiguration(t *testing.T) {
@@ -182,7 +186,7 @@ func TestGatewayProviderMutationRequests(t *testing.T) {
 				},
 			})
 			values := map[string]any{
-				"id": "provider-id", "slug": "primary", "vendor": tt.vendor,
+				"id": gatewayTestProviderID, "slug": "primary", "vendor": tt.vendor,
 				"api_key": "synthetic-key", "require_pricing": true,
 			}
 			switch tt.vendor {
@@ -259,7 +263,7 @@ func TestGatewayProviderReadFailures(t *testing.T) {
 	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			r, s := gatewayResource(t, gatewayFailure(t, http.MethodGet, status, `{"detail":"missing scope organization:read"}`))
-			state := gatewayState(t, s, map[string]any{"id": "provider-id"})
+			state := gatewayState(t, s, map[string]any{"id": gatewayTestProviderID})
 			response := resource.ReadResponse{State: state}
 			r.Read(t.Context(), resource.ReadRequest{State: state}, &response)
 			if status == http.StatusNotFound {
@@ -278,7 +282,7 @@ func TestGatewayProviderReadFailures(t *testing.T) {
 
 func TestGatewayProviderDeleteFailure(t *testing.T) {
 	r, s := gatewayResource(t, gatewayFailure(t, http.MethodDelete, http.StatusServiceUnavailable, `{"detail":"gateway refresh unavailable"}`))
-	state := gatewayState(t, s, map[string]any{"id": "provider-id"})
+	state := gatewayState(t, s, map[string]any{"id": gatewayTestProviderID})
 	response := resource.DeleteResponse{State: state}
 	r.Delete(t.Context(), resource.DeleteRequest{State: state}, &response)
 	if !response.Diagnostics.HasError() || !response.State.Raw.Equal(state.Raw) {
@@ -316,11 +320,11 @@ func TestGatewayProviderMutationRedactsCredentials(t *testing.T) {
 		r, s := gatewayResource(t, gatewayFailure(t, http.MethodPatch, http.StatusUnprocessableEntity,
 			`{"detail":"old=sk-old-secret new=sk-new-secret invalid"}`))
 		state := gatewayState(t, s, map[string]any{
-			"id": "provider-id", "slug": "primary", "vendor": "openai",
+			"id": gatewayTestProviderID, "slug": "primary", "vendor": "openai",
 			"api_key": "sk-old-secret", "require_pricing": false,
 		})
 		plan := tfsdk.Plan{Schema: s, Raw: gatewayValue(t, s, map[string]any{
-			"id": "provider-id", "slug": "primary", "vendor": "openai",
+			"id": gatewayTestProviderID, "slug": "primary", "vendor": "openai",
 			"api_key": "sk-new-secret", "require_pricing": false,
 		})}
 		response := resource.UpdateResponse{State: state}
@@ -348,7 +352,7 @@ func (t gatewayListTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	}
 	return &http.Response{
 		StatusCode: http.StatusOK,
-		Header:     make(http.Header),
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
 		Body:       io.NopCloser(strings.NewReader(t.body)),
 		Request:    req,
 	}, nil
@@ -394,11 +398,11 @@ func TestGatewayProviderImport(t *testing.T) {
 func TestGatewayProviderReadEndpoint(t *testing.T) {
 	for _, vendor := range []string{"azure", "google-vertex"} {
 		t.Run(vendor, func(t *testing.T) {
-			body := `{"id":"provider-id","slug":"primary","provider":{"vendor":"` + vendor +
+			body := `{"id":"` + gatewayTestProviderID + `","slug":"primary","provider":{"vendor":"` + vendor +
 				`","config":{"endpoint":"https://aiplatform.googleapis.com"}},` +
 				`"pricing":{"required":true},"created_at":"2026-01-01T00:00:00Z"}`
 			r, s := gatewayResource(t, gatewayListTransport{body: body, path: gatewayProviderItemPath})
-			state := gatewayState(t, s, map[string]any{"id": "provider-id", "api_key": "synthetic-key"})
+			state := gatewayState(t, s, map[string]any{"id": gatewayTestProviderID, "api_key": "synthetic-key"})
 			response := resource.ReadResponse{State: state}
 			r.Read(t.Context(), resource.ReadRequest{State: state}, &response)
 			if response.Diagnostics.HasError() {

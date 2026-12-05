@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"sync"
@@ -22,7 +21,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
+
+const (
+	sloDeliveryProjectID     = "018f45c0-3cab-7b2f-a8f7-8a0b55a75100"
+	sloDeliverySloID         = "018f45c0-3cab-7b2f-a8f7-8a0b55a75101"
+	sloDeliveryPagerdutyID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a75201"
+	sloDeliveryIncidentsID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a75202"
+	sloDeliveryReliabilityID = "018f45c0-3cab-7b2f-a8f7-8a0b55a75203"
+)
+
+var sloDeliveryTierAlertIDs = map[string]string{
+	"fast":   "018f45c0-3cab-7b2f-a8f7-8a0b55a75301",
+	"medium": "018f45c0-3cab-7b2f-a8f7-8a0b55a75302",
+	"slow":   "018f45c0-3cab-7b2f-a8f7-8a0b55a75303",
+}
 
 func TestSloDeliveryApplied(t *testing.T) {
 	t.Parallel()
@@ -116,7 +130,7 @@ func fakeSloLogfire(t *testing.T, behaviour string, creates *[]map[string]any) s
 					severity = "ticket"
 				}
 				alerts[tier] = map[string]any{
-					"alert_id": "alert-" + tier, "severity": severity, "viable": true,
+					"alert_id": sloDeliveryTierAlertIDs[tier], "severity": severity, "viable": true,
 					"channel_assignments": channels[tier],
 				}
 			}
@@ -126,16 +140,23 @@ func fakeSloLogfire(t *testing.T, behaviour string, creates *[]map[string]any) s
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(body)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var opts []openapitest.Option
+	if behaviour == "no-alerts" {
+		// Legacy release simulation intentionally omits the `alerts` object required in current OpenAPI.
+		opts = append(opts, openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+			return resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusCreated
+		}))
+	}
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		const collection = "/api/v1/projects/proj-1/slos/"
+		const collection = "/api/v1/projects/" + sloDeliveryProjectID + "/slos/"
 		var in map[string]any
 		if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 			raw, _ := io.ReadAll(r.Body)
 			var delivery struct {
 				Alerts map[string]struct {
-					ChannelAssignments []any `json:"channel_assignments"`
+					ChannelAssignments []map[string]any `json:"channel_assignments"`
 				} `json:"alerts"`
 			}
 			if err := json.Unmarshal(raw, &in); err != nil {
@@ -155,45 +176,55 @@ func fakeSloLogfire(t *testing.T, behaviour string, creates *[]map[string]any) s
 			}
 			if behaviour == "applies-alerts" {
 				for tier, d := range delivery.Alerts {
-					channels[tier] = d.ChannelAssignments
+					normalized := make([]any, 0, len(d.ChannelAssignments))
+					for _, a := range d.ChannelAssignments {
+						entry := map[string]any{
+							"channel_id":  a["channel_id"],
+							"schedule_id": a["schedule_id"],
+						}
+						normalized = append(normalized, entry)
+					}
+					channels[tier] = normalized
 				}
 			}
 		}
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == collection:
 			slo = map[string]any{
-				"id": "slo-1", "project_id": "proj-1", "scope_kind": "service", "scope_value": in["scope_value"],
+				"id": sloDeliverySloID, "project_id": sloDeliveryProjectID, "scope_kind": "service", "scope_value": in["scope_value"],
 				"name": in["name"], "description": nil, "source": "records", "metric_aggregation": "additive",
 				"total_query": in["total_query"], "bad_query": in["bad_query"], "threshold": nil, "comparison": nil,
 				"target_percent": "99.9000", "rolling_window": "P30D", "environments": []string{},
-				"created_at": "2026-09-22T00:00:00Z", "updated_at": nil, "predicate_version": 1,
+				"created_at": "2026-09-22T00:00:00Z", "updated_at": nil,
+				"created_by_name": nil, "updated_by_name": nil,
+				"current_sli_percent": nil, "budget_remaining_percent": nil, "last_checked_at": nil,
+				"predicate_version": 1,
 			}
 			respond(w, http.StatusCreated)
 		case (r.Method == http.MethodGet || r.Method == http.MethodPatch) &&
-			r.URL.Path == collection+"slo-1/" && slo != nil:
+			r.URL.Path == collection+sloDeliverySloID+"/" && slo != nil:
 			respond(w, http.StatusOK)
-		case r.Method == http.MethodDelete && r.URL.Path == collection+"slo-1/":
+		case r.Method == http.MethodDelete && r.URL.Path == collection+sloDeliverySloID+"/":
 			slo = nil
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	t.Cleanup(server.Close)
+	}), opts...)
 	return server.URL
 }
 
 const testSloFastChannels = `
   alerts = {
-    fast = { channel_assignments = [{ channel_id = "pagerduty" }] }
+    fast = { channel_assignments = [{ channel_id = "` + sloDeliveryPagerdutyID + `" }] }
   }
 `
 
 const testSloEveryTierChannels = `
   alerts = {
-    fast   = { channel_assignments = [{ channel_id = "pagerduty" }] }
-    medium = { channel_assignments = [{ channel_id = "incidents" }] }
-    slow   = { channel_assignments = [{ channel_id = "reliability" }] }
+    fast   = { channel_assignments = [{ channel_id = "` + sloDeliveryPagerdutyID + `" }] }
+    medium = { channel_assignments = [{ channel_id = "` + sloDeliveryIncidentsID + `" }] }
+    slow   = { channel_assignments = [{ channel_id = "` + sloDeliveryReliabilityID + `" }] }
   }
 `
 
@@ -205,7 +236,7 @@ provider "logfire" {
 }
 
 resource "logfire_slo" "test" {
-  project_id     = "proj-1"
+  project_id     = "`+sloDeliveryProjectID+`"
   scope_value    = "payments-api"
   name           = "payments"
   total_query    = "parent_span_id IS NULL"
@@ -333,7 +364,7 @@ func TestSloConfiguredUnknownAssignmentsAreNotTakenFromState(t *testing.T) {
 			`,
 			dependency: `
 resource "terraform_data" "assignments" {
-  input = [{ channel_id = "incidents" }]
+  input = [{ channel_id = "` + sloDeliveryIncidentsID + `" }]
 }
 			`,
 		},
@@ -346,7 +377,7 @@ resource "terraform_data" "assignments" {
 			`,
 			dependency: `
 resource "terraform_data" "fast" {
-  input = { channel_assignments = [{ channel_id = "incidents" }] }
+  input = { channel_assignments = [{ channel_id = "` + sloDeliveryIncidentsID + `" }] }
 }
 			`,
 		},
@@ -356,7 +387,7 @@ resource "terraform_data" "fast" {
 			dependency: `
 resource "terraform_data" "alerts" {
   input = {
-    fast = { channel_assignments = [{ channel_id = "incidents" }] }
+    fast = { channel_assignments = [{ channel_id = "` + sloDeliveryIncidentsID + `" }] }
   }
 }
 			`,
@@ -367,7 +398,7 @@ resource "terraform_data" "alerts" {
   alerts = {
     fast = {
       channel_assignments = [{
-        channel_id  = "incidents"
+        channel_id  = "` + sloDeliveryIncidentsID + `"
         schedule_id = terraform_data.schedule.id
       }]
     }

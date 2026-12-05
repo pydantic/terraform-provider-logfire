@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,18 +15,79 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
+const (
+	testClientOrgID       = "018f45c0-3cab-7b2f-a8f7-8a0b55a70001"
+	testClientProjectID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a70010"
+	testClientAppID       = "018f45c0-3cab-7b2f-a8f7-8a0b55a70020"
+	testClientAppID2      = "018f45c0-3cab-7b2f-a8f7-8a0b55a70021"
+	testClientTokenID1    = "018f45c0-3cab-7b2f-a8f7-8a0b55a70031"
+	testClientTokenID2    = "018f45c0-3cab-7b2f-a8f7-8a0b55a70032"
+	testClientScheduleID  = "018f45c0-3cab-7b2f-a8f7-8a0b55a70040"
+	testClientDashboardID = "018f45c0-3cab-7b2f-a8f7-8a0b55a70050"
+	testClientEndpointID  = "018f45c0-3cab-7b2f-a8f7-8a0b55a70060"
+	testClientProviderID  = "018f45c0-3cab-7b2f-a8f7-8a0b55a70070"
+	testClientRuleID      = "018f45c0-3cab-7b2f-a8f7-8a0b55a70080"
+	testClientGuardrailID = "018f45c0-3cab-7b2f-a8f7-8a0b55a70090"
+	testClientChannelID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a700a0"
+	testClientSloID       = "018f45c0-3cab-7b2f-a8f7-8a0b55a700b0"
+)
+
+func testScheduleCreate(label string) ScheduleCreate {
+	return ScheduleCreate{
+		Label:    label,
+		Timezone: "UTC",
+		Windows:  []openapi.ScheduleWindowRequest{{Days: []int64{1}, StartTime: "09:00", EndTime: "17:00"}},
+	}
+}
+
+func testScheduleReadJSON(id, label, tz string) string {
+	return fmt.Sprintf(`{"id":%q,"organization_id":%q,"label":%q,"timezone":%q,"windows":[{"days":[1],"start_time":"09:00:00","end_time":"17:00:00"}],"created_at":"2026-01-01T00:00:00Z","updated_at":null}`,
+		id, testClientOrgID, label, tz)
+}
+
+func testOrgReadJSON(id, name string) string {
+	return fmt.Sprintf(`{"id":%q,"organization_name":%q,"subscription_plan":null,"has_admin_panel":true,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","organization_display_name":null,"github_handle":null,"location":null,"avatar":null,"links":[],"description":null,"spending_cap":null,"spending_cap_reached_at":null,"planless_grace_period_ends_at":null,"gateway_enabled":false,"ai_enabled":false,"ai_training_enabled":false}`,
+		id, name)
+}
+
+func testProjectReadJSON(id, orgName, projectName string) string {
+	return fmt.Sprintf(`{"id":%q,"organization_name":%q,"project_name":%q,"description":null,"visibility":"private","created_at":"2026-01-01T00:00:00Z"}`,
+		id, orgName, projectName)
+}
+
 func stubResponse(req *http.Request, status int, body string) *http.Response {
+	h := make(http.Header)
+	trimmed := strings.TrimSpace(body)
+	if len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') {
+		h.Set("Content-Type", "application/json")
+	}
 	return &http.Response{
 		StatusCode: status,
-		Header:     make(http.Header),
+		Header:     h,
 		Body:       io.NopCloser(strings.NewReader(body)),
 		Request:    req,
 	}
 }
 
-func newStubClient(t *testing.T, transport roundTripFunc) *APIClient {
+func newStubClient(t *testing.T, transport roundTripFunc, opts ...openapitest.Option) *APIClient {
+	t.Helper()
+	c, err := NewAPIClient("https://example.invalid", "admin-key", &http.Client{
+		Transport: openapitest.WrapTransport(t, transport, opts...),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// newRawStubClient builds a client without OpenAPI validation for tests that
+// deliberately exercise synthetic non-OpenAPI paths (such as internal doJSON helpers).
+func newRawStubClient(t *testing.T, transport roundTripFunc) *APIClient {
 	t.Helper()
 	c, err := NewAPIClient("https://example.invalid", "admin-key", &http.Client{Transport: transport})
 	if err != nil {
@@ -34,7 +96,19 @@ func newStubClient(t *testing.T, transport roundTripFunc) *APIClient {
 	return c
 }
 
-func newServerClient(t *testing.T, handler http.HandlerFunc) *APIClient {
+func newServerClient(t *testing.T, handler http.HandlerFunc, opts ...openapitest.Option) *APIClient {
+	t.Helper()
+	server := openapitest.NewServer(t, handler, opts...)
+	c, err := NewAPIClient(server.URL, "test", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// newRawServerClient builds a server client without OpenAPI validation for tests
+// exercising synthetic non-OpenAPI URLs or deliberately invalid path parameters.
+func newRawServerClient(t *testing.T, handler http.HandlerFunc) *APIClient {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -177,15 +251,15 @@ func TestCreatesAreNotAutomaticallyRetried(t *testing.T) {
 			return err
 		},
 		"schedule": func(c *APIClient) error {
-			_, err := c.CreateSchedule(ctx, ScheduleCreate{Label: "office hours", Timezone: "UTC"})
+			_, err := c.CreateSchedule(ctx, testScheduleCreate("office hours"))
 			return err
 		},
 		"frontend application": func(c *APIClient) error {
-			_, err := c.CreateFrontendApplication(ctx, "project-id", FrontendApplicationCreate{Name: "browser"})
+			_, err := c.CreateFrontendApplication(ctx, testClientProjectID, FrontendApplicationCreate{Name: "browser"})
 			return err
 		},
 		"frontend application token": func(c *APIClient) error {
-			_, err := c.CreateFrontendApplicationToken(ctx, "project-id", "app-id")
+			_, err := c.CreateFrontendApplicationToken(ctx, testClientProjectID, testClientAppID)
 			return err
 		},
 	} {
@@ -193,7 +267,7 @@ func TestCreatesAreNotAutomaticallyRetried(t *testing.T) {
 			attempts := 0
 			c, err := NewAPIClient("https://example.com", "test", &http.Client{Transport: &retryingTransport{
 				maxAttempts: 3,
-				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					attempts++
 					if attempts > 1 {
 						return stubResponse(req, http.StatusCreated, ""), nil
@@ -201,7 +275,7 @@ func TestCreatesAreNotAutomaticallyRetried(t *testing.T) {
 					resp := stubResponse(req, http.StatusServiceUnavailable, "")
 					resp.Header.Set("Retry-After", "0")
 					return resp, nil
-				}),
+				})),
 			}})
 			if err != nil {
 				t.Fatal(err)
@@ -277,7 +351,7 @@ func TestListPagesStopsOnEmptyAndRepeatedCursor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			calls := 0
-			c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			c := newRawServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
 				if calls >= len(tc.pages) {
 					t.Fatalf("pagination did not terminate after %d calls", calls)
 				}

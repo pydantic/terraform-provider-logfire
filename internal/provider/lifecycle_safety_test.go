@@ -26,7 +26,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 	"golang.org/x/net/idna"
+)
+
+const (
+	lifecycleChannelID      = "018f45c0-3cab-7b2f-a8f7-8a0b55a7c101"
+	lifecycleOrgID          = "018f45c0-3cab-7b2f-a8f7-8a0b55a70101"
+	lifecycleSlackInstallID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7c201"
 )
 
 func runLifecycleSteps(t *testing.T, steps []resource.TestStep) {
@@ -92,16 +99,15 @@ func normalizeEmail(address string) string {
 func newLifecycleAPI(t *testing.T, kind string) (*httptest.Server, *lifecycleAPI) {
 	t.Helper()
 	api := &lifecycleAPI{}
-	collection, itemPath := "/api/v1/channels/", "/api/v1/channels/channel-1/"
+	collection, itemPath := "/api/v1/channels/", "/api/v1/channels/"+lifecycleChannelID+"/"
 	if kind == "organization" {
 		collection, itemPath = "/api/v1/instance/organizations/", "/api/v1/organization/"
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/oauth/token" {
-			_, _ = w.Write([]byte(`{"access_token":"test-org-token","expires_in":900}`))
+		if serveOrgToken(w, r) {
 			return
 		}
 		if r.URL.Path != collection && r.URL.Path != itemPath {
@@ -148,7 +154,20 @@ func newLifecycleAPI(t *testing.T, kind string) (*httptest.Server, *lifecycleAPI
 				return
 			}
 			api.creates++
-			api.item = map[string]any{"id": kind + "-1", "active": true}
+			if kind == "organization" {
+				name, _ := payload["organization_name"].(string)
+				api.item = testOrganizationRead(lifecycleOrgID, name, false)
+			} else {
+				api.item = map[string]any{
+					"id":              lifecycleChannelID,
+					"organization_id": testOrgID,
+					"active":          true,
+					"created_at":      "2026-01-01T00:00:00Z",
+					"updated_at":      nil,
+					"created_by_name": nil,
+					"updated_by_name": nil,
+				}
+			}
 			maps.Copy(api.item, payload)
 			w.WriteHeader(http.StatusCreated)
 		case http.MethodPut:
@@ -185,7 +204,6 @@ func newLifecycleAPI(t *testing.T, kind string) (*httptest.Server, *lifecycleAPI
 			_ = json.NewEncoder(w).Encode(out)
 		}
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 
@@ -193,7 +211,7 @@ func TestLifecycleSlackSettings(t *testing.T) {
 	t.Parallel()
 	server, api := newLifecycleAPI(t, "channel")
 	slack := func(name, prompt string) string {
-		return lifecycleConfig(server.URL, "channel", fmt.Sprintf("name = %q\nconfig {\ntype = \"slack-integration\"\ninstall_id = \"install-1\"\nchannel_id = \"C123\"\n%s\n}", name, prompt))
+		return lifecycleConfig(server.URL, "channel", fmt.Sprintf("name = %q\nconfig {\ntype = \"slack-integration\"\ninstall_id = %q\nchannel_id = \"C123\"\n%s\n}", name, lifecycleSlackInstallID, prompt))
 	}
 	runLifecycleSteps(t, []resource.TestStep{
 		{Config: slack("slack", ""), Check: resource.TestCheckResourceAttr("logfire_channel.test", "config.include_agent_prompt", "true")},
@@ -201,7 +219,7 @@ func TestLifecycleSlackSettings(t *testing.T) {
 		{
 			Config: slack("renamed", ""),
 			Check: resource.ComposeTestCheckFunc(
-				resource.TestCheckResourceAttr("logfire_channel.test", "id", "channel-1"),
+				resource.TestCheckResourceAttr("logfire_channel.test", "id", lifecycleChannelID),
 				resource.TestCheckResourceAttr("logfire_channel.test", "name", "renamed"),
 				resource.TestCheckResourceAttr("logfire_channel.test", "active", "true"),
 				resource.TestCheckResourceAttr("logfire_channel.test", "config.include_agent_prompt", "false")),
@@ -327,11 +345,11 @@ func TestLifecyclePartialCreateRecovery(t *testing.T) {
 				api.failFollowup = false
 			},
 		},
-		{Config: config, ResourceName: address, ImportState: true, ImportStatePersist: true, ImportStateId: "channel-1"},
+		{Config: config, ResourceName: address, ImportState: true, ImportStatePersist: true, ImportStateId: lifecycleChannelID},
 		{
 			Config:           config,
 			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)}},
-			Check:            resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", "channel-1"), resource.TestCheckResourceAttr(address, "active", "false")),
+			Check:            resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", lifecycleChannelID), resource.TestCheckResourceAttr(address, "active", "false")),
 		},
 	})
 	api.requireOneCreateAndDestroy(t)
@@ -365,7 +383,7 @@ func TestLifecycleOrganizationBillingEmail(t *testing.T) {
 		{
 			// Removing the argument clears the value from state.
 			Config: config(`display_name = "Acme"`),
-			Check:  resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", "organization-1"), resource.TestCheckNoResourceAttr(address, "billing_email")),
+			Check:  resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", lifecycleOrgID), resource.TestCheckNoResourceAttr(address, "billing_email")),
 		},
 		{Config: config(`display_name = "Acme"`), ConfigPlanChecks: emptyPlan},
 		{Config: config(`display_name = "Acme"`), ResourceName: address, ImportState: true, ImportStateId: "acme", ImportStateVerify: true, ImportStateVerifyIgnore: []string{"deletion_protection"}},
@@ -381,7 +399,7 @@ func TestLifecycleCreateAfterRateLimitRefusal(t *testing.T) {
 	api.refuseCreates = 2
 	runLifecycleSteps(t, []resource.TestStep{{
 		Config: lifecycleConfig(server.URL, "channel", "name = \"channel\"\n"+lifecycleWebhook),
-		Check:  resource.TestCheckResourceAttr("logfire_channel.test", "id", "channel-1"),
+		Check:  resource.TestCheckResourceAttr("logfire_channel.test", "id", lifecycleChannelID),
 	}})
 	api.Lock()
 	defer api.Unlock()
@@ -398,7 +416,7 @@ func (partialCreateStateCheck) CheckPlan(_ context.Context, req plancheck.CheckP
 			if saved.Address != "logfire_channel.test" {
 				continue
 			}
-			if saved.AttributeValues["id"] != "channel-1" || !saved.Tainted {
+			if saved.AttributeValues["id"] != lifecycleChannelID || !saved.Tainted {
 				resp.Error = fmt.Errorf("failed creation must retain the created ID and tainted state: %+v", saved)
 			} else if config, ok := saved.AttributeValues["config"].(map[string]any); !ok || config["url"] != "https://example.com/hook" {
 				resp.Error = fmt.Errorf("failed creation lost the webhook secret: %v", saved.AttributeValues)
@@ -417,7 +435,7 @@ func TestLifecycleFailedCreates(t *testing.T) {
 		"channel":      "name = \"test\"\n" + lifecycleWebhook,
 		"read_token":   project,
 		"write_token":  project,
-		"dashboard":    project + "name = \"test\"\nslug = \"test\"\ndefinition = jsonencode({kind = \"Dashboard\", metadata = {}, spec = {}})",
+		"dashboard":    project + "name = \"test\"\nslug = \"test\"\ndefinition = jsonencode({kind = \"Dashboard\", metadata = {}, spec = {display = {name = \"test\"}, panels = {}, layouts = []}})",
 		"alert":        project + "name = \"test\"\nquery = \"SELECT 1\"\ntime_window = \"5m\"\nfrequency = \"1m\"\nnotify_when = \"has_matches\"\nchannel_assignments = []",
 		"slo":          project + "scope_value = \"payments\"\nname = \"test\"\ntotal_query = \"true\"\nbad_query = \"false\"\ntarget_percent = \"99.9\"\nrolling_window = \"30d\"",
 	}
@@ -426,9 +444,10 @@ func TestLifecycleFailedCreates(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%d", kind, status), func(t *testing.T) {
 				t.Parallel()
 				var creates atomic.Int32
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff/" {
-						_, _ = w.Write([]byte(`{"id":"9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff","project_name":"production"}`))
+						w.Header().Set("Content-Type", "application/json")
+						_ = json.NewEncoder(w).Encode(testProjectListRead("9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff", "production"))
 						return
 					}
 					if r.Method != http.MethodPost {
@@ -447,11 +466,20 @@ func TestLifecycleFailedCreates(t *testing.T) {
 						_ = connection.Close()
 						return
 					}
+					w.Header().Set("Content-Type", "application/json")
 					w.Header().Set("Retry-After", "0")
 					w.WriteHeader(status)
 					_, _ = w.Write([]byte(`{"detail":"response lost after creation"}`))
-				}))
-				defer server.Close()
+				})
+				var server *httptest.Server
+				if status == 0 {
+					// Raw httptest.NewServer is required so http.ResponseController.Hijack can drop the TCP socket;
+					// openapitest.WrapHandler records through httptest.ResponseRecorder which does not implement http.Hijacker.
+					server = httptest.NewServer(handler)
+					t.Cleanup(server.Close)
+				} else {
+					server = openapitest.NewServer(t, handler)
+				}
 				runLifecycleSteps(t, []resource.TestStep{{
 					Config:      lifecycleConfig(server.URL, kind, body),
 					ExpectError: regexp.MustCompile("failed"),
@@ -475,19 +503,22 @@ func TestLifecycleDashboardNullDefinition(t *testing.T) {
 func TestLifecycleProjectImportIDCollision(t *testing.T) {
 	t.Parallel()
 	const id = "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	const otherID = "11111111-1111-1111-1111-111111111111"
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/projects/":
-			_, _ = fmt.Fprintf(w, `[{"id":"other","project_name":%q},{"id":%q,"project_name":"production","organization_name":"acme"}]`, id, id)
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				testProjectListRead(otherID, id),
+				testProjectListRead(id, "production"),
+			})
 		case "/api/v1/projects/" + id + "/":
-			_, _ = fmt.Fprintf(w, `{"id":%q,"project_name":"production","organization_name":"acme","visibility":"private"}`, id)
+			_ = json.NewEncoder(w).Encode(testProjectListRead(id, "production"))
 		default:
 			t.Errorf("import resolved the wrong project: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	defer server.Close()
 	runLifecycleSteps(t, []resource.TestStep{{
 		Config:       lifecycleConfig(server.URL, "project", "name = \"production\""),
 		ResourceName: "logfire_project.test", ImportState: true, ImportStateId: id,
@@ -518,11 +549,10 @@ func TestEmptyIDMakesNoRequests(t *testing.T) {
 		for _, op := range []string{"read", "update", "delete"} {
 			t.Run(name+"/"+op, func(t *testing.T) {
 				var requests atomic.Int32
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					requests.Add(1)
 					w.WriteHeader(http.StatusInternalServerError)
 				}))
-				t.Cleanup(server.Close)
 				client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 				if err != nil {
 					t.Fatal(err)
@@ -604,19 +634,19 @@ func TestDeleteNotFoundSucceeds(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			var deleteRequests atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if serveOrgToken(w, r) {
 					return
 				}
 				// Keep parent project alive so child resources cannot pass via projectMissing.
 				if r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects/"+projectID+"/" {
-					_, _ = w.Write([]byte(`{"id":"` + projectID + `","project_name":"test","visibility":"private"}`))
+					_ = json.NewEncoder(w).Encode(testProjectListRead(projectID, "test"))
 					return
 				}
 				// Let organization verification succeed so DELETE /api/v1/organization/ is exercised.
 				if r.Method == http.MethodGet && r.URL.Path == "/api/v1/organization/" {
-					_, _ = w.Write([]byte(`{"id":"` + resourceID + `","organization_name":"acme"}`))
+					_ = json.NewEncoder(w).Encode(testOrganizationRead(resourceID, "acme", false))
 					return
 				}
 				if r.Method == http.MethodDelete || (r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/revoke/")) {
@@ -625,7 +655,6 @@ func TestDeleteNotFoundSucceeds(t *testing.T) {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = w.Write([]byte(`{"detail":"Resource not found"}`))
 			}))
-			t.Cleanup(server.Close)
 			client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 			if err != nil {
 				t.Fatal(err)
@@ -684,11 +713,10 @@ func TestCreateRejectsInvalidExpiresAtWithoutRequest(t *testing.T) {
 	for name, build := range resources {
 		t.Run(name, func(t *testing.T) {
 			var requests atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				requests.Add(1)
 				w.WriteHeader(http.StatusInternalServerError)
 			}))
-			t.Cleanup(server.Close)
 			client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 			if err != nil {
 				t.Fatal(err)
@@ -726,12 +754,11 @@ func TestCreateRejectsInvalidExpiresAtWithoutRequest(t *testing.T) {
 func countingResource(t *testing.T, r fwresource.ResourceWithConfigure, body string) *atomic.Int32 {
 	t.Helper()
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(body))
 	}))
-	t.Cleanup(server.Close)
 	client, err := logclient.NewAPIClient(server.URL, "test-token", server.Client())
 	if err != nil {
 		t.Fatal(err)
@@ -778,9 +805,10 @@ func TestOrganizationDeleteNeedsExplicitlyDisabledProtection(t *testing.T) {
 // A channel whose state lost its config block still updates instead of panicking.
 func TestChannelUpdateWithoutPriorConfig(t *testing.T) {
 	r := &ChannelResource{}
-	countingResource(t, r, `{"id":"ch-1","organization_id":"o","label":"c","active":true,`+
-		`"created_at":"2026-01-01T00:00:00Z","config":{"type":"webhook","format":"auto","url":"https://example.com/h"}}`)
-	base := ChannelModel{ID: types.StringValue("ch-1"), Name: types.StringValue("c"), Active: types.BoolValue(true)}
+	countingResource(t, r, `{"id":"`+lifecycleChannelID+`","organization_id":"`+testOrgID+`","label":"c","active":true,`+
+		`"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,`+
+		`"config":{"type":"webhook","format":"auto","url":"https://example.com/h"}}`)
+	base := ChannelModel{ID: types.StringValue(lifecycleChannelID), Name: types.StringValue("c"), Active: types.BoolValue(true)}
 	state := stateOf(t, r, base)
 	base.Config = &ChannelConfigModel{
 		Type: types.StringValue("webhook"), Format: types.StringValue("auto"), URL: types.StringValue("https://example.com/h"),

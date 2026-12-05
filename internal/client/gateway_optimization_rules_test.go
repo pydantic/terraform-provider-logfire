@@ -13,16 +13,23 @@ import (
 
 const busyRuleBody = `{"detail":"The optimization rule changed while this request saved it. Send the request again."}`
 
+var testOptimizationRuleReplace = GatewayOptimizationRuleReplace{
+	Name:        "Concise",
+	Category:    "verbosity",
+	Instruction: "Keep answers brief.",
+	Targets:     []GatewayOptimizationTargetInput{},
+}
+
 // busyRuleClient answers each PUT with the next status. A 409 carries
 // retryAfter as its Retry-After header when retryAfter is set.
 func busyRuleClient(t *testing.T, retryAfter string, statuses ...int) (*APIClient, *atomic.Int32) {
 	t.Helper()
 	var calls atomic.Int32
 	c := newStubClient(t, func(req *http.Request) (*http.Response, error) {
-		requireRequest(t, req, http.MethodPut, "/api/v1/gateway/optimization-rules/rule-1/")
+		requireRequest(t, req, http.MethodPut, "/api/v1/gateway/optimization-rules/"+testClientRuleID+"/")
 		status := statuses[min(int(calls.Add(1))-1, len(statuses)-1)]
 		if status == http.StatusOK {
-			return stubResponse(req, status, `{"id":"rule-1","name":"Concise"}`), nil
+			return stubResponse(req, status, `{"id":"`+testClientRuleID+`","name":"Concise","description":null,"category":"verbosity","instruction":"Keep answers brief.","message_role":"system","trigger_pattern":null,"priority":0,"failure_mode":"fail_open","action":"observe","enabled":true,"source":"user","template_slug":null,"targets":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}`), nil
 		}
 		resp := stubResponse(req, status, busyRuleBody)
 		if retryAfter != "" {
@@ -36,19 +43,19 @@ func busyRuleClient(t *testing.T, retryAfter string, statuses ...int) (*APIClien
 func TestReplaceGatewayOptimizationRuleRetriesBusyConflict(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "0", http.StatusConflict, http.StatusOK)
-	out, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
+	out, err := c.ReplaceGatewayOptimizationRule(context.Background(), testClientRuleID, testOptimizationRuleReplace)
 	if err != nil {
 		t.Fatalf("a busy 409 followed by a 200 must succeed, got %v", err)
 	}
-	if out.Id != "rule-1" || calls.Load() != 2 {
-		t.Fatalf("out=%v calls=%d, want rule-1 after 2 calls", out, calls.Load())
+	if out.Id != testClientRuleID || calls.Load() != 2 {
+		t.Fatalf("out=%v calls=%d, want %s after 2 calls", out, calls.Load(), testClientRuleID)
 	}
 }
 
 func TestReplaceGatewayOptimizationRuleStopsAfterBusyAttempts(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "0", http.StatusConflict)
-	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
+	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), testClientRuleID, testOptimizationRuleReplace)
 	if !IsConflictError(err) || calls.Load() != replaceBusyAttempts {
 		t.Fatalf("err=%v calls=%d, want a 409 after %d calls", err, calls.Load(), replaceBusyAttempts)
 	}
@@ -57,7 +64,7 @@ func TestReplaceGatewayOptimizationRuleStopsAfterBusyAttempts(t *testing.T) {
 func TestReplaceGatewayOptimizationRuleKeepsOtherConflicts(t *testing.T) {
 	t.Parallel()
 	c, calls := busyRuleClient(t, "", http.StatusConflict, http.StatusOK)
-	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), "rule-1", GatewayOptimizationRuleReplace{Name: "Concise"})
+	_, err := c.ReplaceGatewayOptimizationRule(context.Background(), testClientRuleID, testOptimizationRuleReplace)
 	if !IsConflictError(err) || calls.Load() != 1 {
 		t.Fatalf("err=%v calls=%d, want one 409 without a retry", err, calls.Load())
 	}

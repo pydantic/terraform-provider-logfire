@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 func TestIsGatewayPatternCheckUnavailable(t *testing.T) {
@@ -83,12 +85,12 @@ func TestRetryingTransportPatternCheck(t *testing.T) {
 			calls := 0
 			c, err := NewAPIClient("https://example.com", "test", &http.Client{Transport: &retryingTransport{
 				maxAttempts: 3,
-				next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					calls++
 					resp := stubResponse(req, http.StatusServiceUnavailable, tc.body)
 					resp.Header.Set("Retry-After", tc.retryAfter)
 					return resp, nil
-				}),
+				})),
 			}})
 			if err != nil {
 				t.Fatal(err)
@@ -96,7 +98,14 @@ func TestRetryingTransportPatternCheck(t *testing.T) {
 			// A retry after 30 seconds would end at this deadline, not at a quick 503.
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			_, err = c.ReplaceGatewayRegexGuardrail(ctx, "id", GatewayRegexGuardrailWrite{})
+			_, err = c.ReplaceGatewayRegexGuardrail(ctx, testClientGuardrailID, GatewayRegexGuardrailWrite{
+				Name:    "ssn",
+				Pattern: `\d{3}-\d{2}-\d{4}`,
+				Targets: []GatewayGuardrailTarget{{
+					Target: GatewayGuardrailTargetScope{Type: "all"},
+					Action: "observe",
+				}},
+			})
 			if calls != tc.wantCalls {
 				t.Fatalf("ReplaceGatewayRegexGuardrail attempts = %d, want %d (err %v)", calls, tc.wantCalls, err)
 			}
@@ -114,19 +123,19 @@ func TestRetryingTransportPatternCheck(t *testing.T) {
 		calls := 0
 		c, err := NewAPIClient("https://example.com", "test", &http.Client{Transport: &retryingTransport{
 			maxAttempts: 3,
-			next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				calls++
 				resp := stubResponse(req, http.StatusServiceUnavailable, patternCheckBody)
 				resp.Header.Set("Retry-After", "30")
 				return resp, nil
-			}),
+			})),
 		}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_, err = c.ReplaceGatewayOptimizationRule(ctx, "id", GatewayOptimizationRuleReplace{})
+		_, err = c.ReplaceGatewayOptimizationRule(ctx, testClientRuleID, testOptimizationRuleReplace)
 		if calls != 1 || !IsGatewayPatternCheckUnavailable(err) {
 			t.Fatalf("calls=%d err=%v, want 1 call and pattern-check unavailable", calls, err)
 		}
@@ -137,17 +146,17 @@ func TestRetryingTransportPatternCheck(t *testing.T) {
 		calls := 0
 		c, err := NewAPIClient("https://example.com", "test", &http.Client{Transport: &retryingTransport{
 			maxAttempts: 3,
-			next: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			next: openapitest.WrapTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				calls++
 				resp := stubResponse(req, http.StatusServiceUnavailable, patternCheckBody)
 				resp.Header.Set("Retry-After", "0")
 				return resp, nil
-			}),
+			})),
 		}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _ = c.GetProject(context.Background(), "proj-1")
+		_, _ = c.GetProject(context.Background(), testClientProjectID)
 		if calls != 3 {
 			t.Fatalf("GetProject attempts = %d, want 3", calls)
 		}

@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // versionedClient answers every request with one status and body, adding the
 // Logfire-Version header when version is set.
-func versionedClient(t *testing.T, status int, body, version string) *APIClient {
+func versionedClient(t *testing.T, status int, body, version string, opts ...openapitest.Option) *APIClient {
 	t.Helper()
 	return newStubClient(t, func(req *http.Request) (*http.Response, error) {
 		resp := stubResponse(req, status, body)
@@ -21,7 +23,7 @@ func versionedClient(t *testing.T, status int, body, version string) *APIClient 
 			resp.Header.Set("Logfire-Version", version)
 		}
 		return resp, nil
-	})
+	}, opts...)
 }
 
 func TestMissingRouteHints(t *testing.T) {
@@ -32,7 +34,7 @@ func TestMissingRouteHints(t *testing.T) {
 		return err
 	}
 	createSchedule := func(c *APIClient) error {
-		_, err := c.CreateSchedule(ctx, ScheduleCreate{Label: "example", Timezone: "UTC"})
+		_, err := c.CreateSchedule(ctx, testScheduleCreate("example"))
 		return err
 	}
 	providerWants := []string{"v2026-08-12.01", "logfire-0.13.40", "/api/v1/gateway/providers/"}
@@ -72,7 +74,10 @@ func TestMissingRouteHints(t *testing.T) {
 		{
 			name: "gateway endpoint create",
 			call: func(c *APIClient) error {
-				_, err := c.CreateGatewayEndpoint(ctx, GatewayEndpointCreate{Slug: "default"})
+				_, err := c.CreateGatewayEndpoint(ctx, GatewayEndpointCreate{
+					Slug:      "default",
+					Providers: []GatewayEndpointProviderInput{{ProviderId: testClientProviderID}},
+				})
 				return err
 			},
 			version:  "v2026-10-29.01",
@@ -92,7 +97,11 @@ func TestMissingRouteHints(t *testing.T) {
 		{
 			name: "gateway optimization rule create",
 			call: func(c *APIClient) error {
-				_, err := c.CreateGatewayOptimizationRule(ctx, GatewayOptimizationRuleCreate{Name: "Concise"})
+				_, err := c.CreateGatewayOptimizationRule(ctx, GatewayOptimizationRuleCreate{
+					Name:        "Concise",
+					Category:    "verbosity",
+					Instruction: "Keep answers brief.",
+				})
 				return err
 			},
 			version:  "v2026-11-20.01",
@@ -152,7 +161,7 @@ func TestFindGatewayProviderBySlugMissingSlugIsNotRouteHint(t *testing.T) {
 func TestGetGatewayEndpointKeepsItemNotFound(t *testing.T) {
 	t.Parallel()
 	c := versionedClient(t, http.StatusNotFound, `{"detail":"Endpoint not found."}`, "")
-	if _, err := c.GetGatewayEndpoint(context.Background(), "missing"); !IsNotFoundError(err) {
+	if _, err := c.GetGatewayEndpoint(context.Background(), testClientEndpointID); !IsNotFoundError(err) {
 		t.Fatalf("an item 404 must stay a not-found error so a deleted endpoint leaves state, got %v", err)
 	}
 }
@@ -160,11 +169,16 @@ func TestGetGatewayEndpointKeepsItemNotFound(t *testing.T) {
 func TestGatewayOptimizationRuleItemNotFoundStaysNotFound(t *testing.T) {
 	t.Parallel()
 	c := versionedClient(t, http.StatusNotFound, `{"detail":"Optimization rule not found in this organization."}`, "")
-	if _, err := c.GetGatewayOptimizationRule(context.Background(), "missing"); !IsNotFoundError(err) {
+	if _, err := c.GetGatewayOptimizationRule(context.Background(), testClientRuleID); !IsNotFoundError(err) {
 		t.Fatalf("an item 404 must stay a not-found error so a deleted rule leaves state, got %v", err)
 	}
 	var unavailable *EndpointUnavailableError
-	if _, err := c.ReplaceGatewayOptimizationRule(context.Background(), "missing", GatewayOptimizationRuleReplace{}); errors.As(err, &unavailable) {
+	if _, err := c.ReplaceGatewayOptimizationRule(context.Background(), testClientRuleID, GatewayOptimizationRuleReplace{
+		Name:        "Concise",
+		Category:    "verbosity",
+		Instruction: "Keep answers brief.",
+		Targets:     []GatewayOptimizationTargetInput{},
+	}); errors.As(err, &unavailable) {
 		t.Fatalf("an item 404 must not be reported as a missing route: %v", err)
 	}
 }

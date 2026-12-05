@@ -6,13 +6,13 @@ package provider
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	fwprovider "github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 func TestProviderUserAgent(t *testing.T) {
@@ -65,13 +65,12 @@ func TestProviderUserAgent(t *testing.T) {
 			t.Parallel()
 
 			var gotUA, gotVersion string
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				gotUA = r.Header.Get("User-Agent")
 				gotVersion = r.Header.Get("X-Terraform-Provider-Version")
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`[]`))
 			}))
-			t.Cleanup(srv.Close)
 
 			p := New(tt.version, tt.opts...)()
 			apiClient := configureProviderForTest(t, p, srv.URL)

@@ -99,9 +99,6 @@ func fakeScheduleLogfire(t *testing.T, route string) string {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}), openapitest.SkipRequest(func(r *http.Request) bool {
-		// Legacy self-hosted fallback route removed from current openapi/api.json.
-		return strings.HasPrefix(r.URL.Path, "/api/v1/schedules/")
 	}))
 	return server.URL
 }
