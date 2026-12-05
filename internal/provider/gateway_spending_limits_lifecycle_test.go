@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 type fakeSpendingLimits struct {
@@ -43,7 +44,7 @@ func newSpendingLimitsAPI(t *testing.T) (*httptest.Server, *spendingLimitsAPI) {
 		limits:   map[string]fakeSpendingLimits{},
 		requests: map[string]int{},
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -59,7 +60,7 @@ func newSpendingLimitsAPI(t *testing.T) (*httptest.Server, *spendingLimitsAPI) {
 			return
 		}
 		if projectLookup {
-			_, _ = w.Write([]byte(`{"id":"` + spendingLimitsProjectID + `","project_name":"demo","visibility":"private"}`))
+			_ = json.NewEncoder(w).Encode(testProjectListRead(spendingLimitsProjectID, "demo"))
 			return
 		}
 		if r.URL.Path != spendingLimitsOrgURL && r.URL.Path != spendingLimitsProjectURL {
@@ -100,7 +101,6 @@ func newSpendingLimitsAPI(t *testing.T) (*httptest.Server, *spendingLimitsAPI) {
 		}
 		_ = json.NewEncoder(w).Encode(limits)
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 

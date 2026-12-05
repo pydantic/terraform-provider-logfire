@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 const (
@@ -70,12 +71,11 @@ func newGuardrailAPI(t *testing.T) (*httptest.Server, *guardrailAPI) {
 		requests:        map[string]int{},
 		bodies:          map[string][]map[string]any{},
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		api.Lock()
 		defer api.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/oauth/token" {
-			_, _ = w.Write([]byte(`{"access_token":"test-org-token","expires_in":900}`))
+		if serveOrgToken(w, r) {
 			return
 		}
 		route := r.Method + " " + r.URL.Path
@@ -128,6 +128,7 @@ func newGuardrailAPI(t *testing.T) (*httptest.Server, *guardrailAPI) {
 			return
 		}
 		if api.proxyDown && strings.HasPrefix(r.URL.Path, regexGuardrailsURL) && raw != nil {
+			w.Header().Set("Content-Type", "text/plain")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("upstream connect error"))
 			return
@@ -145,8 +146,10 @@ func newGuardrailAPI(t *testing.T) (*httptest.Server, *guardrailAPI) {
 			t.Errorf("unexpected API request: %s", route)
 			api.reply(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
 		}
+	}), openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+		// Proxy fault test returns plain-text 503 ("upstream connect error").
+		return resp.StatusCode == http.StatusServiceUnavailable && !strings.Contains(resp.Header.Get("Content-Type"), "json")
 	}))
-	t.Cleanup(server.Close)
 	return server, api
 }
 

@@ -120,9 +120,12 @@ TF_ACC= TMPDIR="$RUN_DIR/scratch" make test-e2e
 ```
 
 This invokes real Terraform commands against temporary local HTTP APIs. The tests
-check resource state, import, recovery, request counts, and deletion. Compare
-affected mock HTTP fixtures with `openapi/api.json` (and platform's `api.json`
-when targeting unreleased platform changes).
+check resource state, import, recovery, request counts, and deletion. Lifecycle
+mocks wrapped with `internal/openapitest` (`openapitest.NewServer` /
+`openapitest.WrapTransport`) automatically validate every mocked request and
+response against `openapi/api.json` (routes, methods, parameters, auth headers,
+status codes, formats, and closed-struct JSON Schema 2020-12 payloads); still
+compare with platform's `api.json` when targeting unreleased platform changes.
 Run matching [feature recipes](features/README.md). Use their live acceptance
 sections only when runtime API behavior remains uncertain or the task requests it.
 Capture every command, stdout, stderr, and exit code. Require the selected test

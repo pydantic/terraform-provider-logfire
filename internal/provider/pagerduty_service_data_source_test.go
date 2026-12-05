@@ -6,7 +6,6 @@ package provider
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 func pagerDutyServiceConfig(baseURL, serviceID, extra string) string {
@@ -41,7 +41,7 @@ func expectPagerDutyService(want map[string]string) []statecheck.StateCheck {
 }
 
 func TestPagerDutyServiceDataSource(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/integrations/pagerduty/services/PABC123/" {
 			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -60,7 +60,6 @@ func TestPagerDutyServiceDataSource(t *testing.T) {
 			"service_name":"Primary On-call"
 		}`))
 	}))
-	defer server.Close()
 
 	runUnitTest(t,
 		resource.TestStep{
@@ -82,12 +81,11 @@ func TestPagerDutyServiceDataSource(t *testing.T) {
 }
 
 func TestPagerDutyServiceDataSourceNotFound(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"detail":"PagerDuty service not found."}`))
 	}))
-	defer server.Close()
 
 	runUnitTest(t, resource.TestStep{
 		Config:      pagerDutyServiceConfig(server.URL, "PMISSING", ""),
