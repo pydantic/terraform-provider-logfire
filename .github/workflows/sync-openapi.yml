@@ -1,8 +1,11 @@
 name: Sync OpenAPI Schema
 
 on:
+  repository_dispatch:
+    # Triggered by pydantic/platform production-release.yml after prod deploy completes.
+    types: [platform-release]
   schedule:
-    # Check for newly deployed Logfire production releases on weekdays at 12:00 UTC.
+    # Fallback check for newly deployed Logfire production releases on weekdays at 12:00 UTC.
     - cron: '0 12 * * 1-5'
   workflow_dispatch:
     inputs:
@@ -22,13 +25,21 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
+      - name: Generate sync app token (optional)
+        id: app-token
+        if: ${{ vars.OPENAPI_SYNC_APP_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.OPENAPI_SYNC_APP_ID }}
+          private-key: ${{ secrets.OPENAPI_SYNC_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # Use a PAT/App token if configured so PRs created by this workflow trigger test.yml automatically.
-          token: ${{ secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          # Prefer a GitHub App or PAT token so PRs opened/updated by this workflow trigger test.yml automatically.
+          token: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -38,10 +49,29 @@ jobs:
             go.sum
             tools/go.sum
 
+      - name: Wait for dispatched release to propagate (repository_dispatch only)
+        if: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.release_tag != '' }}
+        env:
+          SOURCE_URL: ${{ github.event.client_payload.source_url || 'https://logfire-us.pydantic.dev/api/openapi.json' }}
+          EXPECTED_TAG: ${{ github.event.client_payload.release_tag }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            LIVE_TAG="$(curl -fsSL --connect-timeout 15 --max-time 30 -D - -o /dev/null "$SOURCE_URL" \
+              | awk 'tolower($0) ~ /^logfire-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' || true)"
+            echo "Attempt ${attempt}: live Logfire-Version='${LIVE_TAG}', expected='${EXPECTED_TAG}'"
+            if [[ -n "$LIVE_TAG" ]] && printf '%s\n%s\n' "$EXPECTED_TAG" "$LIVE_TAG" | sort -VC; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 6 ]]; then
+              sleep 20
+            fi
+          done
+          echo "::notice::Proceeding with live OpenAPI endpoint after propagation wait (expected ${EXPECTED_TAG})."
+
       - name: Sync OpenAPI snapshot from production Logfire
         env:
-          GH_TOKEN: ${{ secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
-          SOURCE_URL: ${{ inputs.source_url || 'https://logfire-us.pydantic.dev/api/openapi.json' }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          SOURCE_URL: ${{ inputs.source_url || github.event.client_payload.source_url || 'https://logfire-us.pydantic.dev/api/openapi.json' }}
         run: |
           ARGS=(--url "$SOURCE_URL")
           BRANCH="chore/openapi-sync"
@@ -57,7 +87,7 @@ jobs:
       - name: Check for OpenAPI schema changes
         id: changes
         run: |
-          # Only open/update a PR when openapi/api.json itself changes, not on tag-only deploys.
+          # Only open/update a PR when openapi/api.json itself changes relative to main, not on tag-only deploys.
           if git diff --quiet openapi/api.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -65,22 +95,23 @@ jobs:
 
           BRANCH="chore/openapi-sync"
           if git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
-            # Skip if the open sync branch already has the exact same openapi/api.json.
-            if git diff --quiet "origin/$BRANCH" -- openapi/api.json; then
-              echo "Sync branch origin/$BRANCH already matches the latest openapi/api.json."
+            # Never overwrite human commits on an open sync branch.
+            HUMAN_COMMITS=$(git log "origin/main..origin/$BRANCH" --format='%an' | grep -v -E '^(github-actions\[bot\]|.*\[bot\])$' || true)
+            if [[ -n "$HUMAN_COMMITS" ]]; then
+              echo "::warning::Open branch origin/$BRANCH has non-bot commits; skipping automated force-push to avoid overwriting manual fixes."
               echo "changed=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            # Never overwrite human commits on an open sync branch.
-            HUMAN_COMMITS=$(git log "origin/main..origin/$BRANCH" --format='%an' | grep -v '^github-actions\[bot\]$' || true)
-            if [[ -n "$HUMAN_COMMITS" ]]; then
-              echo "::warning::Open branch origin/$BRANCH has non-bot commits; skipping automated force-push to avoid overwriting manual fixes."
+            # Skip only if origin/$BRANCH already matches openapi/api.json AND is up to date with origin/main.
+            if git diff --quiet "origin/$BRANCH" -- openapi/api.json && git merge-base --is-ancestor origin/main "origin/$BRANCH"; then
+              echo "Sync branch origin/$BRANCH already matches the latest openapi/api.json and origin/main."
               echo "changed=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "base_release_tag=$(git show origin/main:openapi/source.json | jq -r '.release_tag // empty')" >> "$GITHUB_OUTPUT"
           echo "release_tag=$(jq -r .release_tag openapi/source.json)" >> "$GITHUB_OUTPUT"
 
       - name: Regenerate OpenAPI client
@@ -112,12 +143,31 @@ jobs:
       - name: Open or update sync PR
         if: steps.changes.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          BASE_RELEASE_TAG: ${{ steps.changes.outputs.base_release_tag }}
           RELEASE_TAG: ${{ steps.changes.outputs.release_tag }}
           GENERATE_STATUS: ${{ steps.generate.outputs.status }}
           VERIFY_STATUS: ${{ steps.verify.outputs.status }}
         run: |
           BRANCH="chore/openapi-sync"
+
+          BASE_SPEC="$(mktemp)"
+          BASE_RV="$(mktemp)"
+          DIFF_MD="$(mktemp)"
+          PR_BODY="$(mktemp)"
+          trap 'rm -f "$BASE_SPEC" "$BASE_RV" "$DIFF_MD" "$PR_BODY"' EXIT
+
+          git show origin/main:openapi/api.json > "$BASE_SPEC"
+          git show origin/main:internal/client/openapi/route_versions.json > "$BASE_RV"
+          python3 ./scripts/openapi-diff-summary.py \
+            --base "$BASE_SPEC" \
+            --head openapi/api.json \
+            --base-tag "$BASE_RELEASE_TAG" \
+            --head-tag "$RELEASE_TAG" \
+            --base-route-versions "$BASE_RV" \
+            --head-route-versions internal/client/openapi/route_versions.json \
+            > "$DIFF_MD"
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
@@ -139,13 +189,17 @@ jobs:
             CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI' && go build ./...\` detected client/provider drift or newly added GA routes — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           fi
 
-          BODY="Automated sync of \`openapi/api.json\` from production Logfire release \`${RELEASE_TAG}\`.
-
-          ${CHECK_SUMMARY}"
+          {
+            echo "Automated sync of \`openapi/api.json\` from production Logfire release \`${RELEASE_TAG}\` (triggered by \`${GITHUB_EVENT_NAME}\`)."
+            echo ""
+            echo "${CHECK_SUMMARY}"
+            echo ""
+            cat "$DIFF_MD"
+          } > "$PR_BODY"
 
           EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [[ -n "$EXISTING" ]]; then
-            gh pr edit "$EXISTING" --title "$TITLE" --body "$BODY"
+            gh pr edit "$EXISTING" --title "$TITLE" --body-file "$PR_BODY"
           else
-            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$PR_BODY"
           fi
