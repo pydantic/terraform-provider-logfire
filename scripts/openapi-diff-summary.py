@@ -126,6 +126,21 @@ def summarize(
         if base_schemas[name] != head_schemas[name]
     ]
 
+    base_sec = base_spec.get("components", {}).get("securitySchemes", {})
+    head_sec = head_spec.get("components", {}).get("securitySchemes", {})
+    if not isinstance(base_sec, dict):
+        base_sec = {}
+    if not isinstance(head_sec, dict):
+        head_sec = {}
+
+    added_sec = [f"`{name}`" for name in sorted(head_sec.keys() - base_sec.keys())]
+    removed_sec = [f"`{name}`" for name in sorted(base_sec.keys() - head_sec.keys())]
+    modified_sec = [
+        f"`{name}`"
+        for name in sorted(base_sec.keys() & head_sec.keys())
+        if base_sec[name] != head_sec[name]
+    ]
+
     new_route_floors: list[str] = []
     if base_route_versions is not None and head_route_versions is not None:
         for route in sorted(head_route_versions.keys() - base_route_versions.keys()):
@@ -162,10 +177,13 @@ def summarize(
     _add_section("Added schemas", added_schemas)
     _add_section("Removed schemas", removed_schemas)
     _add_section("Modified schemas", modified_schemas)
+    _add_section("Added security schemes", added_sec)
+    _add_section("Removed security schemes", removed_sec)
+    _add_section("Modified security schemes", modified_sec)
     _add_section("New `route_versions.json` entries", new_route_floors)
 
     if not has_details:
-        sections.append("\n- Metadata or description-only OpenAPI changes (no endpoint or schema contract diffs).")
+        sections.append("\n- Unclassified OpenAPI changes (no endpoint, schema, or security-scheme changes detected).")
 
     return "\n".join(sections) + "\n"
 

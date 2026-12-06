@@ -94,11 +94,18 @@ class OpenAPIDiffSummaryTest(unittest.TestCase):
         self.assertIn("**Modified schemas (1):**\n- `Changed`", out)
         self.assertIn("**New `route_versions.json` entries (1):**\n- `POST /api/v1/widgets/` (min `v2026-12-06.01`)", out)
 
-    def test_metadata_only_change_and_truncation(self) -> None:
+    def test_unclassified_security_schemes_and_truncation(self) -> None:
         base = {"paths": {"/v1/x/": {"get": {"summary": "old", "responses": {"200": {}}}}}, "components": {"schemas": {}}}
         head = {"paths": {"/v1/x/": {"get": {"summary": "new", "responses": {"200": {}}}}}, "components": {"schemas": {}}}
         out = _MOD.summarize(base, head, head_tag="v2026-12-06.01")
-        self.assertIn("Metadata or description-only OpenAPI changes", out)
+        self.assertIn("Unclassified OpenAPI changes", out)
+
+        sec_base = {"paths": {}, "components": {"securitySchemes": {"Bearer": {"type": "http", "scheme": "bearer"}, "Legacy": {"type": "apiKey"}}}}
+        sec_head = {"paths": {}, "components": {"securitySchemes": {"Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "OAuth": {"type": "oauth2"}}}}
+        out_sec = _MOD.summarize(sec_base, sec_head)
+        self.assertIn("**Added security schemes (1):**\n- `OAuth`", out_sec)
+        self.assertIn("**Removed security schemes (1):**\n- `Legacy`", out_sec)
+        self.assertIn("**Modified security schemes (1):**\n- `Bearer`", out_sec)
 
         many_schemas = {f"S{i:02d}": {"type": "string"} for i in range(35)}
         out_many = _MOD.summarize({"paths": {}, "components": {"schemas": {}}}, {"paths": {}, "components": {"schemas": many_schemas}})

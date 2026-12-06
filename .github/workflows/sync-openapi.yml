@@ -55,15 +55,18 @@ jobs:
           SOURCE_URL: ${{ github.event.client_payload.source_url || 'https://logfire-us.pydantic.dev/api/openapi.json' }}
           EXPECTED_TAG: ${{ github.event.client_payload.release_tag }}
         run: |
-          for attempt in 1 2 3 4 5 6; do
+          # Wait up to ~6 minutes (12 * 30s) for pod rollout / edge propagation after prod deploy.
+          # If propagation takes longer, the sync cleanly no-ops on unchanged openapi/api.json and
+          # the weekday cron picks it up automatically.
+          for attempt in $(seq 1 12); do
             LIVE_TAG="$(curl -fsSL --connect-timeout 15 --max-time 30 -D - -o /dev/null "$SOURCE_URL" \
               | awk 'tolower($0) ~ /^logfire-version:[[:space:]]*/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub("\r", ""); v=$0 } END { print v }' || true)"
-            echo "Attempt ${attempt}: live Logfire-Version='${LIVE_TAG}', expected='${EXPECTED_TAG}'"
+            echo "Attempt ${attempt}/12: live Logfire-Version='${LIVE_TAG}', expected='${EXPECTED_TAG}'"
             if [[ -n "$LIVE_TAG" ]] && printf '%s\n%s\n' "$EXPECTED_TAG" "$LIVE_TAG" | sort -VC; then
               exit 0
             fi
-            if [[ "$attempt" -lt 6 ]]; then
-              sleep 20
+            if [[ "$attempt" -lt 12 ]]; then
+              sleep 30
             fi
           done
           echo "::notice::Proceeding with live OpenAPI endpoint after propagation wait (expected ${EXPECTED_TAG})."
