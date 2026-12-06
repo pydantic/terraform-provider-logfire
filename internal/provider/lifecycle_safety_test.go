@@ -355,35 +355,32 @@ func TestLifecyclePartialCreateRecovery(t *testing.T) {
 	api.requireOneCreateAndDestroy(t)
 }
 
-// Logfire no longer stores billing_email. The provider must not send it, and a
-// configured value must not cause an inconsistent result or drift.
-func TestLifecycleOrganizationBillingEmail(t *testing.T) {
+// A protected organization rejects destruction, removed billing_email is rejected by
+// schema validation, and disabling deletion_protection updates cleanly and imports.
+func TestLifecycleOrganizationDeletionProtection(t *testing.T) {
 	t.Parallel()
 	server, api := newLifecycleAPI(t, "organization")
 	const address = "logfire_organization.test"
-	protected := lifecycleConfig(server.URL, "organization", "name = \"acme\"\nbilling_email = \"billing@example.com\"")
+	protected := lifecycleConfig(server.URL, "organization", "name = \"acme\"")
 	config := func(extra string) string {
 		return lifecycleConfig(server.URL, "organization", "name = \"acme\"\ndeletion_protection = false\n"+extra)
 	}
 	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 	runLifecycleSteps(t, []resource.TestStep{
-		{Config: protected, Check: resource.TestCheckResourceAttr(address, "billing_email", "billing@example.com")},
+		{
+			Config:      lifecycleConfig(server.URL, "organization", "name = \"acme\"\nbilling_email = \"billing@example.com\""),
+			ExpectError: regexp.MustCompile("Unsupported argument"),
+		},
+		{Config: protected, Check: resource.TestCheckResourceAttr(address, "deletion_protection", "true")},
 		{Config: protected, ConfigPlanChecks: emptyPlan},
 		{
 			Config:      lifecycleProvider(server.URL),
 			ExpectError: regexp.MustCompile("Organization deletion is protected"),
 		},
-		{Config: config(`billing_email = "billing@example.com"`), Check: resource.TestCheckResourceAttr(address, "billing_email", "billing@example.com")},
-		{Config: config(`billing_email = "finance@example.com"`), Check: resource.TestCheckResourceAttr(address, "billing_email", "finance@example.com")},
+		{Config: config(""), Check: resource.TestCheckResourceAttr(address, "deletion_protection", "false")},
 		{
-			// This update reaches the API, which does not return billing_email.
-			Config: config(`billing_email = "accounts@example.com"` + "\ndisplay_name = \"Acme\""),
-			Check:  resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "display_name", "Acme"), resource.TestCheckResourceAttr(address, "billing_email", "accounts@example.com")),
-		},
-		{
-			// Removing the argument clears the value from state.
 			Config: config(`display_name = "Acme"`),
-			Check:  resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", lifecycleOrgID), resource.TestCheckNoResourceAttr(address, "billing_email")),
+			Check:  resource.ComposeTestCheckFunc(resource.TestCheckResourceAttr(address, "id", lifecycleOrgID), resource.TestCheckResourceAttr(address, "display_name", "Acme")),
 		},
 		{Config: config(`display_name = "Acme"`), ConfigPlanChecks: emptyPlan},
 		{Config: config(`display_name = "Acme"`), ResourceName: address, ImportState: true, ImportStateId: "acme", ImportStateVerify: true, ImportStateVerifyIgnore: []string{"deletion_protection"}},
