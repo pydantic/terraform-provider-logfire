@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
 // exchangeInstance serves the token endpoint and the routes that the tests call.
@@ -36,11 +38,12 @@ type exchangeInstance struct {
 func newExchangeInstance(t *testing.T) *exchangeInstance {
 	t.Helper()
 	in := &exchangeInstance{exchanges: map[string]int{}}
-	in.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	in.Server = openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == tokenExchangePath:
 			_ = r.ParseForm()
 			audience := r.PostForm.Get("audience")
+			scope := r.PostForm.Get("scope")
 			in.mu.Lock()
 			form := map[string]string{}
 			for k := range r.PostForm {
@@ -57,27 +60,35 @@ func newExchangeInstance(t *testing.T) *exchangeInstance {
 			in.mu.Unlock()
 			time.Sleep(delay)
 			if status != 0 {
+				if strings.HasPrefix(strings.TrimSpace(body), "{") {
+					w.Header().Set("Content-Type", "application/json")
+				}
 				w.WriteHeader(status)
 				_, _ = w.Write([]byte(body))
 				return
 			}
-			_, _ = fmt.Fprintf(w, `{"access_token":"%s#%d","expires_in":900}`, audience, n)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"access_token":"%s#%d","token_type":"Bearer","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","expires_in":900,"scope":%q}`, audience, n, scope)
 		case r.URL.Path == organizationContextPath && r.Method == http.MethodPut:
 			in.record(r)
-			_, _ = w.Write([]byte(`{"id":"org-a","organization_name":"team-z"}`))
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(testOrgReadJSON(testClientOrgID, "team-z")))
 		case r.URL.Path == organizationContextPath && r.Method == http.MethodDelete:
 			in.record(r)
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/instance/organizations/":
 			in.record(r)
+			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`[]`))
 		case r.URL.Path == "/api/v1/projects/" && r.Method == http.MethodPost:
 			in.record(r)
 			in.creates.Add(1)
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"id":"p1","project_name":"svc"}`))
+			_, _ = w.Write([]byte(testProjectReadJSON(testClientProjectID, "team-a", "svc")))
 		case r.URL.Path == "/api/v1/projects/":
 			in.record(r)
+			w.Header().Set("Content-Type", "application/json")
 			if rejected, _ := in.rejectToken.Load().(string); rejected != "" && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+rejected) {
 				w.WriteHeader(http.StatusUnauthorized)
 				_, _ = w.Write([]byte(`{"detail":"expired"}`))
@@ -88,7 +99,6 @@ func newExchangeInstance(t *testing.T) *exchangeInstance {
 			http.NotFound(w, r)
 		}
 	}))
-	t.Cleanup(in.Close)
 	return in
 }
 
@@ -288,7 +298,8 @@ func TestExchangeFallsBackOnBothExpiresInAndDelegatedScopes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var forms []map[string]string
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
 				switch r.URL.Path {
 				case tokenExchangePath:
 					_ = r.ParseForm()
@@ -322,14 +333,13 @@ func TestExchangeFallsBackOnBothExpiresInAndDelegatedScopes(t *testing.T) {
 							return
 						}
 					}
-					_, _ = w.Write([]byte(`{"access_token":"tok","expires_in":600}`))
+					_, _ = fmt.Fprintf(w, `{"access_token":"tok","token_type":"Bearer","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","expires_in":600,"scope":%q}`, r.PostForm.Get("scope"))
 				case "/api/v1/projects/":
 					_, _ = w.Write([]byte(`[]`))
 				default:
 					http.NotFound(w, r)
 				}
 			}))
-			t.Cleanup(srv.Close)
 
 			c, err := NewAPIClient(srv.URL, "admin-key", nil)
 			if err != nil {
@@ -353,9 +363,10 @@ func TestExchangeDelegatedScopeFallbackErrors(t *testing.T) {
 	t.Run("unknown scope then non-admin key wraps InstanceAdminRequiredError", func(t *testing.T) {
 		t.Parallel()
 		attempts := 0
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			attempts++
 			_ = r.ParseForm()
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
 			if r.PostForm.Get("scope") != organizationContextScopes {
 				_, _ = w.Write([]byte(`{"error":"invalid_scope","error_description":"unknown scope: 'project:write_sourcemaps'"}`))
@@ -363,7 +374,6 @@ func TestExchangeDelegatedScopeFallbackErrors(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"error":"invalid_scope","error_description":"subject_token must include instance:admin"}`))
 		}))
-		t.Cleanup(srv.Close)
 
 		c, err := NewAPIClient(srv.URL, "user-key", nil)
 		if err != nil {
@@ -382,12 +392,12 @@ func TestExchangeDelegatedScopeFallbackErrors(t *testing.T) {
 	t.Run("persistent invalid_scope stops after fallback", func(t *testing.T) {
 		t.Parallel()
 		attempts := 0
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			attempts++
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":"invalid_scope","error_description":"unknown scope: 'organization:read_channel'"}`))
 		}))
-		t.Cleanup(srv.Close)
 
 		c, err := NewAPIClient(srv.URL, "admin-key", nil)
 		if err != nil {

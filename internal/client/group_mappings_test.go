@@ -10,9 +10,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/pydantic/terraform-provider-logfire/internal/openapitest"
 )
 
-func groupMappingsClient(t *testing.T, status int, body string, check func(*http.Request)) *APIClient {
+func groupMappingsClient(t *testing.T, status int, body string, check func(*http.Request), opts ...openapitest.Option) *APIClient {
 	t.Helper()
 	return newStubClient(t, func(req *http.Request) (*http.Response, error) {
 		if req.URL.Path != "/api/v1/instance/group-mappings/" {
@@ -27,7 +29,7 @@ func groupMappingsClient(t *testing.T, status int, body string, check func(*http
 		resp := stubResponse(req, status, body)
 		resp.Header.Set("Logfire-Version", "v2026-06-01.01")
 		return resp, nil
-	})
+	}, opts...)
 }
 
 func TestGetGroupMappings(t *testing.T) {
@@ -72,7 +74,9 @@ func TestGetGroupMappingsRouteMissing(t *testing.T) {
 // the API, and its write has no 409, so the client refuses to guess.
 func TestGetGroupMappingsWithoutStatus(t *testing.T) {
 	t.Parallel()
-	c := groupMappingsClient(t, http.StatusOK, `{"group_organization_mapping":[]}`, nil)
+	// Legacy release simulation intentionally omits required api_mapping_status.
+	c := groupMappingsClient(t, http.StatusOK, `{"group_organization_mapping":[]}`, nil,
+		openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool { return resp.StatusCode == http.StatusOK }))
 	_, err := c.GetGroupMappings(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "v2026-07-22.02") {
 		t.Fatalf("error = %v, want the release floor", err)
@@ -142,11 +146,13 @@ func TestSetGroupMappingsErrors(t *testing.T) {
 // reading as an empty mapping.
 func TestGroupMappingsAnswerWithoutTheList(t *testing.T) {
 	t.Parallel()
-	get := groupMappingsClient(t, http.StatusOK, `{"api_mapping_status":"active"}`, nil)
+	// Intentionally returns malformed responses missing required group_organization_mapping.
+	skipResp := openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool { return resp.StatusCode == http.StatusOK })
+	get := groupMappingsClient(t, http.StatusOK, `{"api_mapping_status":"active"}`, nil, skipResp)
 	if _, err := get.GetGroupMappings(context.Background()); err == nil || !strings.Contains(err.Error(), "has no group_organization_mapping") {
 		t.Errorf("GET err = %v, want the missing list reported", err)
 	}
-	put := groupMappingsClient(t, http.StatusOK, `{}`, nil)
+	put := groupMappingsClient(t, http.StatusOK, `{}`, nil, skipResp)
 	if _, err := put.SetGroupMappings(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "has no group_organization_mapping") {
 		t.Errorf("PUT err = %v, want the missing list reported", err)
 	}
