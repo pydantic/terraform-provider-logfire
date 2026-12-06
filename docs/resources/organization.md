@@ -35,7 +35,6 @@ resource "logfire_organization" "example" {
 ### Optional
 
 - `avatar` (String) Avatar URL.
-- `billing_email` (String, Deprecated) Logfire no longer stores a billing email for an organization. The provider does not send this value to Logfire and keeps the configured value only in state. It will be removed in v0.4.0.
 - `deletion_protection` (Boolean) Prevents accidental destroy when true (defaults to true). Set to false and apply before deleting this resource.
 - `description` (String) Organization description.
 - `display_name` (String) Display name shown in the UI.

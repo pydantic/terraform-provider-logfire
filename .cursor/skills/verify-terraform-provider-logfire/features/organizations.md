@@ -27,8 +27,8 @@ TF_ACC= go test -v -count=1 -run 'Organization' \
 ```
 
 Require the affected route, token exchange, identity, import, and deletion checks
-to pass. `TestLifecycleOrganizationBillingEmail` checks that the provider never
-sends the deprecated `billing_email`, keeps its configured value in state, and
+to pass. `TestLifecycleOrganizationDeletionProtection` checks that removed
+`billing_email` is rejected by schema validation and that a protected organization
 rejects destruction while deletion protection is enabled. The live `TestAccOrganizationResource` case is skipped.
 Use live acceptance when runtime admin API behavior needs proof or the task
 requests it. Doctor then identifies an owned disposable self-hosted instance.
@@ -43,7 +43,7 @@ TF_ACC=1 LOGFIRE_TEST_ORGANIZATIONS=1 TMPDIR="$RUN_DIR/scratch" \
 Require creation, import, and the display-name update to pass. Confirm the created
 organization is absent after cleanup through the instance organizations API.
 For the protection failure path, run the local CLI recipe's
-`TestLifecycleOrganizationBillingEmail`. It checks that a protected organization
+`TestLifecycleOrganizationDeletionProtection`. It checks that a protected organization
 rejects destruction. A live protection change additionally needs a
 run-owned fixture with protection enabled, a rejected destroy, and confirmation
 that the same organization still exists. Disable protection, apply, and destroy

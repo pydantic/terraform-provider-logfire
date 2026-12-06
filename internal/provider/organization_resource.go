@@ -26,10 +26,28 @@ import (
 
 type OrganizationResource struct{ configured }
 
+var _ resource.ResourceWithUpgradeState = (*OrganizationResource)(nil)
+
 var uuidPattern = regexp.MustCompile(
 	`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type OrganizationModel struct {
+	ID                 types.String `tfsdk:"id"`
+	Name               types.String `tfsdk:"name"`
+	DisplayName        types.String `tfsdk:"display_name"`
+	GithubHandle       types.String `tfsdk:"github_handle"`
+	Location           types.String `tfsdk:"location"`
+	Avatar             types.String `tfsdk:"avatar"`
+	Description        types.String `tfsdk:"description"`
+	HasAdminPanel      types.Bool   `tfsdk:"has_admin_panel"`
+	GatewayEnabled     types.Bool   `tfsdk:"gateway_enabled"`
+	AIEnabled          types.Bool   `tfsdk:"ai_enabled"`
+	CreatedAt          types.String `tfsdk:"created_at"`
+	UpdatedAt          types.String `tfsdk:"updated_at"`
+	DeletionProtection types.Bool   `tfsdk:"deletion_protection"`
+}
+
+type organizationModelV0 struct {
 	ID                 types.String `tfsdk:"id"`
 	Name               types.String `tfsdk:"name"`
 	DisplayName        types.String `tfsdk:"display_name"`
@@ -52,6 +70,7 @@ func (r *OrganizationResource) Metadata(_ context.Context, req resource.Metadata
 
 func (r *OrganizationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = rschema.Schema{
+		Version:             1,
 		MarkdownDescription: "Manages a Logfire organization. This resource is only available for self-hosted deployments and requires an API key created in the admin organization (the one with the admin panel) carrying the `organization:admin` scope. A key minted inside another organization cannot manage organizations regardless of its scopes. Reading, updating, and deleting an organization authenticates with a short-lived organization-scoped token exchanged from that key, so every operation beyond creating and listing requires a Logfire backend from 2026-06-25 (v2026-06-25.01) or newer; creating and listing organizations require 2026-06-03 (v2026-06-03.01) or newer.",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
@@ -69,11 +88,6 @@ func (r *OrganizationResource) Schema(_ context.Context, _ resource.SchemaReques
 				Computed:            true,
 				MarkdownDescription: "Display name shown in the UI.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			},
-			"billing_email": rschema.StringAttribute{
-				Optional:            true,
-				MarkdownDescription: "Logfire no longer stores a billing email for an organization. The provider does not send this value to Logfire and keeps the configured value only in state. It will be removed in v0.4.0.",
-				DeprecationMessage:  "Logfire no longer stores an organization billing email, so the provider ignores billing_email. Remove it from the configuration. The attribute will be removed in v0.4.0.",
 			},
 			"github_handle": rschema.StringAttribute{
 				Optional:            true,
@@ -152,14 +166,60 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 	}
 	var state OrganizationModel
 	organizationReadToModel(out, &state)
-	// Logfire does not store billing_email, so state holds the planned value.
-	state.BillingEmail = plan.BillingEmail
 	state.DeletionProtection = plan.DeletionProtection
 
 	tflog.Trace(ctx, "created organization", map[string]any{
 		"id": state.ID.ValueString(), "name": state.Name.ValueString(),
 	})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+func (r *OrganizationResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &rschema.Schema{
+				Attributes: map[string]rschema.Attribute{
+					"id":                  rschema.StringAttribute{Computed: true},
+					"name":                rschema.StringAttribute{Required: true},
+					"display_name":        rschema.StringAttribute{Optional: true, Computed: true},
+					"billing_email":       rschema.StringAttribute{Optional: true},
+					"github_handle":       rschema.StringAttribute{Optional: true, Computed: true},
+					"location":            rschema.StringAttribute{Optional: true, Computed: true},
+					"avatar":              rschema.StringAttribute{Optional: true, Computed: true},
+					"description":         rschema.StringAttribute{Optional: true, Computed: true},
+					"has_admin_panel":     rschema.BoolAttribute{Computed: true},
+					"gateway_enabled":     rschema.BoolAttribute{Computed: true},
+					"ai_enabled":          rschema.BoolAttribute{Computed: true},
+					"created_at":          rschema.StringAttribute{Computed: true},
+					"updated_at":          rschema.StringAttribute{Computed: true},
+					"deletion_protection": rschema.BoolAttribute{Optional: true, Computed: true},
+				},
+			},
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var prior organizationModelV0
+				resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+				upgraded := OrganizationModel{
+					ID:                 prior.ID,
+					Name:               prior.Name,
+					DisplayName:        prior.DisplayName,
+					GithubHandle:       prior.GithubHandle,
+					Location:           prior.Location,
+					Avatar:             prior.Avatar,
+					Description:        prior.Description,
+					HasAdminPanel:      prior.HasAdminPanel,
+					GatewayEnabled:     prior.GatewayEnabled,
+					AIEnabled:          prior.AIEnabled,
+					CreatedAt:          prior.CreatedAt,
+					UpdatedAt:          prior.UpdatedAt,
+					DeletionProtection: prior.DeletionProtection,
+				}
+				resp.Diagnostics.Append(resp.State.Set(ctx, &upgraded)...)
+			},
+		},
+	}
 }
 
 func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -182,7 +242,6 @@ func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	// Logfire does not return billing_email, so the read keeps the saved value.
 	organizationReadToModel(out, &state)
 	// State from before deletion_protection existed holds null, which protects.
 	if state.DeletionProtection.IsNull() {
@@ -212,7 +271,6 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 		Description:             trimmedIfChanged(plan.Description, state.Description),
 	}
 	if payload == (logclient.OrganizationUpdate{}) {
-		state.BillingEmail = plan.BillingEmail
 		state.DeletionProtection = plan.DeletionProtection
 		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 		return
@@ -243,7 +301,6 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 
 	var newState OrganizationModel
 	organizationReadToModel(out, &newState)
-	newState.BillingEmail = plan.BillingEmail
 	newState.DeletionProtection = plan.DeletionProtection
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
