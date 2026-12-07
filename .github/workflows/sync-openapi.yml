@@ -5,8 +5,9 @@ on:
     # Triggered by pydantic/platform production-release.yml after prod deploy completes.
     types: [platform-release]
   schedule:
-    # Fallback check for newly deployed Logfire production releases on weekdays at 12:00 UTC.
-    - cron: '0 12 * * 1-5'
+    # Daily check for newly deployed Logfire production releases on weekdays at 23:00 UTC
+    # (recent platform releases peak 16:00-19:00 UTC and finish before 23:00 UTC).
+    - cron: '0 23 * * 1-5'
   workflow_dispatch:
     inputs:
       source_url:
