@@ -607,8 +607,8 @@ const (
 	OAuthScopeIdProjectWriteApiKey           OAuthScopeId = "project:write_api_key"
 	OAuthScopeIdProjectWriteDashboard        OAuthScopeId = "project:write_dashboard"
 	OAuthScopeIdProjectWriteDatasets         OAuthScopeId = "project:write_datasets"
+	OAuthScopeIdProjectWriteDebugArtifacts   OAuthScopeId = "project:write_debug_artifacts"
 	OAuthScopeIdProjectWriteOtlp             OAuthScopeId = "project:write_otlp"
-	OAuthScopeIdProjectWriteSourcemaps       OAuthScopeId = "project:write_sourcemaps"
 	OAuthScopeIdProjectWriteToken            OAuthScopeId = "project:write_token"
 	OAuthScopeIdProjectWriteVariables        OAuthScopeId = "project:write_variables"
 	OAuthScopeIdProjectWriteWorkflow         OAuthScopeId = "project:write_workflow"
@@ -1451,7 +1451,6 @@ const (
 	TimeZoneNameJapan                          TimeZoneName = "Japan"
 	TimeZoneNameKwajalein                      TimeZoneName = "Kwajalein"
 	TimeZoneNameLibya                          TimeZoneName = "Libya"
-	TimeZoneNameLocaltime                      TimeZoneName = "localtime"
 	TimeZoneNameMET                            TimeZoneName = "MET"
 	TimeZoneNameMST                            TimeZoneName = "MST"
 	TimeZoneNameMST7MDT                        TimeZoneName = "MST7MDT"
@@ -3207,6 +3206,11 @@ type GroupUpdateOperationValue struct {
 	Value   string  `json:"value"`
 }
 
+// GuardrailConnectionAuthCreate defines model for GuardrailConnectionAuthCreate.
+type GuardrailConnectionAuthCreate struct {
+	union json.RawMessage
+}
+
 // GuardrailConnectionAuthRead defines model for GuardrailConnectionAuthRead.
 type GuardrailConnectionAuthRead struct {
 	Type GuardrailConnectionAuthReadType `json:"type"`
@@ -3214,6 +3218,11 @@ type GuardrailConnectionAuthRead struct {
 
 // GuardrailConnectionAuthReadType defines model for GuardrailConnectionAuthRead.Type.
 type GuardrailConnectionAuthReadType string
+
+// GuardrailConnectionAuthUpdate defines model for GuardrailConnectionAuthUpdate.
+type GuardrailConnectionAuthUpdate struct {
+	union json.RawMessage
+}
 
 // GuardrailConnectionBearerAuth defines model for GuardrailConnectionBearerAuth.
 type GuardrailConnectionBearerAuth struct {
@@ -3235,17 +3244,12 @@ type GuardrailConnectionBearerAuthUpdateType string
 
 // GuardrailConnectionCreate defines model for GuardrailConnectionCreate.
 type GuardrailConnectionCreate struct {
-	Auth      GuardrailConnectionCreate_Auth    `json:"auth"`
+	Auth      GuardrailConnectionAuthCreate     `json:"auth"`
 	BaseUrl   string                            `json:"base_url"`
 	Enabled   *bool                             `json:"enabled,omitempty"`
 	Name      string                            `json:"name"`
 	Provider  GuardrailConnectionCreateProvider `json:"provider"`
 	TimeoutMs *int64                            `json:"timeout_ms,omitempty"`
-}
-
-// GuardrailConnectionCreate_Auth defines model for GuardrailConnectionCreate.Auth.
-type GuardrailConnectionCreate_Auth struct {
-	union json.RawMessage
 }
 
 // GuardrailConnectionCreateProvider defines model for GuardrailConnectionCreate.Provider.
@@ -3261,16 +3265,11 @@ type GuardrailConnectionNoAuthType string
 
 // GuardrailConnectionUpdate defines model for GuardrailConnectionUpdate.
 type GuardrailConnectionUpdate struct {
-	Auth      *GuardrailConnectionUpdate_Auth `json:"auth,omitempty"`
-	BaseUrl   *string                         `json:"base_url,omitempty"`
-	Enabled   *bool                           `json:"enabled,omitempty"`
-	Name      *string                         `json:"name,omitempty"`
-	TimeoutMs *int64                          `json:"timeout_ms,omitempty"`
-}
-
-// GuardrailConnectionUpdate_Auth defines model for GuardrailConnectionUpdate.Auth.
-type GuardrailConnectionUpdate_Auth struct {
-	union json.RawMessage
+	Auth      *GuardrailConnectionAuthUpdate `json:"auth,omitempty"`
+	BaseUrl   *string                        `json:"base_url,omitempty"`
+	Enabled   *bool                          `json:"enabled,omitempty"`
+	Name      *string                        `json:"name,omitempty"`
+	TimeoutMs *int64                         `json:"timeout_ms,omitempty"`
 }
 
 // GuardrailSampleMessage defines model for GuardrailSampleMessage.
@@ -3489,6 +3488,11 @@ type KeyIsPresent struct {
 
 // KeyIsPresentKind defines model for KeyIsPresent.Kind.
 type KeyIsPresentKind string
+
+// LabelData defines model for LabelData.
+type LabelData struct {
+	union json.RawMessage
+}
 
 // LabelRead A label as read from the database.
 type LabelRead struct {
@@ -3888,6 +3892,12 @@ type ProfileRead struct {
 	Name              string               `json:"name"`
 	Placement         ProfileReadPlacement `json:"placement"`
 	ProjectId         string               `json:"project_id"`
+
+	// RefusedAt When this enrollment key last refused a new host because it had no hosts left.
+	RefusedAt nullable.Nullable[string] `json:"refused_at,omitempty"`
+
+	// RefusedName The name of the last host that this enrollment key refused.
+	RefusedName nullable.Nullable[string] `json:"refused_name,omitempty"`
 }
 
 // ProfileReadKind defines model for ProfileRead.Kind.
@@ -4593,11 +4603,13 @@ type SloCreateBody struct {
 	ScopeValue string `json:"scope_value"`
 
 	// Source Whether the SLO ratio is over span events ('records') or metric values ('metrics').
-	Source        *SloCreateBodySource        `json:"source,omitempty"`
-	TargetPercent SloCreateBody_TargetPercent `json:"target_percent"`
+	Source *SloCreateBodySource `json:"source,omitempty"`
+
+	// TargetPercent Target percentage strictly between 0 and 100 (for example, "99.9").
+	TargetPercent string `json:"target_percent"`
 
 	// Threshold For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise.
-	Threshold *SloCreateBody_Threshold `json:"threshold,omitempty"`
+	Threshold *string `json:"threshold,omitempty"`
 
 	// TotalQuery SQL boolean expression evaluated against the SLO source table.
 	TotalQuery string `json:"total_query"`
@@ -4614,28 +4626,6 @@ type SloCreateBodyScopeKind string
 
 // SloCreateBodySource Whether the SLO ratio is over span events ('records') or metric values ('metrics').
 type SloCreateBodySource string
-
-// SloCreateBodyTargetPercent0 defines model for SloCreateBody.TargetPercent.0.
-type SloCreateBodyTargetPercent0 = float64
-
-// SloCreateBodyTargetPercent1 defines model for SloCreateBody.TargetPercent.1.
-type SloCreateBodyTargetPercent1 = string
-
-// SloCreateBody_TargetPercent defines model for SloCreateBody.TargetPercent.
-type SloCreateBody_TargetPercent struct {
-	union json.RawMessage
-}
-
-// SloCreateBodyThreshold0 defines model for SloCreateBody.Threshold.0.
-type SloCreateBodyThreshold0 = float64
-
-// SloCreateBodyThreshold1 defines model for SloCreateBody.Threshold.1.
-type SloCreateBodyThreshold1 = string
-
-// SloCreateBody_Threshold For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise.
-type SloCreateBody_Threshold struct {
-	union json.RawMessage
-}
 
 // SloTierAlert One burn-rate tier's alert, as listed on its SLO.
 type SloTierAlert struct {
@@ -4687,13 +4677,15 @@ type SloUpdateBody struct {
 	Environments *[]string                                  `json:"environments,omitempty"`
 
 	// MetricAggregation How a metrics SLO aggregates its SLI: 'additive' (SUM of scalar values, for delta-count metrics), 'gauge_fraction' (fraction of samples meeting the condition, for gauges), or 'counter_rate' (SUM of per-series increases, for cumulative counters). Ignored when source='records'.
-	MetricAggregation    *SloUpdateBodyMetricAggregation            `json:"metric_aggregation,omitempty"`
-	Name                 *string                                    `json:"name,omitempty"`
-	RollingWindowSeconds *int64                                     `json:"rolling_window_seconds,omitempty"`
-	Source               *SloUpdateBodySource                       `json:"source,omitempty"`
-	TargetPercent        *SloUpdateBody_TargetPercent               `json:"target_percent,omitempty"`
-	Threshold            nullable.Nullable[SloUpdateBody_Threshold] `json:"threshold,omitempty"`
-	TotalQuery           *string                                    `json:"total_query,omitempty"`
+	MetricAggregation    *SloUpdateBodyMetricAggregation `json:"metric_aggregation,omitempty"`
+	Name                 *string                         `json:"name,omitempty"`
+	RollingWindowSeconds *int64                          `json:"rolling_window_seconds,omitempty"`
+	Source               *SloUpdateBodySource            `json:"source,omitempty"`
+
+	// TargetPercent Target percentage strictly between 0 and 100 (for example, "99.9").
+	TargetPercent *string                   `json:"target_percent,omitempty"`
+	Threshold     nullable.Nullable[string] `json:"threshold,omitempty"`
+	TotalQuery    *string                   `json:"total_query,omitempty"`
 }
 
 // SloUpdateBodyComparison defines model for SloUpdateBody.Comparison.
@@ -4704,28 +4696,6 @@ type SloUpdateBodyMetricAggregation string
 
 // SloUpdateBodySource defines model for SloUpdateBody.Source.
 type SloUpdateBodySource string
-
-// SloUpdateBodyTargetPercent0 defines model for SloUpdateBody.TargetPercent.0.
-type SloUpdateBodyTargetPercent0 = float64
-
-// SloUpdateBodyTargetPercent1 defines model for SloUpdateBody.TargetPercent.1.
-type SloUpdateBodyTargetPercent1 = string
-
-// SloUpdateBody_TargetPercent defines model for SloUpdateBody.TargetPercent.
-type SloUpdateBody_TargetPercent struct {
-	union json.RawMessage
-}
-
-// SloUpdateBodyThreshold0 defines model for SloUpdateBody.Threshold.0.
-type SloUpdateBodyThreshold0 = float64
-
-// SloUpdateBodyThreshold1 defines model for SloUpdateBody.Threshold.1.
-type SloUpdateBodyThreshold1 = string
-
-// SloUpdateBody_Threshold defines model for SloUpdateBody.Threshold.
-type SloUpdateBody_Threshold struct {
-	union json.RawMessage
-}
 
 // SloWithAlerts defines model for SloWithAlerts.
 type SloWithAlerts struct {
@@ -4783,7 +4753,7 @@ type TimeZoneName string
 // are the §2.2.1 "one temporary credential for a different temporary credential" case
 // and return none. The Platform exchange returns one when it binds an
 // organization-scoped grant to a project, which
-// `OAuthService.exchange_platform_access_token` documents.
+// `OAuthTokenExchange.exchange_platform_access_token` documents.
 //
 // `expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the
 // Platform exchange caps the derived token at the source token's expiry, the OIDC workload
@@ -4901,24 +4871,13 @@ type ValueDoesNotEqualKind string
 
 // ValueDoesNotMatchRegex Condition that matches when an attribute value does not match a regex pattern.
 type ValueDoesNotMatchRegex struct {
-	Attribute string                         `json:"attribute"`
-	Kind      *ValueDoesNotMatchRegexKind    `json:"kind,omitempty"`
-	Pattern   ValueDoesNotMatchRegex_Pattern `json:"pattern"`
+	Attribute string                      `json:"attribute"`
+	Kind      *ValueDoesNotMatchRegexKind `json:"kind,omitempty"`
+	Pattern   string                      `json:"pattern"`
 }
 
 // ValueDoesNotMatchRegexKind defines model for ValueDoesNotMatchRegex.Kind.
 type ValueDoesNotMatchRegexKind string
-
-// ValueDoesNotMatchRegexPattern0 defines model for ValueDoesNotMatchRegex.Pattern.0.
-type ValueDoesNotMatchRegexPattern0 = string
-
-// ValueDoesNotMatchRegexPattern1 defines model for ValueDoesNotMatchRegex.Pattern.1.
-type ValueDoesNotMatchRegexPattern1 = string
-
-// ValueDoesNotMatchRegex_Pattern defines model for ValueDoesNotMatchRegex.Pattern.
-type ValueDoesNotMatchRegex_Pattern struct {
-	union json.RawMessage
-}
 
 // ValueEquals Condition that matches when an attribute equals a specific value.
 type ValueEquals struct {
@@ -4952,24 +4911,13 @@ type ValueIsNotInKind string
 
 // ValueMatchesRegex Condition that matches when an attribute value matches a regex pattern.
 type ValueMatchesRegex struct {
-	Attribute string                    `json:"attribute"`
-	Kind      *ValueMatchesRegexKind    `json:"kind,omitempty"`
-	Pattern   ValueMatchesRegex_Pattern `json:"pattern"`
+	Attribute string                 `json:"attribute"`
+	Kind      *ValueMatchesRegexKind `json:"kind,omitempty"`
+	Pattern   string                 `json:"pattern"`
 }
 
 // ValueMatchesRegexKind defines model for ValueMatchesRegex.Kind.
 type ValueMatchesRegexKind string
-
-// ValueMatchesRegexPattern0 defines model for ValueMatchesRegex.Pattern.0.
-type ValueMatchesRegexPattern0 = string
-
-// ValueMatchesRegexPattern1 defines model for ValueMatchesRegex.Pattern.1.
-type ValueMatchesRegexPattern1 = string
-
-// ValueMatchesRegex_Pattern defines model for ValueMatchesRegex.Pattern.
-type ValueMatchesRegex_Pattern struct {
-	union json.RawMessage
-}
 
 // VariableConfig Configuration for a single managed variable including labels and rollout rules.
 type VariableConfig struct {
@@ -5001,25 +4949,20 @@ type VariableConfig_Labels_AdditionalProperties struct {
 
 // VariableDefinitionCreateRequest Request model for creating a variable definition.
 type VariableDefinitionCreateRequest struct {
-	Aliases                *[]string                                                               `json:"aliases,omitempty"`
-	Description            nullable.Nullable[string]                                               `json:"description"`
-	Example                nullable.Nullable[string]                                               `json:"example,omitempty"`
-	External               *bool                                                                   `json:"external,omitempty"`
-	InitialSerializedValue *string                                                                 `json:"initial_serialized_value,omitempty"`
-	JsonSchema             nullable.Nullable[map[string]any]                                       `json:"json_schema"`
-	Labels                 *map[string]VariableDefinitionCreateRequest_Labels_AdditionalProperties `json:"labels,omitempty"`
-	Name                   string                                                                  `json:"name"`
-	Overrides              []OverrideData                                                          `json:"overrides"`
+	Aliases                *[]string                         `json:"aliases,omitempty"`
+	Description            nullable.Nullable[string]         `json:"description"`
+	Example                nullable.Nullable[string]         `json:"example,omitempty"`
+	External               *bool                             `json:"external,omitempty"`
+	InitialSerializedValue *string                           `json:"initial_serialized_value,omitempty"`
+	JsonSchema             nullable.Nullable[map[string]any] `json:"json_schema"`
+	Labels                 *map[string]LabelData             `json:"labels,omitempty"`
+	Name                   string                            `json:"name"`
+	Overrides              []OverrideData                    `json:"overrides"`
 
 	// Rollout Rollout configuration stored as JSONB.
 	Rollout              RolloutData                       `json:"rollout"`
 	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
 	TypeId               nullable.Nullable[string]         `json:"type_id,omitempty"`
-}
-
-// VariableDefinitionCreateRequest_Labels_AdditionalProperties defines model for VariableDefinitionCreateRequest.labels.AdditionalProperties.
-type VariableDefinitionCreateRequest_Labels_AdditionalProperties struct {
-	union json.RawMessage
 }
 
 // VariableDefinitionRead Variable definition with current labels and latest version assembled.
@@ -5057,24 +5000,19 @@ type VariableDefinitionReadKind string
 //
 // Should be the same as `VariableDefinitionCreateRequest`, just with `total=False`.
 type VariableDefinitionUpdateRequest struct {
-	Aliases     nullable.Nullable[[]string]                                             `json:"aliases,omitempty"`
-	Description nullable.Nullable[string]                                               `json:"description,omitempty"`
-	Example     nullable.Nullable[string]                                               `json:"example,omitempty"`
-	External    *bool                                                                   `json:"external,omitempty"`
-	JsonSchema  nullable.Nullable[map[string]any]                                       `json:"json_schema,omitempty"`
-	Labels      *map[string]VariableDefinitionUpdateRequest_Labels_AdditionalProperties `json:"labels,omitempty"`
-	Name        *string                                                                 `json:"name,omitempty"`
-	Overrides   *[]OverrideData                                                         `json:"overrides,omitempty"`
+	Aliases     nullable.Nullable[[]string]       `json:"aliases,omitempty"`
+	Description nullable.Nullable[string]         `json:"description,omitempty"`
+	Example     nullable.Nullable[string]         `json:"example,omitempty"`
+	External    *bool                             `json:"external,omitempty"`
+	JsonSchema  nullable.Nullable[map[string]any] `json:"json_schema,omitempty"`
+	Labels      *map[string]LabelData             `json:"labels,omitempty"`
+	Name        *string                           `json:"name,omitempty"`
+	Overrides   *[]OverrideData                   `json:"overrides,omitempty"`
 
 	// Rollout Rollout configuration stored as JSONB.
 	Rollout              *RolloutData                      `json:"rollout,omitempty"`
 	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
 	TypeId               nullable.Nullable[string]         `json:"type_id,omitempty"`
-}
-
-// VariableDefinitionUpdateRequest_Labels_AdditionalProperties defines model for VariableDefinitionUpdateRequest.labels.AdditionalProperties.
-type VariableDefinitionUpdateRequest_Labels_AdditionalProperties struct {
-	union json.RawMessage
 }
 
 // VariablesConfig Container for all managed variable configurations.
@@ -8312,23 +8250,31 @@ func (t *GroupUpdateOperation_Value) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsGuardrailConnectionNoAuth returns the union data inside the GuardrailConnectionCreate_Auth as a GuardrailConnectionNoAuth
-func (t GuardrailConnectionCreate_Auth) AsGuardrailConnectionNoAuth() (GuardrailConnectionNoAuth, error) {
+// AsGuardrailConnectionNoAuth returns the union data inside the GuardrailConnectionAuthCreate as a GuardrailConnectionNoAuth
+func (t GuardrailConnectionAuthCreate) AsGuardrailConnectionNoAuth() (GuardrailConnectionNoAuth, error) {
 	var body GuardrailConnectionNoAuth
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGuardrailConnectionNoAuth overwrites any union data inside the GuardrailConnectionCreate_Auth as the provided GuardrailConnectionNoAuth
-func (t *GuardrailConnectionCreate_Auth) FromGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
+// FromGuardrailConnectionNoAuth overwrites any union data inside the GuardrailConnectionAuthCreate as the provided GuardrailConnectionNoAuth
+func (t *GuardrailConnectionAuthCreate) FromGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"none"}`))
 	t.union = b
 	return err
 }
 
-// MergeGuardrailConnectionNoAuth performs a merge with any union data inside the GuardrailConnectionCreate_Auth, using the provided GuardrailConnectionNoAuth
-func (t *GuardrailConnectionCreate_Auth) MergeGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
+// MergeGuardrailConnectionNoAuth performs a merge with any union data inside the GuardrailConnectionAuthCreate, using the provided GuardrailConnectionNoAuth
+func (t *GuardrailConnectionAuthCreate) MergeGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"none"}`))
 	if err != nil {
 		return err
 	}
@@ -8338,23 +8284,31 @@ func (t *GuardrailConnectionCreate_Auth) MergeGuardrailConnectionNoAuth(v Guardr
 	return err
 }
 
-// AsGuardrailConnectionBearerAuth returns the union data inside the GuardrailConnectionCreate_Auth as a GuardrailConnectionBearerAuth
-func (t GuardrailConnectionCreate_Auth) AsGuardrailConnectionBearerAuth() (GuardrailConnectionBearerAuth, error) {
+// AsGuardrailConnectionBearerAuth returns the union data inside the GuardrailConnectionAuthCreate as a GuardrailConnectionBearerAuth
+func (t GuardrailConnectionAuthCreate) AsGuardrailConnectionBearerAuth() (GuardrailConnectionBearerAuth, error) {
 	var body GuardrailConnectionBearerAuth
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGuardrailConnectionBearerAuth overwrites any union data inside the GuardrailConnectionCreate_Auth as the provided GuardrailConnectionBearerAuth
-func (t *GuardrailConnectionCreate_Auth) FromGuardrailConnectionBearerAuth(v GuardrailConnectionBearerAuth) error {
+// FromGuardrailConnectionBearerAuth overwrites any union data inside the GuardrailConnectionAuthCreate as the provided GuardrailConnectionBearerAuth
+func (t *GuardrailConnectionAuthCreate) FromGuardrailConnectionBearerAuth(v GuardrailConnectionBearerAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"bearer"}`))
 	t.union = b
 	return err
 }
 
-// MergeGuardrailConnectionBearerAuth performs a merge with any union data inside the GuardrailConnectionCreate_Auth, using the provided GuardrailConnectionBearerAuth
-func (t *GuardrailConnectionCreate_Auth) MergeGuardrailConnectionBearerAuth(v GuardrailConnectionBearerAuth) error {
+// MergeGuardrailConnectionBearerAuth performs a merge with any union data inside the GuardrailConnectionAuthCreate, using the provided GuardrailConnectionBearerAuth
+func (t *GuardrailConnectionAuthCreate) MergeGuardrailConnectionBearerAuth(v GuardrailConnectionBearerAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"bearer"}`))
 	if err != nil {
 		return err
 	}
@@ -8364,33 +8318,64 @@ func (t *GuardrailConnectionCreate_Auth) MergeGuardrailConnectionBearerAuth(v Gu
 	return err
 }
 
-func (t GuardrailConnectionCreate_Auth) MarshalJSON() ([]byte, error) {
+func (t GuardrailConnectionAuthCreate) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GuardrailConnectionAuthCreate) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "bearer":
+		return t.AsGuardrailConnectionBearerAuth()
+	case "none":
+		return t.AsGuardrailConnectionNoAuth()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t GuardrailConnectionAuthCreate) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *GuardrailConnectionCreate_Auth) UnmarshalJSON(b []byte) error {
+func (t *GuardrailConnectionAuthCreate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
 
-// AsGuardrailConnectionNoAuth returns the union data inside the GuardrailConnectionUpdate_Auth as a GuardrailConnectionNoAuth
-func (t GuardrailConnectionUpdate_Auth) AsGuardrailConnectionNoAuth() (GuardrailConnectionNoAuth, error) {
+// AsGuardrailConnectionNoAuth returns the union data inside the GuardrailConnectionAuthUpdate as a GuardrailConnectionNoAuth
+func (t GuardrailConnectionAuthUpdate) AsGuardrailConnectionNoAuth() (GuardrailConnectionNoAuth, error) {
 	var body GuardrailConnectionNoAuth
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGuardrailConnectionNoAuth overwrites any union data inside the GuardrailConnectionUpdate_Auth as the provided GuardrailConnectionNoAuth
-func (t *GuardrailConnectionUpdate_Auth) FromGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
+// FromGuardrailConnectionNoAuth overwrites any union data inside the GuardrailConnectionAuthUpdate as the provided GuardrailConnectionNoAuth
+func (t *GuardrailConnectionAuthUpdate) FromGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"none"}`))
 	t.union = b
 	return err
 }
 
-// MergeGuardrailConnectionNoAuth performs a merge with any union data inside the GuardrailConnectionUpdate_Auth, using the provided GuardrailConnectionNoAuth
-func (t *GuardrailConnectionUpdate_Auth) MergeGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
+// MergeGuardrailConnectionNoAuth performs a merge with any union data inside the GuardrailConnectionAuthUpdate, using the provided GuardrailConnectionNoAuth
+func (t *GuardrailConnectionAuthUpdate) MergeGuardrailConnectionNoAuth(v GuardrailConnectionNoAuth) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"none"}`))
 	if err != nil {
 		return err
 	}
@@ -8400,23 +8385,31 @@ func (t *GuardrailConnectionUpdate_Auth) MergeGuardrailConnectionNoAuth(v Guardr
 	return err
 }
 
-// AsGuardrailConnectionBearerAuthUpdate returns the union data inside the GuardrailConnectionUpdate_Auth as a GuardrailConnectionBearerAuthUpdate
-func (t GuardrailConnectionUpdate_Auth) AsGuardrailConnectionBearerAuthUpdate() (GuardrailConnectionBearerAuthUpdate, error) {
+// AsGuardrailConnectionBearerAuthUpdate returns the union data inside the GuardrailConnectionAuthUpdate as a GuardrailConnectionBearerAuthUpdate
+func (t GuardrailConnectionAuthUpdate) AsGuardrailConnectionBearerAuthUpdate() (GuardrailConnectionBearerAuthUpdate, error) {
 	var body GuardrailConnectionBearerAuthUpdate
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGuardrailConnectionBearerAuthUpdate overwrites any union data inside the GuardrailConnectionUpdate_Auth as the provided GuardrailConnectionBearerAuthUpdate
-func (t *GuardrailConnectionUpdate_Auth) FromGuardrailConnectionBearerAuthUpdate(v GuardrailConnectionBearerAuthUpdate) error {
+// FromGuardrailConnectionBearerAuthUpdate overwrites any union data inside the GuardrailConnectionAuthUpdate as the provided GuardrailConnectionBearerAuthUpdate
+func (t *GuardrailConnectionAuthUpdate) FromGuardrailConnectionBearerAuthUpdate(v GuardrailConnectionBearerAuthUpdate) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"bearer"}`))
 	t.union = b
 	return err
 }
 
-// MergeGuardrailConnectionBearerAuthUpdate performs a merge with any union data inside the GuardrailConnectionUpdate_Auth, using the provided GuardrailConnectionBearerAuthUpdate
-func (t *GuardrailConnectionUpdate_Auth) MergeGuardrailConnectionBearerAuthUpdate(v GuardrailConnectionBearerAuthUpdate) error {
+// MergeGuardrailConnectionBearerAuthUpdate performs a merge with any union data inside the GuardrailConnectionAuthUpdate, using the provided GuardrailConnectionBearerAuthUpdate
+func (t *GuardrailConnectionAuthUpdate) MergeGuardrailConnectionBearerAuthUpdate(v GuardrailConnectionBearerAuthUpdate) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"bearer"}`))
 	if err != nil {
 		return err
 	}
@@ -8426,12 +8419,35 @@ func (t *GuardrailConnectionUpdate_Auth) MergeGuardrailConnectionBearerAuthUpdat
 	return err
 }
 
-func (t GuardrailConnectionUpdate_Auth) MarshalJSON() ([]byte, error) {
+func (t GuardrailConnectionAuthUpdate) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GuardrailConnectionAuthUpdate) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "bearer":
+		return t.AsGuardrailConnectionBearerAuthUpdate()
+	case "none":
+		return t.AsGuardrailConnectionNoAuth()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t GuardrailConnectionAuthUpdate) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *GuardrailConnectionUpdate_Auth) UnmarshalJSON(b []byte) error {
+func (t *GuardrailConnectionAuthUpdate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -8703,6 +8719,179 @@ func (t *JSONBData) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsVersionLabelData returns the union data inside the LabelData as a VersionLabelData
+func (t LabelData) AsVersionLabelData() (VersionLabelData, error) {
+	var body VersionLabelData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromVersionLabelData overwrites any union data inside the LabelData as the provided VersionLabelData
+func (t *LabelData) FromVersionLabelData(v VersionLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"version"}`))
+	t.union = b
+	return err
+}
+
+// MergeVersionLabelData performs a merge with any union data inside the LabelData, using the provided VersionLabelData
+func (t *LabelData) MergeVersionLabelData(v VersionLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"version"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLatestLabelData returns the union data inside the LabelData as a LatestLabelData
+func (t LabelData) AsLatestLabelData() (LatestLabelData, error) {
+	var body LatestLabelData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLatestLabelData overwrites any union data inside the LabelData as the provided LatestLabelData
+func (t *LabelData) FromLatestLabelData(v LatestLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"latest"}`))
+	t.union = b
+	return err
+}
+
+// MergeLatestLabelData performs a merge with any union data inside the LabelData, using the provided LatestLabelData
+func (t *LabelData) MergeLatestLabelData(v LatestLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"latest"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCodeDefaultLabelData returns the union data inside the LabelData as a CodeDefaultLabelData
+func (t LabelData) AsCodeDefaultLabelData() (CodeDefaultLabelData, error) {
+	var body CodeDefaultLabelData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCodeDefaultLabelData overwrites any union data inside the LabelData as the provided CodeDefaultLabelData
+func (t *LabelData) FromCodeDefaultLabelData(v CodeDefaultLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"code_default"}`))
+	t.union = b
+	return err
+}
+
+// MergeCodeDefaultLabelData performs a merge with any union data inside the LabelData, using the provided CodeDefaultLabelData
+func (t *LabelData) MergeCodeDefaultLabelData(v CodeDefaultLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"code_default"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLabelRefLabelData returns the union data inside the LabelData as a LabelRefLabelData
+func (t LabelData) AsLabelRefLabelData() (LabelRefLabelData, error) {
+	var body LabelRefLabelData
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLabelRefLabelData overwrites any union data inside the LabelData as the provided LabelRefLabelData
+func (t *LabelData) FromLabelRefLabelData(v LabelRefLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"label"}`))
+	t.union = b
+	return err
+}
+
+// MergeLabelRefLabelData performs a merge with any union data inside the LabelData, using the provided LabelRefLabelData
+func (t *LabelData) MergeLabelRefLabelData(v LabelRefLabelData) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"target_type":"label"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t LabelData) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"target_type"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t LabelData) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "code_default":
+		return t.AsCodeDefaultLabelData()
+	case "label":
+		return t.AsLabelRefLabelData()
+	case "latest":
+		return t.AsLatestLabelData()
+	case "version":
+		return t.AsVersionLabelData()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t LabelData) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *LabelData) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsListResponseResources0 returns the union data inside the ListResponse_Resources as a ListResponseResources0
 func (t ListResponse_Resources) AsListResponseResources0() (ListResponseResources0, error) {
 	var body ListResponseResources0
@@ -8775,6 +8964,10 @@ func (t PresidioOperator) AsPresidioRedactOperator() (PresidioRedactOperator, er
 // FromPresidioRedactOperator overwrites any union data inside the PresidioOperator as the provided PresidioRedactOperator
 func (t *PresidioOperator) FromPresidioRedactOperator(v PresidioRedactOperator) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"redact"}`))
 	t.union = b
 	return err
 }
@@ -8782,6 +8975,10 @@ func (t *PresidioOperator) FromPresidioRedactOperator(v PresidioRedactOperator) 
 // MergePresidioRedactOperator performs a merge with any union data inside the PresidioOperator, using the provided PresidioRedactOperator
 func (t *PresidioOperator) MergePresidioRedactOperator(v PresidioRedactOperator) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"redact"}`))
 	if err != nil {
 		return err
 	}
@@ -8801,6 +8998,10 @@ func (t PresidioOperator) AsPresidioReplaceOperator() (PresidioReplaceOperator, 
 // FromPresidioReplaceOperator overwrites any union data inside the PresidioOperator as the provided PresidioReplaceOperator
 func (t *PresidioOperator) FromPresidioReplaceOperator(v PresidioReplaceOperator) error {
 	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"replace"}`))
 	t.union = b
 	return err
 }
@@ -8811,10 +9012,37 @@ func (t *PresidioOperator) MergePresidioReplaceOperator(v PresidioReplaceOperato
 	if err != nil {
 		return err
 	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"replace"}`))
+	if err != nil {
+		return err
+	}
 
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+func (t PresidioOperator) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t PresidioOperator) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "redact":
+		return t.AsPresidioRedactOperator()
+	case "replace":
+		return t.AsPresidioReplaceOperator()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
 }
 
 func (t PresidioOperator) MarshalJSON() ([]byte, error) {
@@ -9144,358 +9372,6 @@ func (t *RolloutOverride_Conditions_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsSloCreateBodyTargetPercent0 returns the union data inside the SloCreateBody_TargetPercent as a SloCreateBodyTargetPercent0
-func (t SloCreateBody_TargetPercent) AsSloCreateBodyTargetPercent0() (SloCreateBodyTargetPercent0, error) {
-	var body SloCreateBodyTargetPercent0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloCreateBodyTargetPercent0 overwrites any union data inside the SloCreateBody_TargetPercent as the provided SloCreateBodyTargetPercent0
-func (t *SloCreateBody_TargetPercent) FromSloCreateBodyTargetPercent0(v SloCreateBodyTargetPercent0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloCreateBodyTargetPercent0 performs a merge with any union data inside the SloCreateBody_TargetPercent, using the provided SloCreateBodyTargetPercent0
-func (t *SloCreateBody_TargetPercent) MergeSloCreateBodyTargetPercent0(v SloCreateBodyTargetPercent0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSloCreateBodyTargetPercent1 returns the union data inside the SloCreateBody_TargetPercent as a SloCreateBodyTargetPercent1
-func (t SloCreateBody_TargetPercent) AsSloCreateBodyTargetPercent1() (SloCreateBodyTargetPercent1, error) {
-	var body SloCreateBodyTargetPercent1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloCreateBodyTargetPercent1 overwrites any union data inside the SloCreateBody_TargetPercent as the provided SloCreateBodyTargetPercent1
-func (t *SloCreateBody_TargetPercent) FromSloCreateBodyTargetPercent1(v SloCreateBodyTargetPercent1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloCreateBodyTargetPercent1 performs a merge with any union data inside the SloCreateBody_TargetPercent, using the provided SloCreateBodyTargetPercent1
-func (t *SloCreateBody_TargetPercent) MergeSloCreateBodyTargetPercent1(v SloCreateBodyTargetPercent1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
-func (t *SloCreateBody_TargetPercent) UnmarshalText(text []byte) error {
-	var value any
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.UseNumber()
-	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
-		if number, ok := value.(json.Number); ok {
-			t.union = json.RawMessage(number.String())
-			return nil
-		}
-	}
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *SloCreateBody_TargetPercent) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t SloCreateBody_TargetPercent) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *SloCreateBody_TargetPercent) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsSloCreateBodyThreshold0 returns the union data inside the SloCreateBody_Threshold as a SloCreateBodyThreshold0
-func (t SloCreateBody_Threshold) AsSloCreateBodyThreshold0() (SloCreateBodyThreshold0, error) {
-	var body SloCreateBodyThreshold0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloCreateBodyThreshold0 overwrites any union data inside the SloCreateBody_Threshold as the provided SloCreateBodyThreshold0
-func (t *SloCreateBody_Threshold) FromSloCreateBodyThreshold0(v SloCreateBodyThreshold0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloCreateBodyThreshold0 performs a merge with any union data inside the SloCreateBody_Threshold, using the provided SloCreateBodyThreshold0
-func (t *SloCreateBody_Threshold) MergeSloCreateBodyThreshold0(v SloCreateBodyThreshold0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSloCreateBodyThreshold1 returns the union data inside the SloCreateBody_Threshold as a SloCreateBodyThreshold1
-func (t SloCreateBody_Threshold) AsSloCreateBodyThreshold1() (SloCreateBodyThreshold1, error) {
-	var body SloCreateBodyThreshold1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloCreateBodyThreshold1 overwrites any union data inside the SloCreateBody_Threshold as the provided SloCreateBodyThreshold1
-func (t *SloCreateBody_Threshold) FromSloCreateBodyThreshold1(v SloCreateBodyThreshold1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloCreateBodyThreshold1 performs a merge with any union data inside the SloCreateBody_Threshold, using the provided SloCreateBodyThreshold1
-func (t *SloCreateBody_Threshold) MergeSloCreateBodyThreshold1(v SloCreateBodyThreshold1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
-func (t *SloCreateBody_Threshold) UnmarshalText(text []byte) error {
-	var value any
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.UseNumber()
-	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
-		if number, ok := value.(json.Number); ok {
-			t.union = json.RawMessage(number.String())
-			return nil
-		}
-	}
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *SloCreateBody_Threshold) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t SloCreateBody_Threshold) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *SloCreateBody_Threshold) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsSloUpdateBodyTargetPercent0 returns the union data inside the SloUpdateBody_TargetPercent as a SloUpdateBodyTargetPercent0
-func (t SloUpdateBody_TargetPercent) AsSloUpdateBodyTargetPercent0() (SloUpdateBodyTargetPercent0, error) {
-	var body SloUpdateBodyTargetPercent0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloUpdateBodyTargetPercent0 overwrites any union data inside the SloUpdateBody_TargetPercent as the provided SloUpdateBodyTargetPercent0
-func (t *SloUpdateBody_TargetPercent) FromSloUpdateBodyTargetPercent0(v SloUpdateBodyTargetPercent0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloUpdateBodyTargetPercent0 performs a merge with any union data inside the SloUpdateBody_TargetPercent, using the provided SloUpdateBodyTargetPercent0
-func (t *SloUpdateBody_TargetPercent) MergeSloUpdateBodyTargetPercent0(v SloUpdateBodyTargetPercent0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSloUpdateBodyTargetPercent1 returns the union data inside the SloUpdateBody_TargetPercent as a SloUpdateBodyTargetPercent1
-func (t SloUpdateBody_TargetPercent) AsSloUpdateBodyTargetPercent1() (SloUpdateBodyTargetPercent1, error) {
-	var body SloUpdateBodyTargetPercent1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloUpdateBodyTargetPercent1 overwrites any union data inside the SloUpdateBody_TargetPercent as the provided SloUpdateBodyTargetPercent1
-func (t *SloUpdateBody_TargetPercent) FromSloUpdateBodyTargetPercent1(v SloUpdateBodyTargetPercent1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloUpdateBodyTargetPercent1 performs a merge with any union data inside the SloUpdateBody_TargetPercent, using the provided SloUpdateBodyTargetPercent1
-func (t *SloUpdateBody_TargetPercent) MergeSloUpdateBodyTargetPercent1(v SloUpdateBodyTargetPercent1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
-func (t *SloUpdateBody_TargetPercent) UnmarshalText(text []byte) error {
-	var value any
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.UseNumber()
-	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
-		if number, ok := value.(json.Number); ok {
-			t.union = json.RawMessage(number.String())
-			return nil
-		}
-	}
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *SloUpdateBody_TargetPercent) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t SloUpdateBody_TargetPercent) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *SloUpdateBody_TargetPercent) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsSloUpdateBodyThreshold0 returns the union data inside the SloUpdateBody_Threshold as a SloUpdateBodyThreshold0
-func (t SloUpdateBody_Threshold) AsSloUpdateBodyThreshold0() (SloUpdateBodyThreshold0, error) {
-	var body SloUpdateBodyThreshold0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloUpdateBodyThreshold0 overwrites any union data inside the SloUpdateBody_Threshold as the provided SloUpdateBodyThreshold0
-func (t *SloUpdateBody_Threshold) FromSloUpdateBodyThreshold0(v SloUpdateBodyThreshold0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloUpdateBodyThreshold0 performs a merge with any union data inside the SloUpdateBody_Threshold, using the provided SloUpdateBodyThreshold0
-func (t *SloUpdateBody_Threshold) MergeSloUpdateBodyThreshold0(v SloUpdateBodyThreshold0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsSloUpdateBodyThreshold1 returns the union data inside the SloUpdateBody_Threshold as a SloUpdateBodyThreshold1
-func (t SloUpdateBody_Threshold) AsSloUpdateBodyThreshold1() (SloUpdateBodyThreshold1, error) {
-	var body SloUpdateBodyThreshold1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromSloUpdateBodyThreshold1 overwrites any union data inside the SloUpdateBody_Threshold as the provided SloUpdateBodyThreshold1
-func (t *SloUpdateBody_Threshold) FromSloUpdateBodyThreshold1(v SloUpdateBodyThreshold1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeSloUpdateBodyThreshold1 performs a merge with any union data inside the SloUpdateBody_Threshold, using the provided SloUpdateBodyThreshold1
-func (t *SloUpdateBody_Threshold) MergeSloUpdateBodyThreshold1(v SloUpdateBodyThreshold1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.
-func (t *SloUpdateBody_Threshold) UnmarshalText(text []byte) error {
-	var value any
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.UseNumber()
-	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
-		if number, ok := value.(json.Number); ok {
-			t.union = json.RawMessage(number.String())
-			return nil
-		}
-	}
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *SloUpdateBody_Threshold) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t SloUpdateBody_Threshold) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *SloUpdateBody_Threshold) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsValidationErrorLoc0 returns the union data inside the ValidationError_Loc_Item as a ValidationErrorLoc0
 func (t ValidationError_Loc_Item) AsValidationErrorLoc0() (ValidationErrorLoc0, error) {
 	var body ValidationErrorLoc0
@@ -9586,164 +9462,6 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsValueDoesNotMatchRegexPattern0 returns the union data inside the ValueDoesNotMatchRegex_Pattern as a ValueDoesNotMatchRegexPattern0
-func (t ValueDoesNotMatchRegex_Pattern) AsValueDoesNotMatchRegexPattern0() (ValueDoesNotMatchRegexPattern0, error) {
-	var body ValueDoesNotMatchRegexPattern0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromValueDoesNotMatchRegexPattern0 overwrites any union data inside the ValueDoesNotMatchRegex_Pattern as the provided ValueDoesNotMatchRegexPattern0
-func (t *ValueDoesNotMatchRegex_Pattern) FromValueDoesNotMatchRegexPattern0(v ValueDoesNotMatchRegexPattern0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeValueDoesNotMatchRegexPattern0 performs a merge with any union data inside the ValueDoesNotMatchRegex_Pattern, using the provided ValueDoesNotMatchRegexPattern0
-func (t *ValueDoesNotMatchRegex_Pattern) MergeValueDoesNotMatchRegexPattern0(v ValueDoesNotMatchRegexPattern0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsValueDoesNotMatchRegexPattern1 returns the union data inside the ValueDoesNotMatchRegex_Pattern as a ValueDoesNotMatchRegexPattern1
-func (t ValueDoesNotMatchRegex_Pattern) AsValueDoesNotMatchRegexPattern1() (ValueDoesNotMatchRegexPattern1, error) {
-	var body ValueDoesNotMatchRegexPattern1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromValueDoesNotMatchRegexPattern1 overwrites any union data inside the ValueDoesNotMatchRegex_Pattern as the provided ValueDoesNotMatchRegexPattern1
-func (t *ValueDoesNotMatchRegex_Pattern) FromValueDoesNotMatchRegexPattern1(v ValueDoesNotMatchRegexPattern1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeValueDoesNotMatchRegexPattern1 performs a merge with any union data inside the ValueDoesNotMatchRegex_Pattern, using the provided ValueDoesNotMatchRegexPattern1
-func (t *ValueDoesNotMatchRegex_Pattern) MergeValueDoesNotMatchRegexPattern1(v ValueDoesNotMatchRegexPattern1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// The text is taken as a string.
-func (t *ValueDoesNotMatchRegex_Pattern) UnmarshalText(text []byte) error {
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *ValueDoesNotMatchRegex_Pattern) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t ValueDoesNotMatchRegex_Pattern) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *ValueDoesNotMatchRegex_Pattern) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsValueMatchesRegexPattern0 returns the union data inside the ValueMatchesRegex_Pattern as a ValueMatchesRegexPattern0
-func (t ValueMatchesRegex_Pattern) AsValueMatchesRegexPattern0() (ValueMatchesRegexPattern0, error) {
-	var body ValueMatchesRegexPattern0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromValueMatchesRegexPattern0 overwrites any union data inside the ValueMatchesRegex_Pattern as the provided ValueMatchesRegexPattern0
-func (t *ValueMatchesRegex_Pattern) FromValueMatchesRegexPattern0(v ValueMatchesRegexPattern0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeValueMatchesRegexPattern0 performs a merge with any union data inside the ValueMatchesRegex_Pattern, using the provided ValueMatchesRegexPattern0
-func (t *ValueMatchesRegex_Pattern) MergeValueMatchesRegexPattern0(v ValueMatchesRegexPattern0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsValueMatchesRegexPattern1 returns the union data inside the ValueMatchesRegex_Pattern as a ValueMatchesRegexPattern1
-func (t ValueMatchesRegex_Pattern) AsValueMatchesRegexPattern1() (ValueMatchesRegexPattern1, error) {
-	var body ValueMatchesRegexPattern1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromValueMatchesRegexPattern1 overwrites any union data inside the ValueMatchesRegex_Pattern as the provided ValueMatchesRegexPattern1
-func (t *ValueMatchesRegex_Pattern) FromValueMatchesRegexPattern1(v ValueMatchesRegexPattern1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeValueMatchesRegexPattern1 performs a merge with any union data inside the ValueMatchesRegex_Pattern, using the provided ValueMatchesRegexPattern1
-func (t *ValueMatchesRegex_Pattern) MergeValueMatchesRegexPattern1(v ValueMatchesRegexPattern1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// UnmarshalText sets the union from the text of a path, query, header or cookie
-// parameter, which carries no JSON type.
-// The text is taken as a string.
-func (t *ValueMatchesRegex_Pattern) UnmarshalText(text []byte) error {
-	b, err := runtime.JSONMarshal(string(text))
-	if err != nil {
-		return err
-	}
-	t.union = b
-	return nil
-}
-
-// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
-func (t *ValueMatchesRegex_Pattern) Bind(src string) error {
-	return t.UnmarshalText([]byte(src))
-}
-
-func (t ValueMatchesRegex_Pattern) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *ValueMatchesRegex_Pattern) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsLabeledValue returns the union data inside the VariableConfig_Labels_AdditionalProperties as a LabeledValue
 func (t VariableConfig_Labels_AdditionalProperties) AsLabeledValue() (LabeledValue, error) {
 	var body LabeledValue
@@ -9802,234 +9520,6 @@ func (t VariableConfig_Labels_AdditionalProperties) MarshalJSON() ([]byte, error
 }
 
 func (t *VariableConfig_Labels_AdditionalProperties) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsVersionLabelData returns the union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as a VersionLabelData
-func (t VariableDefinitionCreateRequest_Labels_AdditionalProperties) AsVersionLabelData() (VersionLabelData, error) {
-	var body VersionLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromVersionLabelData overwrites any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as the provided VersionLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) FromVersionLabelData(v VersionLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeVersionLabelData performs a merge with any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties, using the provided VersionLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) MergeVersionLabelData(v VersionLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsLatestLabelData returns the union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as a LatestLabelData
-func (t VariableDefinitionCreateRequest_Labels_AdditionalProperties) AsLatestLabelData() (LatestLabelData, error) {
-	var body LatestLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromLatestLabelData overwrites any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as the provided LatestLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) FromLatestLabelData(v LatestLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeLatestLabelData performs a merge with any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties, using the provided LatestLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) MergeLatestLabelData(v LatestLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsCodeDefaultLabelData returns the union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as a CodeDefaultLabelData
-func (t VariableDefinitionCreateRequest_Labels_AdditionalProperties) AsCodeDefaultLabelData() (CodeDefaultLabelData, error) {
-	var body CodeDefaultLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromCodeDefaultLabelData overwrites any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as the provided CodeDefaultLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) FromCodeDefaultLabelData(v CodeDefaultLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeCodeDefaultLabelData performs a merge with any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties, using the provided CodeDefaultLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) MergeCodeDefaultLabelData(v CodeDefaultLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsLabelRefLabelData returns the union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as a LabelRefLabelData
-func (t VariableDefinitionCreateRequest_Labels_AdditionalProperties) AsLabelRefLabelData() (LabelRefLabelData, error) {
-	var body LabelRefLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromLabelRefLabelData overwrites any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties as the provided LabelRefLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) FromLabelRefLabelData(v LabelRefLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeLabelRefLabelData performs a merge with any union data inside the VariableDefinitionCreateRequest_Labels_AdditionalProperties, using the provided LabelRefLabelData
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) MergeLabelRefLabelData(v LabelRefLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t VariableDefinitionCreateRequest_Labels_AdditionalProperties) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *VariableDefinitionCreateRequest_Labels_AdditionalProperties) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsVersionLabelData returns the union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as a VersionLabelData
-func (t VariableDefinitionUpdateRequest_Labels_AdditionalProperties) AsVersionLabelData() (VersionLabelData, error) {
-	var body VersionLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromVersionLabelData overwrites any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as the provided VersionLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) FromVersionLabelData(v VersionLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeVersionLabelData performs a merge with any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties, using the provided VersionLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) MergeVersionLabelData(v VersionLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsLatestLabelData returns the union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as a LatestLabelData
-func (t VariableDefinitionUpdateRequest_Labels_AdditionalProperties) AsLatestLabelData() (LatestLabelData, error) {
-	var body LatestLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromLatestLabelData overwrites any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as the provided LatestLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) FromLatestLabelData(v LatestLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeLatestLabelData performs a merge with any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties, using the provided LatestLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) MergeLatestLabelData(v LatestLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsCodeDefaultLabelData returns the union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as a CodeDefaultLabelData
-func (t VariableDefinitionUpdateRequest_Labels_AdditionalProperties) AsCodeDefaultLabelData() (CodeDefaultLabelData, error) {
-	var body CodeDefaultLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromCodeDefaultLabelData overwrites any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as the provided CodeDefaultLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) FromCodeDefaultLabelData(v CodeDefaultLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeCodeDefaultLabelData performs a merge with any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties, using the provided CodeDefaultLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) MergeCodeDefaultLabelData(v CodeDefaultLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsLabelRefLabelData returns the union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as a LabelRefLabelData
-func (t VariableDefinitionUpdateRequest_Labels_AdditionalProperties) AsLabelRefLabelData() (LabelRefLabelData, error) {
-	var body LabelRefLabelData
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromLabelRefLabelData overwrites any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties as the provided LabelRefLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) FromLabelRefLabelData(v LabelRefLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeLabelRefLabelData performs a merge with any union data inside the VariableDefinitionUpdateRequest_Labels_AdditionalProperties, using the provided LabelRefLabelData
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) MergeLabelRefLabelData(v LabelRefLabelData) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t VariableDefinitionUpdateRequest_Labels_AdditionalProperties) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *VariableDefinitionUpdateRequest_Labels_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
