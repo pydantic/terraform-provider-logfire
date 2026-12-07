@@ -16690,8 +16690,7 @@
                 "type": "null"
               }
             ],
-            "title": "Duration",
-            "default": "1h"
+            "title": "Duration"
           },
           "refreshInterval": {
             "type": "string",
@@ -17206,8 +17205,7 @@
                 "type": "null"
               }
             ],
-            "title": "Duration",
-            "default": "1h"
+            "title": "Duration"
           },
           "refreshInterval": {
             "type": "string",
@@ -19413,6 +19411,23 @@
         ],
         "title": "GroupUpdateOperationValue"
       },
+      "GuardrailConnectionAuthCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/GuardrailConnectionNoAuth"
+          },
+          {
+            "$ref": "#/components/schemas/GuardrailConnectionBearerAuth"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "bearer": "#/components/schemas/GuardrailConnectionBearerAuth",
+            "none": "#/components/schemas/GuardrailConnectionNoAuth"
+          }
+        }
+      },
       "GuardrailConnectionAuthRead": {
         "properties": {
           "type": {
@@ -19429,6 +19444,23 @@
           "type"
         ],
         "title": "GuardrailConnectionAuthRead"
+      },
+      "GuardrailConnectionAuthUpdate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/GuardrailConnectionNoAuth"
+          },
+          {
+            "$ref": "#/components/schemas/GuardrailConnectionBearerAuthUpdate"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "bearer": "#/components/schemas/GuardrailConnectionBearerAuthUpdate",
+            "none": "#/components/schemas/GuardrailConnectionNoAuth"
+          }
+        }
       },
       "GuardrailConnectionBearerAuth": {
         "properties": {
@@ -19493,15 +19525,7 @@
             "title": "Base Url"
           },
           "auth": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GuardrailConnectionNoAuth"
-              },
-              {
-                "$ref": "#/components/schemas/GuardrailConnectionBearerAuth"
-              }
-            ],
-            "title": "Auth"
+            "$ref": "#/components/schemas/GuardrailConnectionAuthCreate"
           },
           "timeout_ms": {
             "type": "integer",
@@ -19554,15 +19578,7 @@
             "title": "Base Url"
           },
           "auth": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GuardrailConnectionNoAuth"
-              },
-              {
-                "$ref": "#/components/schemas/GuardrailConnectionBearerAuthUpdate"
-              }
-            ],
-            "title": "Auth"
+            "$ref": "#/components/schemas/GuardrailConnectionAuthUpdate"
           },
           "timeout_ms": {
             "type": "integer",
@@ -20291,6 +20307,31 @@
         "title": "KeyIsPresent",
         "description": "Condition that matches when an attribute key is present."
       },
+      "LabelData": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/VersionLabelData"
+          },
+          {
+            "$ref": "#/components/schemas/LatestLabelData"
+          },
+          {
+            "$ref": "#/components/schemas/CodeDefaultLabelData"
+          },
+          {
+            "$ref": "#/components/schemas/LabelRefLabelData"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "target_type",
+          "mapping": {
+            "code_default": "#/components/schemas/CodeDefaultLabelData",
+            "label": "#/components/schemas/LabelRefLabelData",
+            "latest": "#/components/schemas/LatestLabelData",
+            "version": "#/components/schemas/VersionLabelData"
+          }
+        }
+      },
       "LabelRead": {
         "properties": {
           "id": {
@@ -20758,7 +20799,7 @@
           "project:read_fleet",
           "project:enroll_fleet",
           "project:manage_fleet",
-          "project:write_sourcemaps"
+          "project:write_debug_artifacts"
         ]
       },
       "OperatorBridgeSettings": {
@@ -21737,14 +21778,21 @@
         "title": "PresidioGuardrailInput"
       },
       "PresidioOperator": {
-        "anyOf": [
+        "oneOf": [
           {
             "$ref": "#/components/schemas/PresidioRedactOperator"
           },
           {
             "$ref": "#/components/schemas/PresidioReplaceOperator"
           }
-        ]
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "redact": "#/components/schemas/PresidioRedactOperator",
+            "replace": "#/components/schemas/PresidioReplaceOperator"
+          }
+        }
       },
       "PresidioRedactOperator": {
         "properties": {
@@ -21867,6 +21915,31 @@
           "installation_count": {
             "type": "integer",
             "title": "Installation Count"
+          },
+          "refused_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused At",
+            "description": "When this enrollment key last refused a new host because it had no hosts left."
+          },
+          "refused_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused Name",
+            "description": "The name of the last host that this enrollment key refused."
           },
           "application_setup": {
             "anyOf": [
@@ -24879,14 +24952,8 @@
             "description": "SQL boolean expression evaluated against the SLO source table. Required for every mode except 'histogram_threshold', which uses 'threshold'/'comparison' instead."
           },
           "threshold": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
+            "type": "string",
+            "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$",
             "title": "Threshold",
             "description": "For metric_aggregation='histogram_threshold': the cutoff in the metric's native unit (e.g. 60000 on a `_ms` latency metric). Required for that mode, ignored otherwise."
           },
@@ -24900,17 +24967,10 @@
             "description": "For metric_aggregation='histogram_threshold': the good side of the threshold. 'less_than' (good is below the threshold, the latency case) or 'greater_than'. Required for that mode."
           },
           "target_percent": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMaximum": 100.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Target Percent"
+            "type": "string",
+            "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$",
+            "title": "Target Percent",
+            "description": "Target percentage strictly between 0 and 100 (for example, \"99.9\")."
           },
           "rolling_window_seconds": {
             "type": "integer",
@@ -25092,10 +25152,8 @@
           "threshold": {
             "anyOf": [
               {
-                "type": "number"
-              },
-              {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$"
               },
               {
                 "type": "null"
@@ -25119,17 +25177,10 @@
             "title": "Comparison"
           },
           "target_percent": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMaximum": 100.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Target Percent"
+            "type": "string",
+            "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$",
+            "title": "Target Percent",
+            "description": "Target percentage strictly between 0 and 100 (for example, \"99.9\")."
           },
           "rolling_window_seconds": {
             "type": "integer",
@@ -25416,7 +25467,7 @@
           "scope"
         ],
         "title": "TokenExchangeResponse",
-        "description": "RFC 8693 §2.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 §5.1):\n`issued_token_type` is mandatory per §2.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the §2.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthService.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
+        "description": "RFC 8693 §2.2 successful token-exchange response.\n\nDistinct from the OAuth 2.0 token endpoint's `TokenResponse` (RFC 6749 §5.1):\n`issued_token_type` is mandatory per §2.2.1, while `refresh_token` is optional and\nreaches only one of the paths that share this shape. The OIDC workload token is\nsessionless and the device exchange already hands back a durable API key, so both\nare the §2.2.1 \"one temporary credential for a different temporary credential\" case\nand return none. The Platform exchange returns one when it binds an\norganization-scoped grant to a project, which\n`OAuthTokenExchange.exchange_platform_access_token` documents.\n\n`expires_in` is RECOMMENDED, not required, by §2.2.1. All three paths set it: the\nPlatform exchange caps the derived token at the source token's expiry, the OIDC workload\npath mints a short-lived JWT, and the device-token exchange mints a personal API key that\nalways carries an expiry (see `api_key_token_exchange`)."
       },
       "TokenResponse": {
         "properties": {
@@ -25746,15 +25797,7 @@
             "title": "Attribute"
           },
           "pattern": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "string",
-                "format": "regex"
-              }
-            ],
+            "type": "string",
             "title": "Pattern"
           },
           "kind": {
@@ -25855,15 +25898,7 @@
             "title": "Attribute"
           },
           "pattern": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "string",
-                "format": "regex"
-              }
-            ],
+            "type": "string",
             "title": "Pattern"
           },
           "kind": {
@@ -26126,20 +26161,7 @@
           },
           "labels": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/VersionLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/LatestLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/CodeDefaultLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/LabelRefLabelData"
-                }
-              ]
+              "$ref": "#/components/schemas/LabelData"
             },
             "type": "object",
             "title": "Labels"
@@ -26472,20 +26494,7 @@
           },
           "labels": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/VersionLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/LatestLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/CodeDefaultLabelData"
-                },
-                {
-                  "$ref": "#/components/schemas/LabelRefLabelData"
-                }
-              ]
+              "$ref": "#/components/schemas/LabelData"
             },
             "type": "object",
             "title": "Labels"
@@ -27402,8 +27411,7 @@
           "Universal",
           "W-SU",
           "WET",
-          "Zulu",
-          "localtime"
+          "Zulu"
         ]
       }
     },
@@ -27456,7 +27464,7 @@
               "project:read_fleet": "Read Fleet Collector policies and installations within a project",
               "project:enroll_fleet": "Enroll hosts into Fleet and issue their credentials, including project write tokens",
               "project:manage_fleet": "Revoke Fleet installations and create reusable enrollment keys that let any host join Fleet",
-              "project:write_sourcemaps": "Upload, list, and delete source maps and bundles within a project",
+              "project:write_debug_artifacts": "Upload, list, and delete debug artifacts (source maps, bundles, and native symbols) within a project",
               "organization:scim": "SCIM access to organizations",
               "organization:auditlog": "Read audit logs for the organization",
               "organization:payment": "Read billing usage data for the organization",
