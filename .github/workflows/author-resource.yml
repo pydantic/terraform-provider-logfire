@@ -1,0 +1,207 @@
+name: Author Resource (Agentic Draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      path_prefix:
+        description: 'OpenAPI path prefix/filter to implement (e.g. /v1/projects/{project_id}/variables/)'
+        required: true
+        type: string
+      resource_name:
+        description: 'Target Terraform resource name (e.g. logfire_project_variable)'
+        required: true
+        type: string
+      extra_instructions:
+        description: 'Optional extra guidance or constraints for the agent'
+        required: false
+        default: ''
+        type: string
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: author-resource-${{ github.event.inputs.resource_name || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  draft_resource:
+    name: Draft Terraform resource PR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        startsWith(github.event.comment.body, '/draft-resource ')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check ANTHROPIC_API_KEY configuration
+        id: check_key
+        env:
+          HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$HAS_ANTHROPIC_KEY" != "true" ]; then
+            echo "::error::Configure the ANTHROPIC_API_KEY repository secret to run the agentic resource-authoring workflow."
+            exit 1
+          fi
+
+      - name: Parse target inputs
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PATH_PREFIX: ${{ github.event.inputs.path_prefix }}
+          INPUT_RESOURCE_NAME: ${{ github.event.inputs.resource_name }}
+          INPUT_EXTRA: ${{ github.event.inputs.extra_instructions }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, shlex, sys
+
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              path_prefix = os.environ["INPUT_PATH_PREFIX"].strip()
+              resource_name = os.environ["INPUT_RESOURCE_NAME"].strip()
+              extra = os.environ["INPUT_EXTRA"].strip()
+          else:
+              first_line = os.environ["COMMENT_BODY"].splitlines()[0].strip()
+              tokens = shlex.split(first_line)
+              # Usage: /draft-resource <resource_name> <path_prefix> [extra...]
+              if len(tokens) < 3:
+                  print("Usage: /draft-resource <logfire_resource_name> <openapi_path_prefix>", file=sys.stderr)
+                  sys.exit(1)
+              resource_name = tokens[1]
+              path_prefix = tokens[2]
+              extra = " ".join(tokens[3:])
+
+          if not re.fullmatch(r"logfire_[a-z][a-z0-9_]*", resource_name):
+              print(f"Invalid resource_name {resource_name!r}: must match logfire_[a-z][a-z0-9_]*", file=sys.stderr)
+              sys.exit(1)
+          if not path_prefix.startswith("/") or any(c.isspace() for c in path_prefix):
+              print(f"Invalid path_prefix {path_prefix!r}: must start with '/' and contain no whitespace", file=sys.stderr)
+              sys.exit(1)
+
+          branch = f"feat/agent-{resource_name.replace('_', '-')}"
+          print(f"resource_name={resource_name}")
+          print(f"path_prefix={path_prefix}")
+          print(f"branch={branch}")
+          print("extra<<EOF")
+          print(extra)
+          print("EOF")
+          PY
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Checkout PR branch when triggered from a PR comment
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr checkout "${{ github.event.issue.number }}"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.14.*'
+          terraform_wrapper: false
+
+      - name: Generate OpenAPI resource brief
+        env:
+          PATH_PREFIX: ${{ steps.target.outputs.path_prefix }}
+          RESOURCE_NAME: ${{ steps.target.outputs.resource_name }}
+        run: |
+          python3 scripts/openapi-resource-brief.py \
+            --path-prefix "$PATH_PREFIX" \
+            --resource-name "$RESOURCE_NAME" \
+            --output /tmp/resource-brief.md
+          cat /tmp/resource-brief.md
+
+      - name: Create working branch
+        env:
+          BRANCH: ${{ steps.target.outputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+
+      - name: Draft resource with Claude Code
+        uses: anthropics/claude-code-action@d70510b174a1244958df0b03166a54912811f3e6 # v1.0.264
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Implement the Terraform resource `${{ steps.target.outputs.resource_name }}` for OpenAPI path prefix `${{ steps.target.outputs.path_prefix }}`.
+
+            Read and strictly follow:
+            1. `.agents/skills/author-terraform-resource/SKILL.md`
+            2. `CONTRIBUTING.md`
+            3. The generated OpenAPI contract brief at `/tmp/resource-brief.md`
+
+            Additional instructions (if any):
+            ${{ steps.target.outputs.extra }}
+
+            Requirements:
+            - Call `r.client.OpenAPI()` directly with `CheckOpenAPIResponse` / `DecodeOpenAPIResponse`.
+            - Write Pulumi-bridge-friendly schema descriptions (no `Terraform`, `terraform apply`, or `lifecycle { ... }` prose).
+            - Remove covered routes from `openapi/coverage.json`.
+            - Add `examples/resources/${{ steps.target.outputs.resource_name }}/` (`resource.tf` and `import.sh`) and run `make generate`.
+            - Add an `openapitest.NewServer`-backed lifecycle test covering all 7 phases.
+            - Update `CHANGELOG.md` under `## Unreleased`.
+            - Run `make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
+            - Do NOT push or create a PR yourself; leave all verified changes ready in the working tree.
+          claude_args: |
+            --model claude-opus-4-5-20251101
+            --max-turns 40
+
+      - name: Run deterministic verification gate
+        run: |
+          make generate
+          make fmt
+          go test -race -timeout=10m ./...
+
+      - name: Run linters
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: latest
+
+      - name: Push branch and open draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESOURCE_NAME: ${{ steps.target.outputs.resource_name }}
+          PATH_PREFIX: ${{ steps.target.outputs.path_prefix }}
+          BRANCH: ${{ steps.target.outputs.branch }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes produced by agent."
+            exit 1
+          fi
+          git add -A
+          git commit -m "feat(provider): draft ${RESOURCE_NAME} resource"
+          git push --force-with-lease origin "HEAD:refs/heads/${BRANCH}"
+
+          EXISTING_PR="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updated existing draft PR #${EXISTING_PR}"
+          else
+            gh pr create \
+              --draft \
+              --base main \
+              --head "${BRANCH}" \
+              --title "feat(provider): add ${RESOURCE_NAME}" \
+              --body "Automated draft implementing \`${RESOURCE_NAME}\` from OpenAPI routes matching \`${PATH_PREFIX}\`.
+
+          Verified in CI with \`make generate && make fmt && make lint && make test\` (including \`TestSchemaConventions\`, \`TestEmptyIDMakesNoRequests\`, \`TestDeleteNotFoundSucceeds\`, \`TestOpenAPI*\`, and \`openapitest\` lifecycle tests).
+
+          Please review schema naming, ForceNew boundaries, secret handling, and docs before marking Ready for Review."
+          fi
