@@ -1,6 +1,9 @@
 # Verification
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing this provider.
+When implementing a new resource or adding fields from `openapi/api.json`, follow
+[author-terraform-resource](.agents/skills/author-terraform-resource/SKILL.md) and
+start with `python3 scripts/openapi-resource-brief.py`.
 Use [verify-terraform-provider-logfire](.cursor/skills/verify-terraform-provider-logfire/SKILL.md)
 and its feature map to select checks for the changed behavior before claiming
 completion. Save the commands, exit codes, and observable results outside the
