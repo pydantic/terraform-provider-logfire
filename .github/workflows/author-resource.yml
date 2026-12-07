@@ -16,6 +16,16 @@ on:
         required: false
         default: ''
         type: string
+      model:
+        description: 'Optional Claude model override (leave blank for Claude Code default)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Validate inputs, generate the OpenAPI brief, and run the verification gate without calling Claude or opening a PR'
+        required: false
+        default: false
+        type: boolean
   issue_comment:
     types: [created]
 
@@ -45,6 +55,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check ANTHROPIC_API_KEY configuration
+        if: ${{ inputs.dry_run != true }}
         id: check_key
         env:
           HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
@@ -126,9 +137,11 @@ jobs:
             --path-prefix "$PATH_PREFIX" \
             --resource-name "$RESOURCE_NAME" \
             --output /tmp/resource-brief.md
+          cat /tmp/resource-brief.md >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/resource-brief.md
 
       - name: Create working branch
+        if: ${{ inputs.dry_run != true }}
         env:
           BRANCH: ${{ steps.target.outputs.branch }}
         run: |
@@ -137,9 +150,11 @@ jobs:
           git checkout -B "$BRANCH"
 
       - name: Draft resource with Claude Code
+        if: ${{ inputs.dry_run != true }}
         uses: anthropics/claude-code-action@d70510b174a1244958df0b03166a54912811f3e6 # v1.0.264
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          settings: ".claude/settings.json"
           prompt: |
             Implement the Terraform resource `${{ steps.target.outputs.resource_name }}` for OpenAPI path prefix `${{ steps.target.outputs.path_prefix }}`.
 
@@ -160,12 +175,11 @@ jobs:
             - Update `CHANGELOG.md` under `## Unreleased`.
             - Run `make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
             - Do NOT push or create a PR yourself; leave all verified changes ready in the working tree.
-          claude_args: |
-            --model claude-opus-4-5-20251101
-            --max-turns 40
+          claude_args: ${{ inputs.model != '' && format('--model {0} --max-turns 40', inputs.model) || '--max-turns 40' }}
 
       - name: Run deterministic verification gate
         run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
           make generate
           make fmt
           go test -race -timeout=10m ./...
@@ -176,6 +190,7 @@ jobs:
           version: latest
 
       - name: Push branch and open draft PR
+        if: ${{ inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ github.token }}
           RESOURCE_NAME: ${{ steps.target.outputs.resource_name }}
