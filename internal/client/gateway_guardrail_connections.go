@@ -46,8 +46,8 @@ type GatewayGuardrailConnectionUpdate struct {
 	Enabled   *bool                           `json:"enabled,omitempty"`
 }
 
-func guardrailConnectionCreateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionCreate_Auth, error) {
-	var out openapi.GuardrailConnectionCreate_Auth
+func guardrailConnectionCreateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionAuthCreate, error) {
+	var out openapi.GuardrailConnectionAuthCreate
 	switch a.Type {
 	case "none":
 		return out, out.FromGuardrailConnectionNoAuth(openapi.GuardrailConnectionNoAuth{
@@ -67,8 +67,8 @@ func guardrailConnectionCreateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (o
 	}
 }
 
-func guardrailConnectionUpdateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionUpdate_Auth, error) {
-	var out openapi.GuardrailConnectionUpdate_Auth
+func guardrailConnectionUpdateAuthToOpenAPI(a GatewayGuardrailConnectionAuth) (openapi.GuardrailConnectionAuthUpdate, error) {
+	var out openapi.GuardrailConnectionAuthUpdate
 	switch a.Type {
 	case "none":
 		return out, out.FromGuardrailConnectionNoAuth(openapi.GuardrailConnectionNoAuth{

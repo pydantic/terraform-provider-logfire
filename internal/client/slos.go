@@ -156,11 +156,7 @@ func sloAlertsDeliveryToOpenAPI(d *SloAlertsDelivery) *openapi.SloTierDeliveryRe
 	}
 }
 
-func sloCreateToOpenAPI(in SloCreate) (openapi.SloCreateBody, error) {
-	var target openapi.SloCreateBody_TargetPercent
-	if err := target.FromSloCreateBodyTargetPercent1(in.TargetPercent); err != nil {
-		return openapi.SloCreateBody{}, err
-	}
+func sloCreateToOpenAPI(in SloCreate) openapi.SloCreateBody {
 	body := openapi.SloCreateBody{
 		ScopeKind:            openapi.SloCreateBodyScopeKind(in.ScopeKind),
 		ScopeValue:           in.ScopeValue,
@@ -168,7 +164,8 @@ func sloCreateToOpenAPI(in SloCreate) (openapi.SloCreateBody, error) {
 		Description:          nullableFromOptionalPtr(in.Description),
 		TotalQuery:           in.TotalQuery,
 		BadQuery:             in.BadQuery,
-		TargetPercent:        target,
+		TargetPercent:        in.TargetPercent,
+		Threshold:            in.Threshold,
 		RollingWindowSeconds: in.RollingWindowSeconds,
 		Alerts:               sloAlertsDeliveryToOpenAPI(in.Alerts),
 	}
@@ -180,13 +177,6 @@ func sloCreateToOpenAPI(in SloCreate) (openapi.SloCreateBody, error) {
 		m := openapi.SloCreateBodyMetricAggregation(*in.MetricAggregation)
 		body.MetricAggregation = &m
 	}
-	if in.Threshold != nil {
-		var thr openapi.SloCreateBody_Threshold
-		if err := thr.FromSloCreateBodyThreshold1(*in.Threshold); err != nil {
-			return openapi.SloCreateBody{}, err
-		}
-		body.Threshold = &thr
-	}
 	if in.Comparison != nil {
 		cmp := openapi.SloCreateBodyComparison(*in.Comparison)
 		body.Comparison = &cmp
@@ -195,15 +185,17 @@ func sloCreateToOpenAPI(in SloCreate) (openapi.SloCreateBody, error) {
 		envs := in.Environments
 		body.Environments = &envs
 	}
-	return body, nil
+	return body
 }
 
-func sloUpdateToOpenAPI(in SloUpdate) (openapi.SloUpdateBody, error) {
+func sloUpdateToOpenAPI(in SloUpdate) openapi.SloUpdateBody {
 	body := openapi.SloUpdateBody{
 		Name:                 in.Name,
 		Description:          nullableFromOptionalPtr(in.Description),
 		TotalQuery:           in.TotalQuery,
 		BadQuery:             in.BadQuery,
+		TargetPercent:        in.TargetPercent,
+		Threshold:            nullableFromTriState(in.Threshold, func(s string) string { return s }),
 		RollingWindowSeconds: in.RollingWindowSeconds,
 		Environments:         in.Environments,
 		Alerts:               sloAlertsDeliveryToOpenAPI(in.Alerts),
@@ -219,32 +211,11 @@ func sloUpdateToOpenAPI(in SloUpdate) (openapi.SloUpdateBody, error) {
 		m := openapi.SloUpdateBodyMetricAggregation(*in.MetricAggregation)
 		body.MetricAggregation = &m
 	}
-	if in.TargetPercent != nil {
-		var target openapi.SloUpdateBody_TargetPercent
-		if err := target.FromSloUpdateBodyTargetPercent1(*in.TargetPercent); err != nil {
-			return openapi.SloUpdateBody{}, err
-		}
-		body.TargetPercent = &target
-	}
-	var convErr error
-	body.Threshold = nullableFromTriState(in.Threshold, func(s string) openapi.SloUpdateBody_Threshold {
-		var thr openapi.SloUpdateBody_Threshold
-		if err := thr.FromSloUpdateBodyThreshold1(s); err != nil {
-			convErr = err
-		}
-		return thr
-	})
-	if convErr != nil {
-		return openapi.SloUpdateBody{}, convErr
-	}
-	return body, nil
+	return body
 }
 
 func (c *APIClient) CreateSlo(ctx context.Context, projectID string, in SloCreate) (*SloRead, error) {
-	body, err := sloCreateToOpenAPI(in)
-	if err != nil {
-		return nil, err
-	}
+	body := sloCreateToOpenAPI(in)
 	return createOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewCreateSloV1ProjectsProjectIdSlosPostRequest(server, projectID, body)
 	}, http.StatusCreated)
@@ -257,10 +228,7 @@ func (c *APIClient) GetSlo(ctx context.Context, projectID, id string) (*SloRead,
 }
 
 func (c *APIClient) UpdateSlo(ctx context.Context, projectID, id string, in SloUpdate) (*SloRead, error) {
-	body, err := sloUpdateToOpenAPI(in)
-	if err != nil {
-		return nil, err
-	}
+	body := sloUpdateToOpenAPI(in)
 	return callOpenAPI[SloRead](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest(server, projectID, id, body)
 	})
