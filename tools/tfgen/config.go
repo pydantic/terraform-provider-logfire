@@ -4,9 +4,11 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -28,16 +30,13 @@ type OperationRef struct {
 
 // AttributeConfig customizes a single Terraform attribute derived from OpenAPI.
 type AttributeConfig struct {
-	GoField           string `yaml:"go_field"`
-	ReadField         string `yaml:"read_field"`
-	WriteField        string `yaml:"write_field"`
-	Description       string `yaml:"description"`
-	Validator         string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty"
-	Sensitive         bool   `yaml:"sensitive"`
-	Immutable         bool   `yaml:"immutable"`
-	ComputedOnly      bool   `yaml:"computed_only"`
-	ImmutableComputed bool   `yaml:"immutable_computed"`
-	ClearOnNull       *bool  `yaml:"clear_on_null"`
+	GoField     string `yaml:"go_field"`
+	ReadField   string `yaml:"read_field"`
+	WriteField  string `yaml:"write_field"`
+	Description string `yaml:"description"`
+	Validator   string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty"
+	Sensitive   bool   `yaml:"sensitive"`
+	ClearOnNull *bool  `yaml:"clear_on_null"`
 }
 
 // ImportConfig controls ResourceWithImportState generation.
@@ -46,10 +45,8 @@ type ImportConfig struct {
 	ExampleID       string `yaml:"example_id"`
 }
 
-// DeleteConfig controls singleton or CRUD delete behavior.
+// DeleteConfig controls singleton delete reset behavior.
 type DeleteConfig struct {
-	Method       string         `yaml:"method"`
-	Path         string         `yaml:"path"`
 	ResetAllNull bool           `yaml:"reset_all_null"`
 	Reset        map[string]any `yaml:"reset"`
 }
@@ -70,7 +67,7 @@ type DataSourceConfig struct {
 // ResourceConfig describes a generated Terraform resource.
 type ResourceConfig struct {
 	Name          string                     `yaml:"name"`
-	Kind          string                     `yaml:"kind"` // "singleton" or "crud"
+	Kind          string                     `yaml:"kind"` // "singleton"
 	TypeName      string                     `yaml:"type_name"`
 	ModelName     string                     `yaml:"model_name"`
 	Output        string                     `yaml:"output"`
@@ -78,11 +75,9 @@ type ResourceConfig struct {
 	Description   string                     `yaml:"description"`
 	SingletonID   string                     `yaml:"singleton_id"`
 	IDFromParam   string                     `yaml:"id_from_param"`
-	IDField       string                     `yaml:"id_field"`
 	IDDescription string                     `yaml:"id_description"`
 	ProjectScoped bool                       `yaml:"project_scoped"`
 	Import        ImportConfig               `yaml:"import"`
-	Create        *OperationRef              `yaml:"create"`
 	Read          OperationRef               `yaml:"read"`
 	Update        *OperationRef              `yaml:"update"`
 	Delete        *DeleteConfig              `yaml:"delete"`
@@ -96,7 +91,9 @@ func loadManifest(path string) (*Manifest, error) {
 		return nil, fmt.Errorf("read manifest %s: %w", path, err)
 	}
 	var m Manifest
-	if err := yaml.Unmarshal(data, &m); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&m); err != nil {
 		return nil, fmt.Errorf("parse manifest %s: %w", path, err)
 	}
 	if m.Version != 1 {
@@ -108,11 +105,24 @@ func loadManifest(path string) (*Manifest, error) {
 	return &m, nil
 }
 
+func validateOutputPath(owner, output string) error {
+	const prefix = "internal/provider/"
+	const suffix = "_gen.go"
+	if !strings.HasPrefix(output, prefix) || !strings.HasSuffix(output, suffix) ||
+		strings.Contains(output[len(prefix):], "/") || len(output) <= len(prefix)+len(suffix) {
+		return fmt.Errorf("%s: output %q must match %s*%s", owner, output, prefix, suffix)
+	}
+	return nil
+}
+
 func (m *Manifest) validate() error {
 	seenOutputs := map[string]bool{}
 	for i, ds := range m.DataSources {
 		if ds.Name == "" || ds.TypeName == "" || ds.ModelName == "" || ds.Output == "" {
 			return fmt.Errorf("data_sources[%d]: name, type_name, model_name, and output are required", i)
+		}
+		if err := validateOutputPath("data_sources["+ds.Name+"]", ds.Output); err != nil {
+			return err
 		}
 		if ds.Read.Method == "" || ds.Read.Path == "" {
 			return fmt.Errorf("data_sources[%q]: read.method and read.path are required", ds.Name)
@@ -129,33 +139,26 @@ func (m *Manifest) validate() error {
 		if r.Name == "" || r.TypeName == "" || r.ModelName == "" || r.Output == "" {
 			return fmt.Errorf("resources[%d]: name, type_name, model_name, and output are required", i)
 		}
-		if r.Kind != "singleton" && r.Kind != "crud" {
-			return fmt.Errorf("resources[%q]: kind must be \"singleton\" or \"crud\", got %q", r.Name, r.Kind)
+		if err := validateOutputPath("resources["+r.Name+"]", r.Output); err != nil {
+			return err
+		}
+		if r.Kind != "singleton" {
+			return fmt.Errorf("resources[%q]: kind must be \"singleton\", got %q", r.Name, r.Kind)
 		}
 		if r.Read.Method == "" || r.Read.Path == "" {
 			return fmt.Errorf("resources[%q]: read.method and read.path are required", r.Name)
 		}
-		if r.Kind == "singleton" {
-			if r.Update == nil || r.Update.Method == "" || r.Update.Path == "" {
-				return fmt.Errorf("resources[%q]: singleton resource requires update.method and update.path", r.Name)
-			}
-			if r.SingletonID == "" && r.IDFromParam == "" {
-				return fmt.Errorf("resources[%q]: singleton resource requires singleton_id or id_from_param", r.Name)
-			}
-			if r.Delete == nil || (!r.Delete.ResetAllNull && len(r.Delete.Reset) == 0) {
-				return fmt.Errorf("resources[%q]: singleton resource requires delete.reset_all_null or non-empty delete.reset", r.Name)
-			}
+		if r.Update == nil || r.Update.Method == "" || r.Update.Path == "" {
+			return fmt.Errorf("resources[%q]: singleton resource requires update.method and update.path", r.Name)
+		}
+		if r.SingletonID == "" && r.IDFromParam == "" {
+			return fmt.Errorf("resources[%q]: singleton resource requires singleton_id or id_from_param", r.Name)
+		}
+		if r.Delete == nil || (!r.Delete.ResetAllNull && len(r.Delete.Reset) == 0) {
+			return fmt.Errorf("resources[%q]: singleton resource requires delete.reset_all_null or non-empty delete.reset", r.Name)
 		}
 		if err := validateAttrConfigs("resources["+r.Name+"]", r.Attributes); err != nil {
 			return err
-		}
-		if r.Kind == "crud" {
-			if r.Create == nil || r.Create.Method == "" || r.Create.Path == "" {
-				return fmt.Errorf("resources[%q]: crud resource requires create.method and create.path", r.Name)
-			}
-			if r.Delete == nil || r.Delete.Method == "" || r.Delete.Path == "" {
-				return fmt.Errorf("resources[%q]: crud resource requires delete.method and delete.path", r.Name)
-			}
 		}
 		if seenOutputs[r.Output] {
 			return fmt.Errorf("duplicate output path %q", r.Output)

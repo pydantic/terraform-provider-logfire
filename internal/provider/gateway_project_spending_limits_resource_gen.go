@@ -92,8 +92,8 @@ func (r *GatewayProjectSpendingLimitsResource) Read(ctx context.Context, req res
 	rawResp, err := r.client.OpenAPI().GetProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdGet(ctx, projectId)
 	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
 		ctx, http.MethodGet, "", rawResp, err, 200)
-	err = r.classify(ctx, projectId, http.MethodGet, err)
-	if logclient.IsNotFoundError(err) {
+	err = r.classify(ctx, projectId, http.MethodGet, "/api/v1/gateway/spending-limits/projects/{project_id}/", err)
+	if logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectId, err) {
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -127,8 +127,8 @@ func (r *GatewayProjectSpendingLimitsResource) Delete(ctx context.Context, req r
 	var empty GatewayProjectSpendingLimitsModel
 	rawResp, err := r.client.OpenAPI().UpdateProjectSpendingLimitsV1GatewaySpendingLimitsProjectsProjectIdPatch(ctx, projectId, openapi.GatewaySpendingLimitsPatch{DailyUsd: clearedNullableInt64(empty.DailyUSD), WeeklyUsd: clearedNullableInt64(empty.WeeklyUSD), MonthlyUsd: clearedNullableInt64(empty.MonthlyUSD)})
 	err = logclient.CheckOpenAPIResponse(ctx, http.MethodPatch, "", rawResp, err, 200)
-	err = r.classify(ctx, projectId, http.MethodPatch, err)
-	if err != nil && !logclient.IsNotFoundError(err) {
+	err = r.classify(ctx, projectId, http.MethodPatch, "/api/v1/gateway/spending-limits/projects/{project_id}/", err)
+	if err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, projectId, err) {
 		resp.Diagnostics.AddError("Delete Gateway project spending limits failed", err.Error())
 	}
 }
@@ -158,7 +158,7 @@ func (r *GatewayProjectSpendingLimitsResource) apply(ctx context.Context, plan t
 	})
 	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
 		ctx, http.MethodPatch, "", rawResp, err, 200)
-	err = r.classify(ctx, projectId, http.MethodPatch, err)
+	err = r.classify(ctx, projectId, http.MethodPatch, "/api/v1/gateway/spending-limits/projects/{project_id}/", err)
 	if err != nil {
 		diags.AddError(action+" Gateway project spending limits failed", err.Error())
 		return
@@ -170,10 +170,10 @@ func (r *GatewayProjectSpendingLimitsResource) apply(ctx context.Context, plan t
 	diags.Append(state.Set(ctx, &model)...)
 }
 
-func (r *GatewayProjectSpendingLimitsResource) classify(ctx context.Context, projectID, method string, err error) error {
+func (r *GatewayProjectSpendingLimitsResource) classify(ctx context.Context, projectID, method, route string, err error) error {
 	if logclient.IsNotFoundError(err) &&
 		!projectMissing(ctx, r.client, projectID, err) {
-		return logclient.UnavailableIfMissingRoute(err, method, "/api/v1/gateway/spending-limits/projects/{project_id}/", "", "")
+		return logclient.UnavailableIfMissingRoute(err, method, route, "", "")
 	}
 	return err
 }

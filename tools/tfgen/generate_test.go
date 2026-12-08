@@ -5,11 +5,9 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"go/parser"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -68,6 +66,67 @@ func TestResolveSchemaOpenAPI31(t *testing.T) {
 	if gotEnum.Type != "string" || gotEnum.RefName != "Region" || len(gotEnum.Enum) != 2 || !gotEnum.HasDefault || gotEnum.Default != "us" {
 		t.Fatalf("unexpected resolved enumRef: %+v", gotEnum)
 	}
+
+	roSchema := Schema{Type: "string", ReadOnly: true}
+	gotRO, err := spec.resolveSchema(roSchema)
+	if err != nil {
+		t.Fatalf("resolveSchema(roSchema): %v", err)
+	}
+	if !gotRO.ReadOnly {
+		t.Fatalf("expected ReadOnly=true, got %+v", gotRO)
+	}
+}
+
+func TestWriteOnlyAndReadOnlyRequiredFieldsEmitPointers(t *testing.T) {
+	t.Parallel()
+	// oapi-codegen emits *T for required writeOnly/readOnly fields; verify writeFieldExpr
+	// and readAssignExprWithSchema emit pointer expressions for both scalars and enums.
+	writeSecret := attrPlan{
+		Name:     "api_key",
+		GoField:  "APIKey",
+		Required: true,
+		Schema:   ResolvedSchema{Type: "string", WriteOnly: true, Format: "password"},
+	}
+	gotWrite, err := writeFieldExpr("model", writeSecret, false, true)
+	if err != nil {
+		t.Fatalf("writeFieldExpr(writeOnly): %v", err)
+	}
+	if gotWrite != "model.APIKey.ValueStringPointer()" {
+		t.Fatalf("writeFieldExpr(writeOnly) = %q, want ValueStringPointer()", gotWrite)
+	}
+
+	writeEnum := attrPlan{
+		Name:     "mode",
+		GoField:  "Mode",
+		Required: true,
+		Schema:   ResolvedSchema{Type: "string", WriteOnly: true, RefName: "ModeEnum", Enum: []string{"a", "b"}},
+	}
+	gotWriteEnum, err := writeFieldExpr("model", writeEnum, false, true)
+	if err != nil {
+		t.Fatalf("writeFieldExpr(writeOnly enum): %v", err)
+	}
+	if gotWriteEnum != "optionalEnumPtr[openapi.ModeEnum](model.Mode)" {
+		t.Fatalf("writeFieldExpr(writeOnly enum) = %q, want optionalEnumPtr", gotWriteEnum)
+	}
+
+	gotRead, err := readAssignExprWithSchema(ResolvedSchema{Type: "string", ReadOnly: true}, "created_at", "created_at", true)
+	if err != nil {
+		t.Fatalf("readAssignExprWithSchema(readOnly): %v", err)
+	}
+	if gotRead != "types.StringPointerValue(out.CreatedAt)" {
+		t.Fatalf("readAssignExprWithSchema(readOnly) = %q, want StringPointerValue", gotRead)
+	}
+
+	gotReadEnum, err := readAssignExprWithSchema(
+		ResolvedSchema{Type: "string", ReadOnly: true, RefName: "ModeEnum", Enum: []string{"a", "b"}},
+		"mode", "mode", true,
+	)
+	if err != nil {
+		t.Fatalf("readAssignExprWithSchema(readOnly enum): %v", err)
+	}
+	if gotReadEnum != "optionalEnumValue(out.Mode)" {
+		t.Fatalf("readAssignExprWithSchema(readOnly enum) = %q, want optionalEnumValue", gotReadEnum)
+	}
 }
 
 func TestGenerateRepoManifestDeterministic(t *testing.T) {
@@ -104,6 +163,27 @@ func TestGenerateRepoManifestDeterministic(t *testing.T) {
 		if _, err := parser.ParseFile(fset, first[i].RelPath, first[i].Content, parser.AllErrors); err != nil {
 			t.Fatalf("%s failed Go parse: %v", first[i].RelPath, err)
 		}
+		if first[i].RelPath == "internal/provider/pagerduty_service_data_source_gen.go" {
+			src := string(first[i].Content)
+			if strings.Contains(src, "cmp.Or") {
+				t.Errorf("pagerduty data source should check IsNull/IsUnknown instead of cmp.Or:\n%s", src)
+			}
+			if !strings.Contains(src, "!config.Region.IsNull() && !config.Region.IsUnknown()") {
+				t.Errorf("pagerduty data source missing explicit presence check for defaulted string query param:\n%s", src)
+			}
+		}
+		if first[i].RelPath == "internal/provider/gateway_project_spending_limits_resource_gen.go" {
+			src := string(first[i].Content)
+			for _, want := range []string{
+				"func (r *GatewayProjectSpendingLimitsResource) classify(ctx context.Context, projectID, method, route string, err error) error",
+				"logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectId, err)",
+				"!logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, projectId, err)",
+			} {
+				if !strings.Contains(src, want) {
+					t.Errorf("gateway_project_spending_limits missing %q:\n%s", want, src)
+				}
+			}
+		}
 	}
 	if err := run(
 		filepath.Join("..", "..", "openapi", "api.json"),
@@ -112,184 +192,6 @@ func TestGenerateRepoManifestDeterministic(t *testing.T) {
 		true,
 	); err != nil {
 		t.Fatalf("tfgen -check failed against repo files: %v", err)
-	}
-}
-
-func TestGenerateCRUDResource(t *testing.T) {
-	t.Parallel()
-	minLen := 1
-	maxLen := 64
-	spec := &OpenAPISpec{
-		Paths: map[string]map[string]Operation{
-			"/v1/projects/{project_id}/widgets/": {
-				"post": {
-					OperationID: "create_widget_v1_projects_project_id_widgets_post",
-					Parameters: []Parameter{
-						{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-					},
-					RequestBody: &RequestBody{
-						Required: true,
-						Content: map[string]MediaType{
-							"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetCreate"}},
-						},
-					},
-					Responses: map[string]Response{
-						"201": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetRead"}},
-							},
-						},
-					},
-				},
-			},
-			"/v1/projects/{project_id}/widgets/{widget_id}/": {
-				"get": {
-					OperationID: "get_widget_v1_projects_project_id_widgets_widget_id_get",
-					Parameters: []Parameter{
-						{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-						{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-					},
-					Responses: map[string]Response{
-						"200": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetRead"}},
-							},
-						},
-					},
-				},
-				"patch": {
-					OperationID: "update_widget_v1_projects_project_id_widgets_widget_id_patch",
-					Parameters: []Parameter{
-						{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-						{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-					},
-					RequestBody: &RequestBody{
-						Required: true,
-						Content: map[string]MediaType{
-							"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetUpdate"}},
-						},
-					},
-					Responses: map[string]Response{
-						"200": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetRead"}},
-							},
-						},
-					},
-				},
-				"delete": {
-					OperationID: "delete_widget_v1_projects_project_id_widgets_widget_id_delete",
-					Parameters: []Parameter{
-						{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-						{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
-					},
-					Responses: map[string]Response{
-						"204": {Description: "No Content"},
-					},
-				},
-			},
-		},
-	}
-	spec.Components.Schemas = map[string]Schema{
-		"WidgetCreate": {
-			Type:     "object",
-			Required: []string{"name", "slug"},
-			Properties: map[string]Schema{
-				"name": {Type: "string", MinLength: &minLen, MaxLength: &maxLen},
-				"slug": {Type: "string", MinLength: &minLen},
-				"description": {
-					AnyOf: []Schema{{Type: "string"}, {Type: "null"}},
-				},
-			},
-		},
-		"WidgetUpdate": {
-			Type: "object",
-			Properties: map[string]Schema{
-				"name": {
-					AnyOf: []Schema{{Type: "string", MinLength: &minLen, MaxLength: &maxLen}, {Type: "null"}},
-				},
-				"description": {
-					AnyOf: []Schema{{Type: "string"}, {Type: "null"}},
-				},
-			},
-		},
-		"WidgetRead": {
-			Type:     "object",
-			Required: []string{"id", "project_id", "name", "slug", "created_at", "updated_at"},
-			Properties: map[string]Schema{
-				"id":          {Type: "string"},
-				"project_id":  {Type: "string"},
-				"name":        {Type: "string"},
-				"slug":        {Type: "string"},
-				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
-				"created_at":  {Type: "string"},
-				"updated_at":  {Type: "string"},
-			},
-		},
-	}
-
-	manifest := &Manifest{
-		Version: 1,
-		Resources: []ResourceConfig{
-			{
-				Name:          "widget",
-				Kind:          "crud",
-				TypeName:      "WidgetResource",
-				ModelName:     "WidgetModel",
-				Output:        "internal/provider/widget_resource_gen.go",
-				DisplayName:   "widget",
-				Description:   "Manages a project widget.",
-				ProjectScoped: true,
-				Create:        &OperationRef{Method: "POST", Path: "/v1/projects/{project_id}/widgets/"},
-				Read:          OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
-				Update:        &OperationRef{Method: "PATCH", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
-				Delete:        &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
-				Attributes: map[string]AttributeConfig{
-					"project_id":  {Validator: "lowercase_uuid", Description: "Owning project UUID."},
-					"name":        {Description: "Display name."},
-					"slug":        {Description: "Immutable slug."},
-					"description": {Description: "Optional description."},
-					"created_at":  {Description: "Creation timestamp."},
-					"updated_at":  {Description: "Last modification timestamp."},
-				},
-			},
-		},
-	}
-
-	files, err := generateAll(spec, manifest)
-	if err != nil {
-		t.Fatalf("generateAll CRUD: %v", err)
-	}
-	if len(files) != 1 {
-		t.Fatalf("got %d files, want 1", len(files))
-	}
-	src := string(files[0].Content)
-	if _, err := parser.ParseFile(token.NewFileSet(), files[0].RelPath, files[0].Content, parser.AllErrors); err != nil {
-		t.Fatalf("CRUD generated code failed Go parse: %v\n%s", err, src)
-	}
-	for _, want := range []string{
-		`stringvalidator.LengthBetween(1, 64)`,
-		`stringplanmodifier.RequiresReplace()`,
-		`stringplanmodifier.UseStateForUnknown()`,
-		`projectMissing(ctx, r.client, state.ProjectID.ValueString(), err)`,
-		`optionalNullableString(plan.Name)`,
-		`clearedNullableString(plan.Description)`,
-		`splitImportParts(strings.TrimSpace(req.ID), 2)`,
-		`CreateWidgetV1ProjectsProjectIdWidgetsPost`,
-		`DeleteWidgetV1ProjectsProjectIdWidgetsWidgetIdDelete`,
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("generated CRUD source missing %q", want)
-		}
-	}
-	// Mutable computed fields like updated_at must NOT get UseStateForUnknown.
-	updatedIdx := strings.Index(src, `"updated_at": schema.StringAttribute{`)
-	if updatedIdx < 0 {
-		t.Fatalf("generated CRUD source missing updated_at attribute")
-	}
-	updatedBlock := src[updatedIdx : updatedIdx+220]
-	if strings.Contains(updatedBlock, "UseStateForUnknown") {
-		t.Errorf("mutable computed attribute updated_at unexpectedly received UseStateForUnknown:\n%s", updatedBlock)
 	}
 }
 
@@ -313,161 +215,54 @@ func TestGenerateDriftErrors(t *testing.T) {
 	}
 }
 
-func TestGenerateCRUDOptionalDefaultsSecretsAndRenames(t *testing.T) {
+func TestManifestValidationRejectsUnknownFieldsBadOutputAndInvalidKind(t *testing.T) {
 	t.Parallel()
-	spec := &OpenAPISpec{
-		Paths: map[string]map[string]Operation{
-			"/v1/items/": {
-				"post": {
-					OperationID: "create_item",
-					RequestBody: &RequestBody{
-						Required: true,
-						Content: map[string]MediaType{
-							"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemCreate"}},
-						},
-					},
-					Responses: map[string]Response{
-						"201": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
-							},
-						},
-					},
-				},
-			},
-			"/v1/items/{item_name}/": {
-				"get": {
-					OperationID: "get_item",
-					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
-					Responses: map[string]Response{
-						"200": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
-							},
-						},
-					},
-				},
-				"patch": {
-					OperationID: "patch_item",
-					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
-					RequestBody: &RequestBody{
-						Required: true,
-						Content: map[string]MediaType{
-							"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemPatch"}},
-						},
-					},
-					Responses: map[string]Response{
-						"200": {
-							Content: map[string]MediaType{
-								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
-							},
-						},
-					},
-				},
-				"delete": {
-					OperationID: "delete_item",
-					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
-					Responses:   map[string]Response{"204": {Description: "No Content"}},
-				},
-			},
-		},
+	// Unknown YAML field must fail fast via KnownFields(true).
+	tmp := filepath.Join(t.TempDir(), "typo.yaml")
+	if err := os.WriteFile(tmp, []byte("version: 1\nresources:\n  - name: s\n    kind: singleton\n    sensitve: true\n"), 0o600); err != nil {
+		t.Fatalf("write typo manifest: %v", err)
 	}
-	spec.Components.Schemas = map[string]Schema{
-		"ItemMode": {Type: "string", Enum: []any{"fast", "safe"}},
-		"ItemCreate": {
-			Type:     "object",
-			Required: []string{"item_name", "api_key"},
-			Properties: map[string]Schema{
-				"item_name":    {Type: "string"},
-				"display_name": {Type: "string"},
-				"active":       {Type: "boolean", Default: true},
-				"mode":         {Ref: "#/components/schemas/ItemMode"},
-				"api_key":      {Type: "string", WriteOnly: true, Format: "password"},
-			},
-		},
-		"ItemPatch": {
-			Type: "object",
-			Properties: map[string]Schema{
-				"display_name": {Type: "string"},
-				"active":       {Type: "boolean"},
-				"mode":         {AnyOf: []Schema{{Ref: "#/components/schemas/ItemMode"}, {Type: "null"}}},
-			},
-		},
-		"ItemRead": {
-			Type:     "object",
-			Required: []string{"item_name", "display_name", "active"},
-			Properties: map[string]Schema{
-				"item_name":    {Type: "string"},
-				"display_name": {Type: "string"},
-				"active":       {Type: "boolean"},
-				"mode":         {AnyOf: []Schema{{Ref: "#/components/schemas/ItemMode"}, {Type: "null"}}},
-			},
-		},
+	if _, err := loadManifest(tmp); err == nil || !strings.Contains(err.Error(), "sensitve") {
+		t.Fatalf("expected unknown YAML field error, got %v", err)
 	}
 
-	manifest := &Manifest{
+	mBadOutput := Manifest{
+		Version: 1,
+		DataSources: []DataSourceConfig{
+			{
+				Name:      "d",
+				TypeName:  "D",
+				ModelName: "DM",
+				Output:    "d.go",
+				Read:      OperationRef{Method: "GET", Path: "/v1/d"},
+			},
+		},
+	}
+	if err := mBadOutput.validate(); err == nil || !strings.Contains(err.Error(), "internal/provider/*_gen.go") {
+		t.Fatalf("expected output path validation error, got %v", err)
+	}
+
+	mBadKind := Manifest{
 		Version: 1,
 		Resources: []ResourceConfig{
 			{
-				Name:        "item",
+				Name:        "r",
 				Kind:        "crud",
-				TypeName:    "ItemResource",
-				ModelName:   "ItemModel",
-				Output:      "internal/provider/item_resource_gen.go",
-				DisplayName: "item",
-				Description: "Manages an item.",
-				IDField:     "item_name",
-				Create:      &OperationRef{Method: "POST", Path: "/v1/items/"},
-				Read:        OperationRef{Method: "GET", Path: "/v1/items/{item_name}/"},
-				Update:      &OperationRef{Method: "PATCH", Path: "/v1/items/{item_name}/"},
-				Delete:      &DeleteConfig{Method: "DELETE", Path: "/v1/items/{item_name}/"},
-				Attributes: map[string]AttributeConfig{
-					"item_name": {Description: "Natural key."},
-					"title":     {WriteField: "display_name", ReadField: "display_name", Description: "Renamed display name."},
-					"active":    {Description: "Active flag with default."},
-					"mode":      {Description: "Optional nullable enum."},
-					"api_key":   {Description: "Write-only secret."},
-				},
+				TypeName:    "R",
+				ModelName:   "RM",
+				Output:      "internal/provider/r_gen.go",
+				SingletonID: "x",
+				Read:        OperationRef{Method: "GET", Path: "/v1/r"},
+				Update:      &OperationRef{Method: "PATCH", Path: "/v1/r"},
+				Delete:      &DeleteConfig{ResetAllNull: true},
 			},
 		},
 	}
+	if err := mBadKind.validate(); err == nil || !strings.Contains(err.Error(), `kind must be "singleton"`) {
+		t.Fatalf("expected kind validation error, got %v", err)
+	}
 
-	files, err := generateAll(spec, manifest)
-	if err != nil {
-		t.Fatalf("generateAll: %v", err)
-	}
-	src := string(files[0].Content)
-	if _, err := parser.ParseFile(token.NewFileSet(), files[0].RelPath, files[0].Content, parser.AllErrors); err != nil {
-		t.Fatalf("generated code failed Go parse: %v\n%s", err, src)
-	}
-	for _, want := range []string{
-		`"item_name": schema.StringAttribute{`,
-		`booldefault.StaticBool(true)`,
-		`plan.Active.ValueBoolPointer()`,
-		`plan.Title.ValueStringPointer()`,
-		`optionalEnumPtr[openapi.ItemMode](plan.Mode)`,
-		`clearedNullableEnum[openapi.ItemMode](plan.Mode)`,
-		`logclient.WithRedactedSecrets(ctx, plan.APIKey.ValueStringPointer())`,
-		`GetItem(ctx, state.ID.ValueString())`,
-		`PatchItem(ctx, state.ID.ValueString(),`,
-		`DeleteItem(ctx, state.ID.ValueString())`,
-		`Sensitive:`,
-	} {
-		if !strings.Contains(src, want) {
-			t.Errorf("generated source missing %q\n%s", want, src)
-		}
-	}
-	if strings.Contains(src, "new(plan.") {
-		t.Errorf("generated source must not wrap optional scalar in new(plan...):\n%s", src)
-	}
-	if strings.Contains(src, `"display_name":`) {
-		t.Errorf("renamed wire field display_name must not emit phantom attribute:\n%s", src)
-	}
-}
-
-func TestManifestValidationRejectsMissingSingletonDeleteAndBadValidator(t *testing.T) {
-	t.Parallel()
-	m1 := Manifest{
+	mMissingDelete := Manifest{
 		Version: 1,
 		Resources: []ResourceConfig{
 			{
@@ -475,31 +270,31 @@ func TestManifestValidationRejectsMissingSingletonDeleteAndBadValidator(t *testi
 				Kind:        "singleton",
 				TypeName:    "S",
 				ModelName:   "SM",
-				Output:      "a.go",
+				Output:      "internal/provider/s_gen.go",
 				SingletonID: "organization",
 				Read:        OperationRef{Method: "GET", Path: "/v1/a"},
 				Update:      &OperationRef{Method: "PATCH", Path: "/v1/a"},
 			},
 		},
 	}
-	if err := m1.validate(); err == nil || !strings.Contains(err.Error(), "delete") {
+	if err := mMissingDelete.validate(); err == nil || !strings.Contains(err.Error(), "delete") {
 		t.Fatalf("expected singleton delete validation error, got %v", err)
 	}
 
-	m2 := Manifest{
+	mBadValidator := Manifest{
 		Version: 1,
 		DataSources: []DataSourceConfig{
 			{
 				Name:       "d",
 				TypeName:   "D",
 				ModelName:  "DM",
-				Output:     "d.go",
+				Output:     "internal/provider/d_gen.go",
 				Read:       OperationRef{Method: "GET", Path: "/v1/d"},
 				Attributes: map[string]AttributeConfig{"x": {Validator: "typo_validator"}},
 			},
 		},
 	}
-	if err := m2.validate(); err == nil || !strings.Contains(err.Error(), "unsupported validator") {
+	if err := mBadValidator.validate(); err == nil || !strings.Contains(err.Error(), "unsupported validator") {
 		t.Fatalf("expected bad validator error, got %v", err)
 	}
 }
@@ -520,92 +315,5 @@ func TestOrderedKeysDeterministic(t *testing.T) {
 	}
 	if strings.Join(first, ",") != "alpha,mid,zeta" {
 		t.Fatalf("orderedKeys = %v, want [alpha mid zeta]", first)
-	}
-}
-
-// TestGenerateCRUDCompilesAgainstProvider type-checks a generated kind: crud resource
-// (with sensitive secret redaction, enums, nullable fields, and optional defaults)
-// against the real internal/provider and internal/client/openapi packages using
-// `go build -overlay`, catching Go type mismatches (such as WithRedactedSecrets `*string`)
-// that syntax-only parsing misses.
-func TestGenerateCRUDCompilesAgainstProvider(t *testing.T) {
-	t.Parallel()
-	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	spec, err := loadOpenAPISpec(filepath.Join(repoRoot, "openapi", "api.json"))
-	if err != nil {
-		t.Fatalf("loadOpenAPISpec: %v", err)
-	}
-	manifest := &Manifest{
-		Version: 1,
-		Resources: []ResourceConfig{
-			{
-				Name:        "tfgen_compile_probe_project",
-				Kind:        "crud",
-				TypeName:    "TFGenCompileProbeProjectResource",
-				ModelName:   "TFGenCompileProbeProjectModel",
-				Output:      "internal/provider/tfgen_compile_probe_project_gen.go",
-				DisplayName: "compile probe project",
-				Description: "Compile-time probe for kind: crud with enums, defaults, nullable PUT fields, and secret redaction.",
-				Create:      &OperationRef{Method: "POST", Path: "/v1/projects/"},
-				Read:        OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/"},
-				Update:      &OperationRef{Method: "PUT", Path: "/v1/projects/{project_id}/"},
-				Delete:      &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/"},
-				Attributes: map[string]AttributeConfig{
-					"description": {Sensitive: true},
-				},
-			},
-			{
-				Name:          "tfgen_compile_probe_frontend_app",
-				Kind:          "crud",
-				TypeName:      "TFGenCompileProbeFrontendAppResource",
-				ModelName:     "TFGenCompileProbeFrontendAppModel",
-				Output:        "internal/provider/tfgen_compile_probe_frontend_app_gen.go",
-				DisplayName:   "compile probe frontend app",
-				Description:   "Compile-time probe for project_scoped: true kind: crud with classify() and write-only create input.",
-				ProjectScoped: true,
-				Create:        &OperationRef{Method: "POST", Path: "/v1/projects/{project_id}/frontend-applications/"},
-				Read:          OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/frontend-applications/{application_id}/"},
-				Delete:        &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/frontend-applications/{application_id}/"},
-			},
-		},
-	}
-	files, err := generateAll(spec, manifest)
-	if err != nil {
-		t.Fatalf("generateAll compile probe: %v", err)
-	}
-	if !strings.Contains(string(files[0].Content), "logclient.WithRedactedSecrets(ctx, plan.Description.ValueStringPointer())") {
-		t.Fatalf("expected WithRedactedSecrets(*string) call in generated CRUD probe:\n%s", string(files[0].Content))
-	}
-	if !strings.Contains(string(files[1].Content), "func (r *TFGenCompileProbeFrontendAppResource) classify(") {
-		t.Fatalf("expected classify() method on project_scoped CRUD probe:\n%s", string(files[1].Content))
-	}
-
-	tmpDir := t.TempDir()
-	replaceMap := map[string]string{}
-	for _, f := range files {
-		genFile := filepath.Join(tmpDir, filepath.Base(f.RelPath))
-		if err := os.WriteFile(genFile, f.Content, 0o600); err != nil {
-			t.Fatalf("write generated probe %s: %v", f.RelPath, err)
-		}
-		replaceMap[filepath.Join(repoRoot, filepath.FromSlash(f.RelPath))] = genFile
-	}
-	overlayPath := filepath.Join(tmpDir, "overlay.json")
-	overlay := map[string]any{"Replace": replaceMap}
-	overlayBytes, err := json.Marshal(overlay)
-	if err != nil {
-		t.Fatalf("marshal overlay: %v", err)
-	}
-	if err := os.WriteFile(overlayPath, overlayBytes, 0o600); err != nil {
-		t.Fatalf("write overlay: %v", err)
-	}
-
-	cmd := exec.Command("go", "build", "-overlay="+overlayPath, "./internal/provider")
-	cmd.Dir = repoRoot
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("generated CRUD probes failed Go compile check: %v\n%s\n--- probe 0 ---\n%s\n--- probe 1 ---\n%s",
-			err, string(out), string(files[0].Content), string(files[1].Content))
 	}
 }

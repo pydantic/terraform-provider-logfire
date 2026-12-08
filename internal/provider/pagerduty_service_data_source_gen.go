@@ -6,7 +6,6 @@
 package provider
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 
@@ -83,7 +82,10 @@ func (d *PagerDutyServiceDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	region := cmp.Or(config.Region.ValueString(), "us")
+	region := "us"
+	if !config.Region.IsNull() && !config.Region.IsUnknown() {
+		region = config.Region.ValueString()
+	}
 	regionEnum := openapi.PagerdutyRegion(region)
 	params := &openapi.GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGetParams{
 		AccountSubdomain: config.AccountSubdomain.ValueString(),

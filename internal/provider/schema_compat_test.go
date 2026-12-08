@@ -146,7 +146,7 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 				Attributes: map[string]attrLockEntry{
 					"id":          {Kind: "string", Computed: true},
 					"name":        {Kind: "string", Optional: true},
-					"req_only":    {Kind: "string", Optional: true, Computed: true}, // Required -> Optional+Computed is additive
+					"req_only":    {Kind: "string", Optional: true, Computed: true, DefaultDesc: "value defaults to foo"}, // Required -> Optional+Computed with default is additive
 					"plain":       {Kind: "string", Optional: true},
 					"mutable":     {Kind: "string", Optional: true},
 					"dur":         {Kind: "string", Optional: true, CustomType: "provider.alertDurationType"},
@@ -170,22 +170,22 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 			"logfire_example": {
 				Attributes: map[string]attrLockEntry{
 					"id":       {Kind: "string", Computed: true},
-					"name":     {Kind: "string", Required: true},                        // tightened Optional -> Required
-					"req_only": {Kind: "string", Computed: true},                        // Required -> Computed-only
-					"plain":    {Kind: "string", Optional: true, Sensitive: true},       // Sensitive false -> true
-					"mutable":  {Kind: "string", Optional: true, RequiresReplace: true}, // added RequiresReplace
-					"dur":      {Kind: "string", Optional: true, CustomType: ""},        // dropped CustomType
-					"secret":   {Kind: "string", Optional: true, Sensitive: false},      // Sensitive true -> false
-					"count":    {Kind: "string", Optional: true},                        // type change int64 -> string
-					"new_req":  {Kind: "string", Required: true},                        // new Required attribute
+					"name":     {Kind: "string", Required: true},                                     // tightened Optional -> Required
+					"req_only": {Kind: "string", Computed: true},                                     // Required -> Computed-only
+					"plain":    {Kind: "string", Optional: true, Sensitive: true},                    // Sensitive false -> true
+					"mutable":  {Kind: "string", Optional: true, RequiresReplace: true},              // added RequiresReplace
+					"dur":      {Kind: "string", Optional: true, CustomType: ""},                     // dropped CustomType
+					"secret":   {Kind: "string", Optional: true, Sensitive: false},                   // Sensitive true -> false
+					"count":    {Kind: "string", Optional: true, DefaultDesc: "value defaults to 1"}, // type change + default added on existing Optional
+					"new_req":  {Kind: "string", Required: true},                                     // new Required attribute
 				},
 			},
 		},
 		DataSources: map[string]schemaLockEntry{},
 	}
 	breaking, _ = diffProviderSchemaLock(base, broken)
-	if len(breaking) < 8 {
-		t.Fatalf("expected >=8 breaking findings, got %d: %v", len(breaking), breaking)
+	if len(breaking) < 9 {
+		t.Fatalf("expected >=9 breaking findings, got %d: %v", len(breaking), breaking)
 	}
 }
 
@@ -650,10 +650,10 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 			*additive = append(*additive, fmt.Sprintf("%s dropped RequiresReplace", full))
 		}
 		if w.DefaultDesc != g.DefaultDesc {
-			if w.DefaultDesc != "" {
-				*breaking = append(*breaking, fmt.Sprintf("%s default changed %q -> %q", full, w.DefaultDesc, g.DefaultDesc))
+			if w.DefaultDesc == "" && w.Required && !g.Required {
+				*additive = append(*additive, fmt.Sprintf("%s added default %q while relaxing from Required", full, g.DefaultDesc))
 			} else {
-				*additive = append(*additive, fmt.Sprintf("%s added default %q", full, g.DefaultDesc))
+				*breaking = append(*breaking, fmt.Sprintf("%s default changed %q -> %q", full, w.DefaultDesc, g.DefaultDesc))
 			}
 		}
 		diffAttrMap(full, w.Attributes, g.Attributes, breaking, additive)

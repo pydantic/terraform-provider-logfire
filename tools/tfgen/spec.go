@@ -65,6 +65,7 @@ type Schema struct {
 	Description      string            `json:"description"`
 	Default          any               `json:"default"`
 	WriteOnly        bool              `json:"writeOnly"`
+	ReadOnly         bool              `json:"readOnly"`
 	Const            any               `json:"const"`
 	Enum             []any             `json:"enum"`
 	MinLength        *int              `json:"minLength"`
@@ -86,6 +87,7 @@ type ResolvedSchema struct {
 	Format           string
 	Nullable         bool
 	WriteOnly        bool
+	ReadOnly         bool
 	RefName          string
 	InlineEnumGoType string
 	Enum             []string
@@ -207,6 +209,7 @@ func (rs ResolvedSchema) enumGoType() string {
 func mergeOuterConstraints(inner *ResolvedSchema, outer ResolvedSchema) {
 	inner.Nullable = inner.Nullable || outer.Nullable
 	inner.WriteOnly = inner.WriteOnly || outer.WriteOnly
+	inner.ReadOnly = inner.ReadOnly || outer.ReadOnly
 	if outer.HasDefault {
 		inner.Default = outer.Default
 		inner.HasDefault = true
@@ -246,6 +249,7 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 		Default:          sc.Default,
 		HasDefault:       sc.Default != nil,
 		WriteOnly:        sc.WriteOnly,
+		ReadOnly:         sc.ReadOnly,
 		MinLength:        sc.MinLength,
 		MaxLength:        sc.MaxLength,
 		Minimum:          sc.Minimum,
