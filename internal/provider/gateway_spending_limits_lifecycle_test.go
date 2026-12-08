@@ -31,10 +31,11 @@ const (
 
 type spendingLimitsAPI struct {
 	sync.Mutex
-	limits        map[string]fakeSpendingLimits
-	requests      map[string]int
-	projectDenied bool
-	routesMissing bool
+	limits         map[string]fakeSpendingLimits
+	requests       map[string]int
+	projectDenied  bool
+	projectDeleted bool
+	routesMissing  bool
 }
 
 // newSpendingLimitsAPI mimics the public spending limits API, where a PATCH changes only the windows it names.
@@ -57,6 +58,11 @@ func newSpendingLimitsAPI(t *testing.T) (*httptest.Server, *spendingLimitsAPI) {
 		if api.projectDenied && (projectLookup || r.URL.Path == spendingLimitsProjectURL) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"detail":"You do not have permission to access this project"}`))
+			return
+		}
+		if api.projectDeleted && (projectLookup || r.URL.Path == spendingLimitsProjectURL) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
 			return
 		}
 		if projectLookup {
@@ -221,6 +227,30 @@ func TestLifecycleGatewayProjectSpendingLimitsProjectUnavailable(t *testing.T) {
 	defer api.Unlock()
 	if got := api.requests["PATCH "+spendingLimitsProjectURL]; got != 2 {
 		t.Errorf("PATCH requests = %d, want 2 (create and destroy)", got)
+	}
+}
+
+func TestLifecycleGatewayProjectSpendingLimitsProjectDeleted(t *testing.T) {
+	t.Parallel()
+	server, api := newSpendingLimitsAPI(t)
+	config := lifecycleConfig(server.URL, "gateway_project_spending_limits", projectLimitsBody("monthly_usd = 10"))
+	runUnitTest(t,
+		resource.TestStep{Config: config},
+		resource.TestStep{
+			PreConfig: func() {
+				api.Lock()
+				defer api.Unlock()
+				api.projectDeleted = true
+			},
+			Config:             config,
+			PlanOnly:           true,
+			ExpectNonEmptyPlan: true,
+		},
+	)
+	api.Lock()
+	defer api.Unlock()
+	if api.requests["GET /api/v1/projects/"+spendingLimitsProjectID+"/"] == 0 {
+		t.Errorf("expected Read to probe project existence after 404")
 	}
 }
 

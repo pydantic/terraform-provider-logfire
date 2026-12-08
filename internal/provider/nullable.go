@@ -99,6 +99,13 @@ func optionalNullableFloat64(v types.Float64) nullable.Nullable[float64] {
 	return nullable.NewNullableWithValue(v.ValueFloat64())
 }
 
+func clearedNullableFloat64(v types.Float64) nullable.Nullable[float64] {
+	if v.IsNull() || v.IsUnknown() {
+		return nullable.NewNullNullable[float64]()
+	}
+	return nullable.NewNullableWithValue(v.ValueFloat64())
+}
+
 func optionalNullableBool(v types.Bool) nullable.Nullable[bool] {
 	if v.IsNull() || v.IsUnknown() {
 		return nil
@@ -118,4 +125,26 @@ func optionalNullableEnum[T ~string](v types.String) nullable.Nullable[T] {
 		return nil
 	}
 	return nullable.NewNullableWithValue(T(v.ValueString()))
+}
+
+func clearedNullableEnum[T ~string](v types.String) nullable.Nullable[T] {
+	if v.IsNull() || v.IsUnknown() {
+		return nullable.NewNullNullable[T]()
+	}
+	return nullable.NewNullableWithValue(T(v.ValueString()))
+}
+
+func optionalEnumPtr[T ~string](v types.String) *T {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	val := T(v.ValueString())
+	return &val
+}
+
+func optionalEnumValue[T ~string](p *T) types.String {
+	if p == nil {
+		return types.StringNull()
+	}
+	return types.StringValue(string(*p))
 }
