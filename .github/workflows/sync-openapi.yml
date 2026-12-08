@@ -118,13 +118,15 @@ jobs:
           echo "base_release_tag=$(git show origin/main:openapi/source.json | jq -r '.release_tag // empty')" >> "$GITHUB_OUTPUT"
           echo "release_tag=$(jq -r .release_tag openapi/source.json)" >> "$GITHUB_OUTPUT"
 
-      - name: Regenerate OpenAPI client
+      - name: Regenerate OpenAPI client and resources
         id: generate
         if: steps.changes.outputs.changed == 'true'
         continue-on-error: true
         run: |
           set +e
-          make generate-openapi > /tmp/openapi-generate.log 2>&1
+          {
+            make generate-openapi && make generate-resources
+          } > /tmp/openapi-generate.log 2>&1
           STATUS=$?
           cat /tmp/openapi-generate.log
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
@@ -177,18 +179,18 @@ jobs:
           git checkout -B "$BRANCH"
           git add openapi/api.json openapi/source.json internal/client/openapi/route_versions.json
           if [[ "$GENERATE_STATUS" == "0" ]]; then
-            git add internal/client/openapi/client.gen.go
+            git add internal/client/openapi/client.gen.go 'internal/provider/*_gen.go'
           else
-            git checkout -- internal/client/openapi/client.gen.go
+            git checkout -- internal/client/openapi/client.gen.go 'internal/provider/*_gen.go'
           fi
           git commit -m "chore(openapi): sync public API schema to ${RELEASE_TAG}"
           git push --force-with-lease origin "$BRANCH"
 
           TITLE="chore(openapi): sync public API schema to ${RELEASE_TAG}"
           if [[ "$GENERATE_STATUS" != "0" ]]; then
-            CHECK_SUMMARY="❌ \`make generate-openapi\` failed against the updated schema (\`internal/client/openapi/client.gen.go\` was not updated) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+            CHECK_SUMMARY="❌ \`make generate-openapi && make generate-resources\` failed against the updated schema (\`client.gen.go\` and generated resources were not updated) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           elif [[ "$VERIFY_STATUS" == "0" ]]; then
-            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`go test ./internal/client -run '^TestOpenAPI'\`, and \`go build ./...\` passed against the updated schema."
+            CHECK_SUMMARY="✅ \`make generate-openapi && make generate-resources\`, \`go test ./internal/client -run '^TestOpenAPI'\`, and \`go build ./...\` passed against the updated schema."
           else
             CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI' && go build ./...\` detected client/provider drift or newly added GA routes — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           fi

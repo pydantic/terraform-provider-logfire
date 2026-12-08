@@ -17,6 +17,9 @@ import (
 // Generate OpenAPI client and DTOs from the pinned public schema.
 //go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen -config ../internal/client/openapi/oapi-codegen.yaml ../openapi/api.json
 
+// Generate opted-in Terraform data sources and resources from the pinned OpenAPI schema and manifest.
+//go:generate go run ./tfgen -spec ../openapi/api.json -config ../openapi/resources.yaml -repo-root ..
+
 // Format Terraform code for use in documentation.
 //go:generate terraform fmt -recursive ../examples/
 
