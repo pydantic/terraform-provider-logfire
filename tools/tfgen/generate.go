@@ -1788,6 +1788,10 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			}
 		}
 		if len(missingComputed) > 0 {
+			// Persist the created resource before the fallible follow-up Read so a transient GET
+			// failure never orphans the remote resource in Terraform state.
+			b.WriteString("\tresp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)\n")
+			b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
 			followArgs := buildItemCallArgs(readOp, allAttrs, "plan")
 			fmt.Fprintf(&b, "\treadRaw, readErr := r.client.OpenAPI().%s(%s)\n", oapiGoName(readOp.OperationID), strings.Join(followArgs, ", "))
 			fmt.Fprintf(&b, "\treadOut, readErr := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, readRaw, readErr, %d)\n",
@@ -1895,6 +1899,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			b.WriteString("\tplan.refresh(out)\n")
 		} else {
 			fmt.Fprintf(&b, "\tplan.ID = types.StringValue(out.%s)\n", oapiGoName(idField))
+			var missingMutableComputed []attrPlan
 			for _, a := range allAttrs {
 				if prop, ok := updateRespSchema.Properties[a.ReadField]; ok && a.ReadField != "" {
 					us, err := spec.resolvePropertySchema(updateRespName, a.ReadField, prop)
@@ -1908,6 +1913,28 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 					fmt.Fprintf(&b, "\tplan.%s = %s\n", a.GoField, expr)
 				} else if a.Computed {
 					fmt.Fprintf(&b, "\tplan.%s = state.%s\n", a.GoField, a.GoField)
+					if a.HasRead && !a.UseState {
+						missingMutableComputed = append(missingMutableComputed, a)
+					}
+				}
+			}
+			if len(missingMutableComputed) > 0 {
+				b.WriteString("\tresp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)\n")
+				b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
+				followArgs := buildItemCallArgs(readOp, allAttrs, "plan")
+				fmt.Fprintf(&b, "\treadRaw, readErr := r.client.OpenAPI().%s(%s)\n", oapiGoName(readOp.OperationID), strings.Join(followArgs, ", "))
+				fmt.Fprintf(&b, "\treadOut, readErr := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, readRaw, readErr, %d)\n",
+					oapiGoName(readRespName), readHTTP, readDecodeRoute, readStatus)
+				b.WriteString("\tif readErr != nil {\n")
+				fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, readErr.Error())\n", "Read "+cfg.DisplayName+" after Update failed")
+				b.WriteString("\t\treturn\n\t}\n")
+				for _, a := range missingMutableComputed {
+					expr, err := readAssignExpr(a)
+					if err != nil {
+						return nil, err
+					}
+					expr = strings.ReplaceAll(expr, "out.", "readOut.")
+					fmt.Fprintf(&b, "\tplan.%s = %s\n", a.GoField, expr)
 				}
 			}
 		}
@@ -1938,6 +1965,17 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Delete "+cfg.DisplayName+" failed")
 	b.WriteString("\t}\n}\n\n")
 
+	idAttrName := ""
+	if idField != "id" {
+		idAttrName = idField
+		for _, a := range allAttrs {
+			if a.ReadField == idField || a.WriteField == idField || a.Name == idField {
+				idAttrName = a.Name
+				break
+			}
+		}
+	}
+
 	// ImportState
 	exampleRes := cfg.Import.ExampleResource
 	if exampleRes == "" {
@@ -1959,8 +1997,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		}
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"project_id\"), parts[0])...)\n")
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), parts[1])...)\n")
-		if idField != "id" {
-			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), parts[1])...)\n", idField)
+		if idAttrName != "" {
+			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), parts[1])...)\n", idAttrName)
 		}
 	} else {
 		b.WriteString("\tid := strings.TrimSpace(req.ID)\n")
@@ -1969,8 +2007,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			fmt.Sprintf(`Expected the resource ID. Example: terraform import logfire_%s.%s "resource-id"`, cfg.Name, exampleRes))
 		b.WriteString("\t\treturn\n\t}\n")
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), id)...)\n")
-		if idField != "id" {
-			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), id)...)\n", idField)
+		if idAttrName != "" {
+			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), id)...)\n", idAttrName)
 		}
 	}
 	b.WriteString("}\n")
