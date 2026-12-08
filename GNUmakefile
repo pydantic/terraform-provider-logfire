@@ -8,6 +8,7 @@ install: build
 
 lint:
 	golangci-lint run
+	cd tools && golangci-lint run ./...
 
 generate:
 	cd tools; go generate ./...
@@ -23,6 +24,7 @@ fmt:
 
 test:
 	go test -v -cover -timeout=5m -parallel=10 ./...
+	cd tools && go test -v ./...
 
 test-e2e:
 	TF_ACC= go test -v -count=1 -timeout=5m -run '^TestLifecycle' ./internal/provider/

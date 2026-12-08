@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
+	"math"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,9 +66,68 @@ type attrPlan struct {
 	Sensitive   bool
 	Immutable   bool
 	UseState    bool
+	ClearOnNull *bool
 	ParamIn     string // "path", "query", or ""
 	Description string
 	Validator   string
+}
+
+func looksLikeSecretAttr(name string) bool {
+	switch name {
+	case "token", "api_key", "secret", "password", "auth_key", "routing_key", "bearer_token", "private_key":
+		return true
+	}
+	for _, suffix := range []string{
+		"_token", "_secret", "_password", "_api_key", "_private_key",
+		"_auth_key", "_routing_key", "_access_key", "_signing_key",
+		"_credential", "_credentials",
+	} {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isSensitiveAttr(name string, ac AttributeConfig, sc ResolvedSchema) bool {
+	return ac.Sensitive || sc.WriteOnly || sc.Format == "password" || looksLikeSecretAttr(name)
+}
+
+func claimedWireFields(attrs map[string]AttributeConfig) (writeClaimed, readClaimed map[string]bool) {
+	writeClaimed = map[string]bool{}
+	readClaimed = map[string]bool{}
+	for name, ac := range attrs {
+		if ac.WriteField != "" && ac.WriteField != name {
+			writeClaimed[ac.WriteField] = true
+		}
+		if ac.ReadField != "" && ac.ReadField != name {
+			readClaimed[ac.ReadField] = true
+		}
+	}
+	return writeClaimed, readClaimed
+}
+
+func shouldClearNulls(a attrPlan, method string) bool {
+	if a.ClearOnNull != nil {
+		return *a.ClearOnNull
+	}
+	if strings.EqualFold(method, http.MethodPut) {
+		return true
+	}
+	return a.HasRead && a.ReadSchema.Nullable
+}
+
+func emitSecretRedaction(b *bytes.Buffer, modelVar string, attrs []attrPlan) {
+	var exprs []string
+	for _, a := range attrs {
+		if a.Sensitive && a.Schema.Type == "string" {
+			exprs = append(exprs, fmt.Sprintf("%s.%s.ValueString()", modelVar, a.GoField))
+		}
+	}
+	if len(exprs) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "\tctx = logclient.WithRedactedSecrets(ctx, %s)\n", strings.Join(exprs, ", "))
 }
 
 func tfTypeName(apiType string) (string, error) {
@@ -119,14 +180,82 @@ func httpMethodConst(method string) (string, error) {
 type validatorSpec struct {
 	ImportAlias string
 	ImportPath  string
+	NeedsRegexp bool
 	Iface       string
 	Exprs       []string
+}
+
+type defaultSpec struct {
+	ImportPath string
+	Expr       string
+}
+
+func buildResourceDefault(a attrPlan) (*defaultSpec, error) {
+	if a.Required || !a.Schema.HasDefault {
+		return nil, nil
+	}
+	switch a.Schema.Type {
+	case "string":
+		s, ok := a.Schema.Default.(string)
+		if !ok {
+			return nil, fmt.Errorf("attribute %q: expected string default, got %T", a.Name, a.Schema.Default)
+		}
+		return &defaultSpec{
+			ImportPath: "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault",
+			Expr:       fmt.Sprintf("stringdefault.StaticString(%q)", s),
+		}, nil
+	case "boolean":
+		v, ok := a.Schema.Default.(bool)
+		if !ok {
+			return nil, fmt.Errorf("attribute %q: expected bool default, got %T", a.Name, a.Schema.Default)
+		}
+		return &defaultSpec{
+			ImportPath: "github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault",
+			Expr:       fmt.Sprintf("booldefault.StaticBool(%t)", v),
+		}, nil
+	case "integer":
+		var v int64
+		switch n := a.Schema.Default.(type) {
+		case float64:
+			v = int64(n)
+		case int64:
+			v = n
+		case int:
+			v = int64(n)
+		default:
+			return nil, fmt.Errorf("attribute %q: expected integer default, got %T", a.Name, a.Schema.Default)
+		}
+		return &defaultSpec{
+			ImportPath: "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default",
+			Expr:       fmt.Sprintf("int64default.StaticInt64(%d)", v),
+		}, nil
+	case "number":
+		var v float64
+		switch n := a.Schema.Default.(type) {
+		case float64:
+			v = n
+		case int64:
+			v = float64(n)
+		case int:
+			v = float64(n)
+		default:
+			return nil, fmt.Errorf("attribute %q: expected numeric default, got %T", a.Name, a.Schema.Default)
+		}
+		return &defaultSpec{
+			ImportPath: "github.com/hashicorp/terraform-plugin-framework/resource/schema/float64default",
+			Expr:       fmt.Sprintf("float64default.StaticFloat64(%s)", strconv.FormatFloat(v, 'g', -1, 64)),
+		}, nil
+	default:
+		return nil, nil
+	}
 }
 
 func buildValidators(a attrPlan) *validatorSpec {
 	switch a.Schema.Type {
 	case "string":
 		var exprs []string
+		needsRegexp := false
+		hasCustomMinLen := false
 		switch a.Validator {
 		case "lowercase_uuid":
 			msg := "must be a lowercase UUID"
@@ -136,20 +265,30 @@ func buildValidators(a attrPlan) *validatorSpec {
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.RegexMatches(lowercaseUUIDPattern, %q)", msg))
 		case "non_empty":
 			exprs = append(exprs, "stringvalidator.LengthAtLeast(1)")
-		default:
-			if len(a.Schema.Enum) > 0 {
-				quoted := make([]string, len(a.Schema.Enum))
-				for i, v := range a.Schema.Enum {
-					quoted[i] = strconv.Quote(v)
-				}
-				exprs = append(exprs, fmt.Sprintf("stringvalidator.OneOf(%s)", strings.Join(quoted, ", ")))
+			hasCustomMinLen = true
+		}
+		if len(a.Schema.Enum) > 0 {
+			quoted := make([]string, len(a.Schema.Enum))
+			for i, v := range a.Schema.Enum {
+				quoted[i] = strconv.Quote(v)
 			}
-			if a.Schema.MinLength != nil && a.Schema.MaxLength != nil {
-				exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthBetween(%d, %d)", *a.Schema.MinLength, *a.Schema.MaxLength))
-			} else if a.Schema.MinLength != nil {
-				exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtLeast(%d)", *a.Schema.MinLength))
-			} else if a.Schema.MaxLength != nil {
-				exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtMost(%d)", *a.Schema.MaxLength))
+			exprs = append(exprs, fmt.Sprintf("stringvalidator.OneOf(%s)", strings.Join(quoted, ", ")))
+		}
+		minLen := a.Schema.MinLength
+		if hasCustomMinLen && minLen != nil && *minLen <= 1 {
+			minLen = nil
+		}
+		if minLen != nil && a.Schema.MaxLength != nil {
+			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthBetween(%d, %d)", *minLen, *a.Schema.MaxLength))
+		} else if minLen != nil {
+			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtLeast(%d)", *minLen))
+		} else if a.Schema.MaxLength != nil {
+			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtMost(%d)", *a.Schema.MaxLength))
+		}
+		if a.Schema.Pattern != "" && a.Validator != "lowercase_uuid" {
+			if _, err := regexp.Compile(a.Schema.Pattern); err == nil {
+				needsRegexp = true
+				exprs = append(exprs, fmt.Sprintf("stringvalidator.RegexMatches(regexp.MustCompile(%q), %q)", a.Schema.Pattern, "must match pattern "+a.Schema.Pattern))
 			}
 		}
 		if len(exprs) == 0 {
@@ -158,17 +297,39 @@ func buildValidators(a attrPlan) *validatorSpec {
 		return &validatorSpec{
 			ImportAlias: "stringvalidator",
 			ImportPath:  "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator",
+			NeedsRegexp: needsRegexp,
 			Iface:       "[]validator.String",
 			Exprs:       exprs,
 		}
 	case "integer":
+		var minBound, maxBound *int64
+		if a.Schema.Minimum != nil {
+			v := int64(math.Ceil(*a.Schema.Minimum))
+			minBound = &v
+		}
+		if a.Schema.ExclusiveMinimum != nil {
+			v := int64(math.Floor(*a.Schema.ExclusiveMinimum)) + 1
+			if minBound == nil || v > *minBound {
+				minBound = &v
+			}
+		}
+		if a.Schema.Maximum != nil {
+			v := int64(math.Floor(*a.Schema.Maximum))
+			maxBound = &v
+		}
+		if a.Schema.ExclusiveMaximum != nil {
+			v := int64(math.Ceil(*a.Schema.ExclusiveMaximum)) - 1
+			if maxBound == nil || v < *maxBound {
+				maxBound = &v
+			}
+		}
 		var exprs []string
-		if a.Schema.Minimum != nil && a.Schema.Maximum != nil {
-			exprs = append(exprs, fmt.Sprintf("int64validator.Between(%d, %d)", *a.Schema.Minimum, *a.Schema.Maximum))
-		} else if a.Schema.Minimum != nil {
-			exprs = append(exprs, fmt.Sprintf("int64validator.AtLeast(%d)", *a.Schema.Minimum))
-		} else if a.Schema.Maximum != nil {
-			exprs = append(exprs, fmt.Sprintf("int64validator.AtMost(%d)", *a.Schema.Maximum))
+		if minBound != nil && maxBound != nil {
+			exprs = append(exprs, fmt.Sprintf("int64validator.Between(%d, %d)", *minBound, *maxBound))
+		} else if minBound != nil {
+			exprs = append(exprs, fmt.Sprintf("int64validator.AtLeast(%d)", *minBound))
+		} else if maxBound != nil {
+			exprs = append(exprs, fmt.Sprintf("int64validator.AtMost(%d)", *maxBound))
 		}
 		if len(exprs) == 0 {
 			return nil
@@ -177,6 +338,26 @@ func buildValidators(a attrPlan) *validatorSpec {
 			ImportAlias: "int64validator",
 			ImportPath:  "github.com/hashicorp/terraform-plugin-framework-validators/int64validator",
 			Iface:       "[]validator.Int64",
+			Exprs:       exprs,
+		}
+	case "number":
+		var exprs []string
+		if a.Schema.Minimum != nil && a.Schema.Maximum != nil {
+			exprs = append(exprs, fmt.Sprintf("float64validator.Between(%s, %s)",
+				strconv.FormatFloat(*a.Schema.Minimum, 'g', -1, 64),
+				strconv.FormatFloat(*a.Schema.Maximum, 'g', -1, 64)))
+		} else if a.Schema.Minimum != nil {
+			exprs = append(exprs, fmt.Sprintf("float64validator.AtLeast(%s)", strconv.FormatFloat(*a.Schema.Minimum, 'g', -1, 64)))
+		} else if a.Schema.Maximum != nil {
+			exprs = append(exprs, fmt.Sprintf("float64validator.AtMost(%s)", strconv.FormatFloat(*a.Schema.Maximum, 'g', -1, 64)))
+		}
+		if len(exprs) == 0 {
+			return nil
+		}
+		return &validatorSpec{
+			ImportAlias: "float64validator",
+			ImportPath:  "github.com/hashicorp/terraform-plugin-framework-validators/float64validator",
+			Iface:       "[]validator.Float64",
 			Exprs:       exprs,
 		}
 	default:
@@ -189,9 +370,14 @@ func readAssignExpr(a attrPlan) (string, error) {
 	if a.HasRead {
 		sc = a.ReadSchema
 	}
-	fieldRef := "out." + oapiGoName(a.ReadField)
+	return readAssignExprWithSchema(sc, a.ReadField, a.Name)
+}
+
+func readAssignExprWithSchema(sc ResolvedSchema, readField, attrName string) (string, error) {
+	fieldRef := "out." + oapiGoName(readField)
+	enumType := sc.enumGoType()
 	if sc.Nullable {
-		if sc.RefName != "" && len(sc.Enum) > 0 {
+		if enumType != "" {
 			return fmt.Sprintf("nullableEnumValue(%s)", fieldRef), nil
 		}
 		switch sc.Type {
@@ -204,10 +390,10 @@ func readAssignExpr(a attrPlan) (string, error) {
 		case "boolean":
 			return fmt.Sprintf("nullableBoolValue(%s)", fieldRef), nil
 		default:
-			return "", fmt.Errorf("unsupported nullable read type %q for %q", sc.Type, a.Name)
+			return "", fmt.Errorf("unsupported nullable read type %q for %q", sc.Type, attrName)
 		}
 	}
-	if sc.RefName != "" && len(sc.Enum) > 0 {
+	if enumType != "" {
 		return fmt.Sprintf("types.StringValue(string(%s))", fieldRef), nil
 	}
 	switch sc.Type {
@@ -220,27 +406,33 @@ func readAssignExpr(a attrPlan) (string, error) {
 	case "boolean":
 		return fmt.Sprintf("types.BoolValue(%s)", fieldRef), nil
 	default:
-		return "", fmt.Errorf("unsupported read type %q for %q", sc.Type, a.Name)
+		return "", fmt.Errorf("unsupported read type %q for %q", sc.Type, attrName)
 	}
 }
 
 func writeFieldExpr(modelVar string, a attrPlan, clearNulls bool, pointerIfOptional bool) (string, error) {
 	fieldRef := modelVar + "." + a.GoField
+	enumType := a.Schema.enumGoType()
 	if a.Schema.Nullable {
 		if clearNulls {
+			if enumType != "" {
+				return fmt.Sprintf("clearedNullableEnum[openapi.%s](%s)", enumType, fieldRef), nil
+			}
 			switch a.Schema.Type {
 			case "string":
 				return fmt.Sprintf("clearedNullableString(%s)", fieldRef), nil
 			case "integer":
 				return fmt.Sprintf("clearedNullableInt64(%s)", fieldRef), nil
+			case "number":
+				return fmt.Sprintf("clearedNullableFloat64(%s)", fieldRef), nil
 			case "boolean":
 				return fmt.Sprintf("clearedNullableBool(%s)", fieldRef), nil
 			default:
 				return "", fmt.Errorf("unsupported cleared nullable type %q for %q", a.Schema.Type, a.Name)
 			}
 		}
-		if a.Schema.RefName != "" && len(a.Schema.Enum) > 0 {
-			return fmt.Sprintf("optionalNullableEnum[openapi.%s](%s)", oapiGoName(a.Schema.RefName), fieldRef), nil
+		if enumType != "" {
+			return fmt.Sprintf("optionalNullableEnum[openapi.%s](%s)", enumType, fieldRef), nil
 		}
 		switch a.Schema.Type {
 		case "string":
@@ -256,27 +448,116 @@ func writeFieldExpr(modelVar string, a attrPlan, clearNulls bool, pointerIfOptio
 		}
 	}
 
-	var base string
-	if a.Schema.RefName != "" && len(a.Schema.Enum) > 0 {
-		base = fmt.Sprintf("openapi.%s(%s.ValueString())", oapiGoName(a.Schema.RefName), fieldRef)
-	} else {
+	if pointerIfOptional && !a.Required {
+		if enumType != "" {
+			return fmt.Sprintf("optionalEnumPtr[openapi.%s](%s)", enumType, fieldRef), nil
+		}
 		switch a.Schema.Type {
 		case "string":
-			base = fieldRef + ".ValueString()"
+			return fieldRef + ".ValueStringPointer()", nil
 		case "integer":
-			base = fieldRef + ".ValueInt64()"
+			return fieldRef + ".ValueInt64Pointer()", nil
 		case "number":
-			base = fieldRef + ".ValueFloat64()"
+			return fieldRef + ".ValueFloat64Pointer()", nil
 		case "boolean":
-			base = fieldRef + ".ValueBool()"
+			return fieldRef + ".ValueBoolPointer()", nil
 		default:
-			return "", fmt.Errorf("unsupported write type %q for %q", a.Schema.Type, a.Name)
+			return "", fmt.Errorf("unsupported optional write type %q for %q", a.Schema.Type, a.Name)
 		}
 	}
-	if pointerIfOptional && !a.Required {
-		return fmt.Sprintf("new(%s)", base), nil
+
+	if enumType != "" {
+		return fmt.Sprintf("openapi.%s(%s.ValueString())", enumType, fieldRef), nil
 	}
-	return base, nil
+	switch a.Schema.Type {
+	case "string":
+		return fieldRef + ".ValueString()", nil
+	case "integer":
+		return fieldRef + ".ValueInt64()", nil
+	case "number":
+		return fieldRef + ".ValueFloat64()", nil
+	case "boolean":
+		return fieldRef + ".ValueBool()", nil
+	default:
+		return "", fmt.Errorf("unsupported write type %q for %q", a.Schema.Type, a.Name)
+	}
+}
+
+func resetLiteralExpr(a attrPlan, val any) (string, error) {
+	enumType := a.Schema.enumGoType()
+	if val == nil {
+		if a.Schema.Nullable {
+			switch {
+			case enumType != "":
+				return fmt.Sprintf("nullable.NewNullNullable[openapi.%s]()", enumType), nil
+			case a.Schema.Type == "string":
+				return "nullable.NewNullNullable[string]()", nil
+			case a.Schema.Type == "integer":
+				return "nullable.NewNullNullable[int64]()", nil
+			case a.Schema.Type == "number":
+				return "nullable.NewNullNullable[float64]()", nil
+			case a.Schema.Type == "boolean":
+				return "nullable.NewNullNullable[bool]()", nil
+			}
+		}
+		return "nil", nil
+	}
+
+	var lit string
+	switch a.Schema.Type {
+	case "string":
+		s, ok := val.(string)
+		if !ok {
+			return "", fmt.Errorf("delete.reset[%q]: expected string, got %T", a.Name, val)
+		}
+		if enumType != "" {
+			lit = fmt.Sprintf("openapi.%s(%q)", enumType, s)
+		} else {
+			lit = strconv.Quote(s)
+		}
+	case "boolean":
+		b, ok := val.(bool)
+		if !ok {
+			return "", fmt.Errorf("delete.reset[%q]: expected bool, got %T", a.Name, val)
+		}
+		lit = strconv.FormatBool(b)
+	case "integer":
+		var n int64
+		switch v := val.(type) {
+		case int:
+			n = int64(v)
+		case int64:
+			n = v
+		case float64:
+			n = int64(v)
+		default:
+			return "", fmt.Errorf("delete.reset[%q]: expected int, got %T", a.Name, val)
+		}
+		lit = fmt.Sprintf("int64(%d)", n)
+	case "number":
+		var f float64
+		switch v := val.(type) {
+		case float64:
+			f = v
+		case int:
+			f = float64(v)
+		case int64:
+			f = float64(v)
+		default:
+			return "", fmt.Errorf("delete.reset[%q]: expected float, got %T", a.Name, val)
+		}
+		lit = fmt.Sprintf("float64(%s)", strconv.FormatFloat(f, 'g', -1, 64))
+	default:
+		return "", fmt.Errorf("delete.reset[%q]: unsupported type %q", a.Name, a.Schema.Type)
+	}
+
+	if a.Schema.Nullable {
+		return fmt.Sprintf("nullable.NewNullableWithValue(%s)", lit), nil
+	}
+	if !a.Required {
+		return fmt.Sprintf("new(%s)", lit), nil
+	}
+	return lit, nil
 }
 
 func formatGoFile(src []byte) ([]byte, error) {
@@ -332,11 +613,15 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 		return nil, fmt.Errorf("response schema for %s %s must be a named $ref", cfg.Read.Method, cfg.Read.Path)
 	}
 
+	_, readClaimed := claimedWireFields(cfg.Attributes)
 	paramMap := map[string]Parameter{}
 	var pathParams []Parameter
 	var queryParams []Parameter
 	var available []string
 	for _, p := range op.Parameters {
+		if p.In != "path" && p.In != "query" {
+			continue
+		}
 		paramMap[p.Name] = p
 		available = append(available, p.Name)
 		switch p.In {
@@ -348,6 +633,9 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 	}
 	var respKeys []string
 	for k := range respSchema.Properties {
+		if readClaimed[k] {
+			continue
+		}
 		respKeys = append(respKeys, k)
 	}
 	sort.Strings(respKeys)
@@ -375,12 +663,12 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 
 		var resolved ResolvedSchema
 		if isParam {
-			resolved, err = spec.resolveSchema(p.Schema)
+			resolved, err = spec.resolvePropertySchema(oapiGoName(op.OperationID)+"Params", name, p.Schema)
 			if err != nil {
 				return nil, fmt.Errorf("resolve parameter %q: %w", name, err)
 			}
 		} else {
-			resolved, err = spec.resolveSchema(respProp)
+			resolved, err = spec.resolvePropertySchema(respName, readField, respProp)
 			if err != nil {
 				return nil, fmt.Errorf("resolve response property %q: %w", readField, err)
 			}
@@ -392,7 +680,7 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 			ReadField:   readField,
 			Schema:      resolved,
 			HasRead:     inResp,
-			Sensitive:   ac.Sensitive,
+			Sensitive:   isSensitiveAttr(name, ac, resolved),
 			Description: ac.Description,
 			Validator:   ac.Validator,
 		}
@@ -413,7 +701,7 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 			ap.Computed = true
 		}
 		if inResp {
-			rs, err := spec.resolveSchema(respProp)
+			rs, err := spec.resolvePropertySchema(respName, readField, respProp)
 			if err != nil {
 				return nil, fmt.Errorf("resolve response property %q: %w", readField, err)
 			}
@@ -436,6 +724,9 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 		if vs := buildValidators(a); vs != nil {
 			hasValidators = true
 			addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			if vs.NeedsRegexp {
+				addUnique(&stdlib, `"regexp"`)
+			}
 		}
 		if a.ParamIn == "query" && !a.Required && a.Schema.HasDefault && a.Schema.Type == "string" {
 			addUnique(&stdlib, `"cmp"`)
@@ -511,22 +802,51 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 	b.WriteString("\tresp.Diagnostics.Append(req.Config.Get(ctx, &config)...)\n")
 	b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n\n")
 
+	var inputAttrs []attrPlan
 	attrByName := map[string]attrPlan{}
 	for _, a := range attrs {
 		attrByName[a.Name] = a
+		if a.ParamIn != "" {
+			inputAttrs = append(inputAttrs, a)
+		}
 	}
+	emitSecretRedaction(&b, "config", inputAttrs)
 
 	defaultVars := map[string]string{}
 	if len(queryParams) > 0 {
 		for _, qp := range queryParams {
 			a := attrByName[qp.Name]
-			if !a.Required && a.Schema.HasDefault && a.Schema.Type == "string" {
+			if !a.Required && a.Schema.HasDefault {
 				vName := oapiVarName(qp.Name)
-				defStr := fmt.Sprint(a.Schema.Default)
-				fmt.Fprintf(&b, "\t%s := cmp.Or(config.%s.ValueString(), %q)\n", vName, a.GoField, defStr)
-				defaultVars[qp.Name] = vName
-				if a.Schema.RefName != "" {
-					fmt.Fprintf(&b, "\t%sEnum := openapi.%s(%s)\n", vName, oapiGoName(a.Schema.RefName), vName)
+				switch a.Schema.Type {
+				case "string":
+					defStr := fmt.Sprint(a.Schema.Default)
+					fmt.Fprintf(&b, "\t%s := cmp.Or(config.%s.ValueString(), %q)\n", vName, a.GoField, defStr)
+					defaultVars[qp.Name] = vName
+					if enumType := a.Schema.enumGoType(); enumType != "" {
+						fmt.Fprintf(&b, "\t%sEnum := openapi.%s(%s)\n", vName, enumType, vName)
+					}
+				case "integer":
+					var defInt int64
+					if f, ok := a.Schema.Default.(float64); ok {
+						defInt = int64(f)
+					}
+					fmt.Fprintf(&b, "\t%s := int64(%d)\n\tif !config.%s.IsNull() && !config.%s.IsUnknown() {\n\t\t%s = config.%s.ValueInt64()\n\t}\n",
+						vName, defInt, a.GoField, a.GoField, vName, a.GoField)
+					defaultVars[qp.Name] = vName
+				case "number":
+					var defFloat float64
+					if f, ok := a.Schema.Default.(float64); ok {
+						defFloat = f
+					}
+					fmt.Fprintf(&b, "\t%s := float64(%s)\n\tif !config.%s.IsNull() && !config.%s.IsUnknown() {\n\t\t%s = config.%s.ValueFloat64()\n\t}\n",
+						vName, strconv.FormatFloat(defFloat, 'g', -1, 64), a.GoField, a.GoField, vName, a.GoField)
+					defaultVars[qp.Name] = vName
+				case "boolean":
+					defBool, _ := a.Schema.Default.(bool)
+					fmt.Fprintf(&b, "\t%s := %t\n\tif !config.%s.IsNull() && !config.%s.IsUnknown() {\n\t\t%s = config.%s.ValueBool()\n\t}\n",
+						vName, defBool, a.GoField, a.GoField, vName, a.GoField)
+					defaultVars[qp.Name] = vName
 				}
 			}
 		}
@@ -535,15 +855,19 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 			a := attrByName[qp.Name]
 			oapiField := oapiGoName(qp.Name)
 			if vName, ok := defaultVars[qp.Name]; ok {
-				if a.Schema.RefName != "" {
+				if a.Schema.enumGoType() != "" {
 					fmt.Fprintf(&b, "\t\t%s: &%sEnum,\n", oapiField, vName)
 				} else {
 					fmt.Fprintf(&b, "\t\t%s: &%s,\n", oapiField, vName)
 				}
-			} else if a.Required {
-				fmt.Fprintf(&b, "\t\t%s: config.%s.ValueString(),\n", oapiField, a.GoField)
 			} else {
-				fmt.Fprintf(&b, "\t\t%s: config.%s.ValueStringPointer(),\n", oapiField, a.GoField)
+				paramAttr := a
+				paramAttr.Schema.Nullable = false // oapi-codegen emits *T (not nullable.Nullable[T]) for query params
+				expr, err := writeFieldExpr("config", paramAttr, false, true)
+				if err != nil {
+					return nil, err
+				}
+				fmt.Fprintf(&b, "\t\t%s: %s,\n", oapiField, expr)
 			}
 		}
 		b.WriteString("\t}\n")
@@ -552,13 +876,20 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 	callArgs := []string{"ctx"}
 	for _, pp := range pathParams {
 		a := attrByName[pp.Name]
-		callArgs = append(callArgs, fmt.Sprintf("config.%s.ValueString()", a.GoField))
+		pathAttr := a
+		pathAttr.Schema.Nullable = false
+		pathAttr.Required = true
+		expr, err := writeFieldExpr("config", pathAttr, false, false)
+		if err != nil {
+			return nil, err
+		}
+		callArgs = append(callArgs, expr)
 	}
 	if len(queryParams) > 0 {
 		callArgs = append(callArgs, "params")
 	}
 	fmt.Fprintf(&b, "\trawResp, err := d.client.OpenAPI().%s(%s)\n", methodName, strings.Join(callArgs, ", "))
-	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, \"\", rawResp, err, %d)\n", oapiGoName(respName), httpMethod, statusCode)
+	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n", oapiGoName(respName), httpMethod, "/api"+cfg.Read.Path, statusCode)
 	b.WriteString("\tif err != nil {\n")
 	fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, err.Error())\n", errSummary)
 	b.WriteString("\t\treturn\n\t}\n\n")
@@ -572,7 +903,16 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 			}
 			fmt.Fprintf(&b, "\t\t%s: %s,\n", a.GoField, expr)
 		} else if vName, ok := defaultVars[a.Name]; ok {
-			fmt.Fprintf(&b, "\t\t%s: types.StringValue(%s),\n", a.GoField, vName)
+			switch a.Schema.Type {
+			case "string":
+				fmt.Fprintf(&b, "\t\t%s: types.StringValue(%s),\n", a.GoField, vName)
+			case "integer":
+				fmt.Fprintf(&b, "\t\t%s: types.Int64Value(%s),\n", a.GoField, vName)
+			case "number":
+				fmt.Fprintf(&b, "\t\t%s: types.Float64Value(%s),\n", a.GoField, vName)
+			case "boolean":
+				fmt.Fprintf(&b, "\t\t%s: types.BoolValue(%s),\n", a.GoField, vName)
+			}
 		} else {
 			fmt.Fprintf(&b, "\t\t%s: config.%s,\n", a.GoField, a.GoField)
 		}
@@ -606,16 +946,24 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		return nil, err
 	}
 
+	writeClaimed, _ := claimedWireFields(cfg.Attributes)
 	paramMap := map[string]Parameter{}
 	var available []string
-	for _, p := range updateOp.Parameters {
-		if p.In == "path" {
-			paramMap[p.Name] = p
-			available = append(available, p.Name)
+	for _, op := range []*Operation{updateOp, readOp} {
+		for _, p := range op.Parameters {
+			if p.In == "path" {
+				if _, seen := paramMap[p.Name]; !seen {
+					paramMap[p.Name] = p
+					available = append(available, p.Name)
+				}
+			}
 		}
 	}
 	var reqKeys []string
 	for k := range updateReqSchema.Properties {
+		if writeClaimed[k] {
+			continue
+		}
 		reqKeys = append(reqKeys, k)
 	}
 	sort.Strings(reqKeys)
@@ -645,6 +993,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 				Schema:      rs,
 				Required:    true,
 				Immutable:   true,
+				Sensitive:   isSensitiveAttr(name, ac, rs),
 				ParamIn:     "path",
 				Description: desc,
 				Validator:   ac.Validator,
@@ -664,7 +1013,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		if !ok {
 			return nil, fmt.Errorf("attribute %q (write_field %q) not found in request schema %q", name, writeField, updateReqName)
 		}
-		reqResolved, err := spec.resolveSchema(reqProp)
+		reqResolved, err := spec.resolvePropertySchema(updateReqName, writeField, reqProp)
 		if err != nil {
 			return nil, fmt.Errorf("resolve request property %q: %w", writeField, err)
 		}
@@ -672,7 +1021,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		if !ok {
 			return nil, fmt.Errorf("attribute %q (read_field %q) not found in read response schema %q", name, readField, readRespName)
 		}
-		readResolved, err := spec.resolveSchema(readProp)
+		readResolved, err := spec.resolvePropertySchema(readRespName, readField, readProp)
 		if err != nil {
 			return nil, fmt.Errorf("resolve read property %q: %w", readField, err)
 		}
@@ -696,10 +1045,17 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 			HasWrite:    true,
 			Required:    reqd,
 			Optional:    !reqd,
-			Sensitive:   ac.Sensitive,
+			Computed:    !reqd && reqResolved.HasDefault,
+			Sensitive:   isSensitiveAttr(name, ac, reqResolved),
+			ClearOnNull: ac.ClearOnNull,
 			Description: desc,
 			Validator:   ac.Validator,
 		})
+	}
+
+	paramByName := map[string]attrPlan{}
+	for _, a := range paramAttrs {
+		paramByName[a.Name] = a
 	}
 
 	allAttrs := append(append([]attrPlan{}, paramAttrs...), bodyAttrs...)
@@ -723,10 +1079,37 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		if vs := buildValidators(a); vs != nil {
 			hasValidators = true
 			addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			if vs.NeedsRegexp {
+				addUnique(&stdlib, `"regexp"`)
+			}
+		}
+		if ds, err := buildResourceDefault(a); err != nil {
+			return nil, err
+		} else if ds != nil {
+			addUnique(&thirdParty, fmt.Sprintf("%q", ds.ImportPath))
+		}
+		if a.Immutable {
+			addPlanModifierImport(&thirdParty, a.Schema.Type)
 		}
 	}
 	if hasValidators {
 		addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/schema/validator"`)
+	}
+
+	var resetFields []string
+	if cfg.Delete != nil && !cfg.Delete.ResetAllNull && len(cfg.Delete.Reset) > 0 {
+		for _, a := range bodyAttrs {
+			if val, ok := cfg.Delete.Reset[a.Name]; ok {
+				lit, err := resetLiteralExpr(a, val)
+				if err != nil {
+					return nil, err
+				}
+				if strings.Contains(lit, "nullable.") {
+					addUnique(&thirdParty, `"github.com/oapi-codegen/nullable"`)
+				}
+				resetFields = append(resetFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), lit))
+			}
+		}
 	}
 
 	var b bytes.Buffer
@@ -793,15 +1176,23 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		if a.Optional {
 			b.WriteString("\t\t\t\tOptional: true,\n")
 		}
+		if a.Computed {
+			b.WriteString("\t\t\t\tComputed: true,\n")
+		}
 		if a.Sensitive {
 			b.WriteString("\t\t\t\tSensitive: true,\n")
 		}
 		fmt.Fprintf(&b, "\t\t\t\tMarkdownDescription: %q,\n", a.Description)
+		if ds, err := buildResourceDefault(a); err != nil {
+			return nil, err
+		} else if ds != nil {
+			fmt.Fprintf(&b, "\t\t\t\tDefault: %s,\n", ds.Expr)
+		}
 		if vs := buildValidators(a); vs != nil {
 			fmt.Fprintf(&b, "\t\t\t\tValidators: %s{%s},\n", vs.Iface, strings.Join(vs.Exprs, ", "))
 		}
-		if a.Immutable && a.Schema.Type == "string" {
-			b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},\n")
+		if a.Immutable {
+			emitRequiresReplaceModifier(&b, a.Schema.Type)
 		}
 		b.WriteString("\t\t\t},\n")
 	}
@@ -811,6 +1202,11 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	fmt.Fprintf(&b, "func (r *%s) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {\n", cfg.TypeName)
 	b.WriteString("\tr.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, \"Create\")\n}\n\n")
 
+	projectVar := "projectId"
+	if cfg.IDFromParam != "" {
+		projectVar = oapiVarName(cfg.IDFromParam)
+	}
+
 	// Read
 	fmt.Fprintf(&b, "func (r *%s) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {\n", cfg.TypeName)
 	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
@@ -818,10 +1214,9 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
 	b.WriteString("\tif state.ID.ValueString() == \"\" {\n\t\tresp.State.RemoveResource(ctx)\n\t\treturn\n\t}\n")
 
-	readArgs := []string{"ctx"}
-	for _, a := range paramAttrs {
-		fmt.Fprintf(&b, "\t%s := state.%s.ValueString()\n", oapiVarName(a.Name), a.GoField)
-		readArgs = append(readArgs, oapiVarName(a.Name))
+	readArgs, err := emitSingletonPathArgs(&b, readOp, paramByName, "state")
+	if err != nil {
+		return nil, err
 	}
 	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", readMethodName, strings.Join(readArgs, ", "))
 	decodeRoute := readRoute
@@ -832,7 +1227,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		oapiGoName(readRespName), readHTTP, decodeRoute, readStatus)
 
 	if cfg.ProjectScoped {
-		b.WriteString("\terr = r.classify(ctx, projectId, http.MethodGet, err)\n")
+		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, http.MethodGet, err)\n", projectVar)
 		b.WriteString("\tif logclient.IsNotFoundError(err) {\n\t\tresp.State.RemoveResource(ctx)\n\t\treturn\n\t}\n")
 	}
 	b.WriteString("\tif err != nil {\n")
@@ -873,27 +1268,19 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
 	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
 	b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
-	delArgs := []string{"ctx"}
-	for _, a := range paramAttrs {
-		fmt.Fprintf(&b, "\t%s := state.%s.ValueString()\n", oapiVarName(a.Name), a.GoField)
-		delArgs = append(delArgs, oapiVarName(a.Name))
+	delArgs, err := emitSingletonPathArgs(&b, updateOp, paramByName, "state")
+	if err != nil {
+		return nil, err
 	}
 
-	var resetFields []string
 	if cfg.Delete != nil && cfg.Delete.ResetAllNull {
 		fmt.Fprintf(&b, "\tvar empty %s\n", cfg.ModelName)
 		for _, a := range bodyAttrs {
-			expr, err := writeFieldExpr("empty", a, true, false)
+			expr, err := writeFieldExpr("empty", a, true, true)
 			if err != nil {
 				return nil, err
 			}
 			resetFields = append(resetFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), expr))
-		}
-	} else if cfg.Delete != nil && len(cfg.Delete.Reset) > 0 {
-		for _, a := range bodyAttrs {
-			if val, ok := cfg.Delete.Reset[a.Name]; ok {
-				resetFields = append(resetFields, fmt.Sprintf("%s: %#v", oapiGoName(a.WriteField), val))
-			}
 		}
 	}
 	delArgs = append(delArgs, fmt.Sprintf("openapi.%s{%s}", oapiGoName(updateReqName), strings.Join(resetFields, ", ")))
@@ -904,7 +1291,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	}
 	fmt.Fprintf(&b, "\terr = logclient.CheckOpenAPIResponse(ctx, %s, %q, rawResp, err, %d)\n", updateHTTP, checkRoute, updateStatus)
 	if cfg.ProjectScoped {
-		fmt.Fprintf(&b, "\terr = r.classify(ctx, projectId, %s, err)\n", updateHTTP)
+		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, err)\n", projectVar, updateHTTP)
 		b.WriteString("\tif err != nil && !logclient.IsNotFoundError(err) {\n")
 	} else {
 		b.WriteString("\tif err != nil {\n")
@@ -926,12 +1313,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		b.WriteString("\t\treturn\n\t}\n")
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), rawID)...)\n")
 	} else {
-		var idParam attrPlan
-		for _, a := range paramAttrs {
-			if a.Name == cfg.IDFromParam {
-				idParam = a
-			}
-		}
+		idParam := paramByName[cfg.IDFromParam]
 		exampleID := cfg.Import.ExampleID
 		if exampleID == "" {
 			exampleID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed00"
@@ -957,25 +1339,17 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	fmt.Fprintf(&b, "\tvar model %s\n", cfg.ModelName)
 	b.WriteString("\tdiags.Append(plan.Get(ctx, &model)...)\n")
 	b.WriteString("\tif diags.HasError() {\n\t\treturn\n\t}\n")
-	for _, a := range bodyAttrs {
-		if a.Required && a.Schema.Type == "boolean" && !a.Schema.Nullable {
-			// Guard against callers (such as Upjet) that bypass schema validation, so
-			// an unset value never silently coerces to false.
-			fmt.Fprintf(&b, "\tif model.%s.IsNull() || model.%s.IsUnknown() {\n", a.GoField, a.GoField)
-			fmt.Fprintf(&b, "\t\tdiags.AddAttributeError(path.Root(%q), %q, %q)\n",
-				a.Name, "Missing "+a.Name+" value", fmt.Sprintf("The %s attribute must be explicitly set to true or false.", a.Name))
-			b.WriteString("\t\treturn\n\t}\n")
-		}
-	}
+	emitRequiredBoolGuards(&b, "model", "diags", bodyAttrs)
+	emitSecretRedaction(&b, "model", allAttrs)
 
-	applyArgs := []string{"ctx"}
-	for _, a := range paramAttrs {
-		fmt.Fprintf(&b, "\t%s := model.%s.ValueString()\n", oapiVarName(a.Name), a.GoField)
-		applyArgs = append(applyArgs, oapiVarName(a.Name))
+	applyArgs, err := emitSingletonPathArgs(&b, updateOp, paramByName, "model")
+	if err != nil {
+		return nil, err
 	}
 	var writeFields []string
 	for _, a := range bodyAttrs {
-		expr, err := writeFieldExpr("model", a, true, false)
+		clearNulls := shouldClearNulls(a, cfg.Update.Method)
+		expr, err := writeFieldExpr("model", a, clearNulls, true)
 		if err != nil {
 			return nil, err
 		}
@@ -990,7 +1364,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
 		oapiGoName(updateRespName), updateHTTP, applyRoute, updateStatus)
 	if cfg.ProjectScoped {
-		fmt.Fprintf(&b, "\terr = r.classify(ctx, projectId, %s, err)\n", updateHTTP)
+		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, err)\n", projectVar, updateHTTP)
 	}
 	b.WriteString("\tif err != nil {\n")
 	fmt.Fprintf(&b, "\t\tdiags.AddError(action+%q, err.Error())\n", " "+cfg.DisplayName+" failed")
@@ -1004,7 +1378,7 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		updateAttr := a
 		updateAttr.ReadField = a.WriteField
 		upProp := updateRespSchema.Properties[a.WriteField]
-		upResolved, err := spec.resolveSchema(upProp)
+		upResolved, err := spec.resolvePropertySchema(updateRespName, a.WriteField, upProp)
 		if err != nil {
 			return nil, fmt.Errorf("resolve update response property %q: %w", a.WriteField, err)
 		}
@@ -1056,6 +1430,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	var updateReqSchema *Schema
 	var updateStatus int
 	var updateRespName string
+	var updateRespSchema *Schema
 	if cfg.Update != nil {
 		updateOp, err = spec.lookupOperation(cfg.Update.Method, cfg.Update.Path)
 		if err != nil {
@@ -1065,7 +1440,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		if err != nil {
 			return nil, err
 		}
-		updateStatus, updateRespName, _, err = spec.successResponseSchema(updateOp)
+		updateStatus, updateRespName, updateRespSchema, err = spec.successResponseSchema(updateOp)
 		if err != nil {
 			return nil, err
 		}
@@ -1081,6 +1456,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		idField = "id"
 	}
 
+	writeClaimed, readClaimed := claimedWireFields(cfg.Attributes)
+
 	paramMap := map[string]Parameter{}
 	var available []string
 	for _, p := range createOp.Parameters {
@@ -1091,15 +1468,16 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	}
 	var bodyKeys []string
 	for k := range createReqSchema.Properties {
-		if k != idField {
-			bodyKeys = append(bodyKeys, k)
+		if (k == "id" && idField == "id") || writeClaimed[k] {
+			continue
 		}
+		bodyKeys = append(bodyKeys, k)
 	}
 	sort.Strings(bodyKeys)
 	available = append(available, bodyKeys...)
 	var readOnlyKeys []string
 	for k := range readRespSchema.Properties {
-		if k == idField || paramMap[k].Name != "" {
+		if (k == "id" && idField == "id") || paramMap[k].Name != "" || readClaimed[k] {
 			continue
 		}
 		if _, inCreate := createReqSchema.Properties[k]; !inCreate {
@@ -1112,7 +1490,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 
 	var paramAttrs, writeAttrs, computedAttrs []attrPlan
 	for _, name := range order {
-		if name == idField {
+		if name == "id" && idField == "id" {
 			continue
 		}
 		ac := cfg.Attributes[name]
@@ -1135,6 +1513,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				Schema:      rs,
 				Required:    true,
 				Immutable:   true,
+				Sensitive:   isSensitiveAttr(name, ac, rs),
 				ParamIn:     "path",
 				Description: desc,
 				Validator:   ac.Validator,
@@ -1152,18 +1531,19 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		}
 		createProp, inCreate := createReqSchema.Properties[writeField]
 		readProp, inRead := readRespSchema.Properties[readField]
-		if !inCreate && !inRead {
-			return nil, fmt.Errorf("attribute %q not found in create schema %q or read schema %q", name, createReqName, readRespName)
+		createRespProp, inCreateResp := createRespSchema.Properties[readField]
+		if !inCreate && !inRead && !inCreateResp {
+			return nil, fmt.Errorf("attribute %q not found in create schema %q, create response %q, or read schema %q", name, createReqName, createRespName, readRespName)
 		}
 
 		if inCreate && !ac.ComputedOnly {
-			cs, err := spec.resolveSchema(createProp)
+			cs, err := spec.resolvePropertySchema(createReqName, writeField, createProp)
 			if err != nil {
 				return nil, fmt.Errorf("resolve create property %q: %w", writeField, err)
 			}
 			var rs ResolvedSchema
 			if inRead {
-				rs, err = spec.resolveSchema(readProp)
+				rs, err = spec.resolvePropertySchema(readRespName, readField, readProp)
 				if err != nil {
 					return nil, fmt.Errorf("resolve read property %q: %w", readField, err)
 				}
@@ -1190,17 +1570,27 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				HasWrite:    true,
 				Required:    reqd,
 				Optional:    !reqd,
-				Sensitive:   ac.Sensitive,
+				Computed:    !reqd && cs.HasDefault,
+				Sensitive:   isSensitiveAttr(name, ac, cs),
 				Immutable:   immutable,
+				ClearOnNull: ac.ClearOnNull,
 				Description: desc,
 				Validator:   ac.Validator,
 			})
 			continue
 		}
 
-		rs, err := spec.resolveSchema(readProp)
-		if err != nil {
-			return nil, fmt.Errorf("resolve computed property %q: %w", readField, err)
+		var rs ResolvedSchema
+		if inRead {
+			rs, err = spec.resolvePropertySchema(readRespName, readField, readProp)
+			if err != nil {
+				return nil, fmt.Errorf("resolve computed property %q: %w", readField, err)
+			}
+		} else {
+			rs, err = spec.resolvePropertySchema(createRespName, readField, createRespProp)
+			if err != nil {
+				return nil, fmt.Errorf("resolve create-only computed property %q: %w", readField, err)
+			}
 		}
 		desc := ac.Description
 		if desc == "" {
@@ -1212,10 +1602,10 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			ReadField:   readField,
 			Schema:      rs,
 			ReadSchema:  rs,
-			HasRead:     true,
+			HasRead:     inRead,
 			Computed:    true,
-			UseState:    ac.ImmutableComputed || name == "created_at",
-			Sensitive:   ac.Sensitive,
+			UseState:    ac.ImmutableComputed || name == "created_at" || !inRead,
+			Sensitive:   isSensitiveAttr(name, ac, rs),
 			Description: desc,
 		})
 	}
@@ -1242,12 +1632,17 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		if vs := buildValidators(a); vs != nil {
 			hasValidators = true
 			addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			if vs.NeedsRegexp {
+				addUnique(&stdlib, `"regexp"`)
+			}
 		}
-		if a.Immutable && a.Schema.Type == "boolean" {
-			addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"`)
+		if ds, err := buildResourceDefault(a); err != nil {
+			return nil, err
+		} else if ds != nil {
+			addUnique(&thirdParty, fmt.Sprintf("%q", ds.ImportPath))
 		}
-		if a.Immutable && a.Schema.Type == "integer" {
-			addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"`)
+		if a.Immutable || a.UseState {
+			addPlanModifierImport(&thirdParty, a.Schema.Type)
 		}
 	}
 	if hasValidators {
@@ -1308,20 +1703,18 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			b.WriteString("\t\t\t\tSensitive: true,\n")
 		}
 		fmt.Fprintf(&b, "\t\t\t\tMarkdownDescription: %q,\n", a.Description)
+		if ds, err := buildResourceDefault(a); err != nil {
+			return nil, err
+		} else if ds != nil {
+			fmt.Fprintf(&b, "\t\t\t\tDefault: %s,\n", ds.Expr)
+		}
 		if vs := buildValidators(a); vs != nil {
 			fmt.Fprintf(&b, "\t\t\t\tValidators: %s{%s},\n", vs.Iface, strings.Join(vs.Exprs, ", "))
 		}
 		if a.Immutable {
-			switch a.Schema.Type {
-			case "string":
-				b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},\n")
-			case "boolean":
-				b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},\n")
-			case "integer":
-				b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},\n")
-			}
-		} else if a.UseState && a.Schema.Type == "string" {
-			b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},\n")
+			emitRequiresReplaceModifier(&b, a.Schema.Type)
+		} else if a.UseState {
+			emitUseStateForUnknownModifier(&b, a.Schema.Type)
 		}
 		b.WriteString("\t\t\t},\n")
 	}
@@ -1342,6 +1735,11 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	}
 	b.WriteString("}\n\n")
 
+	readHTTP, err := httpMethodConst(cfg.Read.Method)
+	if err != nil {
+		return nil, err
+	}
+
 	// Create
 	createHTTP, err := httpMethodConst(cfg.Create.Method)
 	if err != nil {
@@ -1351,10 +1749,9 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	fmt.Fprintf(&b, "\tvar plan %s\n", cfg.ModelName)
 	b.WriteString("\tresp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)\n")
 	b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
-	createArgs := []string{"ctx"}
-	for _, a := range paramAttrs {
-		createArgs = append(createArgs, fmt.Sprintf("plan.%s.ValueString()", a.GoField))
-	}
+	emitRequiredBoolGuards(&b, "plan", "&resp.Diagnostics", writeAttrs)
+	emitSecretRedaction(&b, "plan", writeAttrs)
+	createArgs := buildItemCallArgs(createOp, allAttrs, "plan")
 	var createFields []string
 	for _, a := range writeAttrs {
 		expr, err := writeFieldExpr("plan", a, false, true)
@@ -1374,34 +1771,65 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		b.WriteString("\tplan.refresh(out)\n")
 	} else {
 		fmt.Fprintf(&b, "\tplan.ID = types.StringValue(out.%s)\n", oapiGoName(idField))
+		var missingComputed []attrPlan
 		for _, a := range allAttrs {
-			if _, ok := createRespSchema.Properties[a.ReadField]; ok && a.HasRead {
+			if prop, ok := createRespSchema.Properties[a.ReadField]; ok && a.ReadField != "" {
+				cs, err := spec.resolvePropertySchema(createRespName, a.ReadField, prop)
+				if err != nil {
+					return nil, fmt.Errorf("resolve create response property %q: %w", a.ReadField, err)
+				}
+				expr, err := readAssignExprWithSchema(cs, a.ReadField, a.Name)
+				if err != nil {
+					return nil, err
+				}
+				fmt.Fprintf(&b, "\tplan.%s = %s\n", a.GoField, expr)
+			} else if a.Computed && a.HasRead {
+				missingComputed = append(missingComputed, a)
+			}
+		}
+		if len(missingComputed) > 0 {
+			followArgs := buildItemCallArgs(readOp, allAttrs, "plan")
+			fmt.Fprintf(&b, "\treadRaw, readErr := r.client.OpenAPI().%s(%s)\n", oapiGoName(readOp.OperationID), strings.Join(followArgs, ", "))
+			fmt.Fprintf(&b, "\treadOut, readErr := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, readRaw, readErr, %d)\n",
+				oapiGoName(readRespName), readHTTP, "/api"+cfg.Read.Path, readStatus)
+			b.WriteString("\tif readErr != nil {\n")
+			fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, readErr.Error())\n", "Read "+cfg.DisplayName+" after Create failed")
+			b.WriteString("\t\treturn\n\t}\n")
+			for _, a := range missingComputed {
 				expr, err := readAssignExpr(a)
 				if err != nil {
 					return nil, err
 				}
+				expr = strings.ReplaceAll(expr, "out.", "readOut.")
 				fmt.Fprintf(&b, "\tplan.%s = %s\n", a.GoField, expr)
 			}
 		}
 	}
 	b.WriteString("\tresp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)\n}\n\n")
 
-	// Read
-	readHTTP, err := httpMethodConst(cfg.Read.Method)
-	if err != nil {
-		return nil, err
+	projectField := "ProjectID"
+	for _, a := range allAttrs {
+		if a.Name == "project_id" {
+			projectField = a.GoField
+		}
 	}
+
+	// Read
 	fmt.Fprintf(&b, "func (r *%s) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {\n", cfg.TypeName)
 	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
 	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
 	b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
 	b.WriteString("\tif state.ID.ValueString() == \"\" {\n\t\tresp.State.RemoveResource(ctx)\n\t\treturn\n\t}\n")
-	readArgs := buildItemCallArgs(readOp, paramAttrs, "state")
+	readArgs := buildItemCallArgs(readOp, allAttrs, "state")
 	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", oapiGoName(readOp.OperationID), strings.Join(readArgs, ", "))
-	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, \"\", rawResp, err, %d)\n",
-		oapiGoName(readRespName), readHTTP, readStatus)
+	readDecodeRoute := "/api" + cfg.Read.Path
 	if cfg.ProjectScoped {
-		b.WriteString("\tif logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, state.ProjectID.ValueString(), err) {\n")
+		readDecodeRoute = ""
+	}
+	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
+		oapiGoName(readRespName), readHTTP, readDecodeRoute, readStatus)
+	if cfg.ProjectScoped {
+		fmt.Fprintf(&b, "\tif logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, state.%s.ValueString(), err) {\n", projectField)
 	} else {
 		b.WriteString("\tif logclient.IsNotFoundError(err) {\n")
 	}
@@ -1415,6 +1843,9 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	// Update
 	fmt.Fprintf(&b, "func (r *%s) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {\n", cfg.TypeName)
 	if updateOp == nil {
+		fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
+		b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
+		b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
 		fmt.Fprintf(&b, "\tresp.Diagnostics.AddError(\"Update not supported\", %q)\n}\n\n",
 			cfg.DisplayName+" cannot be updated in place; Terraform should plan a replacement.")
 	} else {
@@ -1426,24 +1857,23 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		b.WriteString("\tresp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)\n")
 		b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
 		b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
-		updateArgs := buildItemCallArgs(updateOp, paramAttrs, "state")
+		emitRequiredBoolGuards(&b, "plan", "&resp.Diagnostics", writeAttrs)
+		emitSecretRedaction(&b, "plan", writeAttrs)
+		updateArgs := buildItemCallArgs(updateOp, allAttrs, "state")
 		var updateFields []string
 		for _, a := range writeAttrs {
-			if _, ok := updateReqSchema.Properties[a.WriteField]; !ok {
+			upProp, ok := updateReqSchema.Properties[a.WriteField]
+			if !ok {
 				continue
 			}
-			upProp := updateReqSchema.Properties[a.WriteField]
-			upResolved, err := spec.resolveSchema(upProp)
+			upResolved, err := spec.resolvePropertySchema(updateReqName, a.WriteField, upProp)
 			if err != nil {
 				return nil, fmt.Errorf("resolve update property %q: %w", a.WriteField, err)
 			}
 			upAttr := a
 			upAttr.Schema = upResolved
 			upAttr.Required = isRequired(updateReqSchema, a.WriteField) && !upResolved.Nullable
-			// 3-way PATCH nullability rule: send explicit JSON null only when
-			// the property is also nullable on the Read schema; otherwise omit
-			// it when HCL is null so NOT NULL columns never receive null.
-			clearNulls := a.HasRead && a.ReadSchema.Nullable
+			clearNulls := shouldClearNulls(upAttr, cfg.Update.Method)
 			expr, err := writeFieldExpr("plan", upAttr, clearNulls, true)
 			if err != nil {
 				return nil, err
@@ -1452,12 +1882,35 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		}
 		updateArgs = append(updateArgs, fmt.Sprintf("openapi.%s{\n\t\t%s,\n\t}", oapiGoName(updateReqName), strings.Join(updateFields, ",\n\t\t")))
 		fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", oapiGoName(updateOp.OperationID), strings.Join(updateArgs, ", "))
-		fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, \"\", rawResp, err, %d)\n",
-			oapiGoName(updateRespName), updateHTTP, updateStatus)
+		updateDecodeRoute := "/api" + cfg.Update.Path
+		if cfg.ProjectScoped {
+			updateDecodeRoute = ""
+		}
+		fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
+			oapiGoName(updateRespName), updateHTTP, updateDecodeRoute, updateStatus)
 		b.WriteString("\tif err != nil {\n")
 		fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Update "+cfg.DisplayName+" failed")
 		b.WriteString("\t\treturn\n\t}\n")
-		b.WriteString("\tplan.refresh(out)\n")
+		if updateRespName == readRespName {
+			b.WriteString("\tplan.refresh(out)\n")
+		} else {
+			fmt.Fprintf(&b, "\tplan.ID = types.StringValue(out.%s)\n", oapiGoName(idField))
+			for _, a := range allAttrs {
+				if prop, ok := updateRespSchema.Properties[a.ReadField]; ok && a.ReadField != "" {
+					us, err := spec.resolvePropertySchema(updateRespName, a.ReadField, prop)
+					if err != nil {
+						return nil, fmt.Errorf("resolve update response property %q: %w", a.ReadField, err)
+					}
+					expr, err := readAssignExprWithSchema(us, a.ReadField, a.Name)
+					if err != nil {
+						return nil, err
+					}
+					fmt.Fprintf(&b, "\tplan.%s = %s\n", a.GoField, expr)
+				} else if a.Computed {
+					fmt.Fprintf(&b, "\tplan.%s = state.%s\n", a.GoField, a.GoField)
+				}
+			}
+		}
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)\n}\n\n")
 	}
 
@@ -1470,11 +1923,15 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
 	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
 	b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
-	delArgs := buildItemCallArgs(deleteOp, paramAttrs, "state")
+	delArgs := buildItemCallArgs(deleteOp, allAttrs, "state")
 	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", oapiGoName(deleteOp.OperationID), strings.Join(delArgs, ", "))
-	fmt.Fprintf(&b, "\terr = logclient.CheckOpenAPIResponse(ctx, %s, \"\", rawResp, err, http.StatusNoContent, http.StatusOK)\n", delHTTP)
+	delRoute := "/api" + cfg.Delete.Path
 	if cfg.ProjectScoped {
-		b.WriteString("\tif err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, state.ProjectID.ValueString(), err) {\n")
+		delRoute = ""
+	}
+	fmt.Fprintf(&b, "\terr = logclient.CheckOpenAPIResponse(ctx, %s, %q, rawResp, err, http.StatusNoContent, http.StatusOK)\n", delHTTP, delRoute)
+	if cfg.ProjectScoped {
+		fmt.Fprintf(&b, "\tif err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, state.%s.ValueString(), err) {\n", projectField)
 	} else {
 		b.WriteString("\tif err != nil && !logclient.IsNotFoundError(err) {\n")
 	}
@@ -1493,8 +1950,18 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(\"Invalid import ID format\", %q)\n",
 			fmt.Sprintf(`Expected "project_id/id". Example: terraform import logfire_%s.%s "project-id/resource-id"`, cfg.Name, exampleRes))
 		b.WriteString("\t\treturn\n\t}\n")
+		for _, a := range paramAttrs {
+			if a.Name == "project_id" && a.Validator == "lowercase_uuid" {
+				b.WriteString("\tif !lowercaseUUIDPattern.MatchString(parts[0]) {\n")
+				b.WriteString("\t\tresp.Diagnostics.AddError(\"Invalid import project_id\", \"Expected a lowercase project UUID.\")\n")
+				b.WriteString("\t\treturn\n\t}\n")
+			}
+		}
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"project_id\"), parts[0])...)\n")
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), parts[1])...)\n")
+		if idField != "id" {
+			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), parts[1])...)\n", idField)
+		}
 	} else {
 		b.WriteString("\tid := strings.TrimSpace(req.ID)\n")
 		b.WriteString("\tif id == \"\" {\n")
@@ -1502,23 +1969,99 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			fmt.Sprintf(`Expected the resource ID. Example: terraform import logfire_%s.%s "resource-id"`, cfg.Name, exampleRes))
 		b.WriteString("\t\treturn\n\t}\n")
 		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), id)...)\n")
+		if idField != "id" {
+			fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), id)...)\n", idField)
+		}
 	}
 	b.WriteString("}\n")
 
 	return formatGoFile(b.Bytes())
 }
 
-func buildItemCallArgs(op *Operation, paramAttrs []attrPlan, modelVar string) []string {
+func emitRequiredBoolGuards(b *bytes.Buffer, modelVar, diagsVar string, attrs []attrPlan) {
+	for _, a := range attrs {
+		if a.Required && a.Schema.Type == "boolean" && !a.Schema.Nullable {
+			// Guard against callers (such as Upjet) that bypass schema validation, so
+			// an unset value never silently coerces to false.
+			fmt.Fprintf(b, "\tif %s.%s.IsNull() || %s.%s.IsUnknown() {\n", modelVar, a.GoField, modelVar, a.GoField)
+			fmt.Fprintf(b, "\t\t%s.AddAttributeError(path.Root(%q), %q, %q)\n",
+				diagsVar, a.Name, "Missing "+a.Name+" value", fmt.Sprintf("The %s attribute must be explicitly set to true or false.", a.Name))
+			b.WriteString("\t\treturn\n\t}\n")
+		}
+	}
+}
+
+func addPlanModifierImport(thirdParty *[]string, apiType string) {
+	switch apiType {
+	case "boolean":
+		addUnique(thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"`)
+	case "integer":
+		addUnique(thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"`)
+	case "number":
+		addUnique(thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64planmodifier"`)
+	}
+}
+
+func emitRequiresReplaceModifier(b *bytes.Buffer, apiType string) {
+	switch apiType {
+	case "string":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},\n")
+	case "boolean":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},\n")
+	case "integer":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},\n")
+	case "number":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Float64{float64planmodifier.RequiresReplace()},\n")
+	}
+}
+
+func emitUseStateForUnknownModifier(b *bytes.Buffer, apiType string) {
+	switch apiType {
+	case "string":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},\n")
+	case "boolean":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},\n")
+	case "integer":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},\n")
+	case "number":
+		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Float64{float64planmodifier.UseStateForUnknown()},\n")
+	}
+}
+
+func emitSingletonPathArgs(b *bytes.Buffer, op *Operation, paramByName map[string]attrPlan, modelVar string) ([]string, error) {
 	args := []string{"ctx"}
-	paramField := map[string]string{}
-	for _, a := range paramAttrs {
-		paramField[a.Name] = a.GoField
+	for _, p := range op.Parameters {
+		if p.In != "path" {
+			continue
+		}
+		a, ok := paramByName[p.Name]
+		if !ok {
+			return nil, fmt.Errorf("operation %q path parameter %q not mapped to an attribute", op.OperationID, p.Name)
+		}
+		varName := oapiVarName(a.Name)
+		fmt.Fprintf(b, "\t%s := %s.%s.ValueString()\n", varName, modelVar, a.GoField)
+		args = append(args, varName)
+	}
+	return args, nil
+}
+
+func buildItemCallArgs(op *Operation, attrs []attrPlan, modelVar string) []string {
+	args := []string{"ctx"}
+	fieldByName := map[string]string{}
+	for _, a := range attrs {
+		fieldByName[a.Name] = a.GoField
+		if a.WriteField != "" {
+			fieldByName[a.WriteField] = a.GoField
+		}
+		if a.ReadField != "" {
+			fieldByName[a.ReadField] = a.GoField
+		}
 	}
 	for _, p := range op.Parameters {
 		if p.In != "path" {
 			continue
 		}
-		if goField, ok := paramField[p.Name]; ok {
+		if goField, ok := fieldByName[p.Name]; ok {
 			args = append(args, fmt.Sprintf("%s.%s.ValueString()", modelVar, goField))
 		} else {
 			args = append(args, fmt.Sprintf("%s.ID.ValueString()", modelVar))

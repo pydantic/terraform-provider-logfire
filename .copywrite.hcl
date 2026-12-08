@@ -11,8 +11,9 @@ project {
     "examples/**",
     "docs/**",
 
-    # Generated OpenAPI client (keeps go:generate header for golangci-lint)
+    # Generated OpenAPI client and tfgen resources
     "internal/client/openapi/client.gen.go",
+    "internal/provider/*_gen.go",
 
     # Repo/CI tooling
     ".github/**",

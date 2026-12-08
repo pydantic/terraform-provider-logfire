@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -16,12 +17,24 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	fwprovider "github.com/hashicorp/terraform-plugin-framework/provider"
+	pschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	rschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/numberplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 )
 
 type providerSchemaLock struct {
 	Version     int                        `json:"version"`
+	Provider    *schemaLockEntry           `json:"provider,omitempty"`
 	Resources   map[string]schemaLockEntry `json:"resources"`
 	DataSources map[string]schemaLockEntry `json:"data_sources"`
 }
@@ -33,13 +46,15 @@ type schemaLockEntry struct {
 }
 
 type attrLockEntry struct {
-	Kind        string                   `json:"kind"`
-	ElementType string                   `json:"element_type,omitempty"`
-	Required    bool                     `json:"required,omitempty"`
-	Optional    bool                     `json:"optional,omitempty"`
-	Computed    bool                     `json:"computed,omitempty"`
-	Sensitive   bool                     `json:"sensitive,omitempty"`
-	Attributes  map[string]attrLockEntry `json:"attributes,omitempty"`
+	Kind            string                   `json:"kind"`
+	ElementType     string                   `json:"element_type,omitempty"`
+	CustomType      string                   `json:"custom_type,omitempty"`
+	Required        bool                     `json:"required,omitempty"`
+	Optional        bool                     `json:"optional,omitempty"`
+	Computed        bool                     `json:"computed,omitempty"`
+	Sensitive       bool                     `json:"sensitive,omitempty"`
+	RequiresReplace bool                     `json:"requires_replace,omitempty"`
+	Attributes      map[string]attrLockEntry `json:"attributes,omitempty"`
 }
 
 type blockLockEntry struct {
@@ -49,22 +64,17 @@ type blockLockEntry struct {
 }
 
 // TestProviderSchemaCompatibility compares the live provider schema against
-// openapi/provider-schema-lock.json so additive OpenAPI syncs pass cleanly
-// while accidental breaking changes to Terraform state, Pulumi SDKs, or
-// Crossplane CRDs fail CI immediately.
+// openapi/provider-schema-lock.json so breaking changes to Terraform state,
+// Pulumi SDKs, or Crossplane CRDs fail CI immediately, and additive changes
+// require updating the committed lockfile (`UPDATE_SCHEMA_LOCK=1` or
+// `UPDATE_SCHEMA_LOCK_ADDITIVE=1` during automated OpenAPI syncs).
 func TestProviderSchemaCompatibility(t *testing.T) {
 	ctx := t.Context()
 	got := captureProviderSchemaLock(t, ctx)
 
 	lockPath := filepath.Join("..", "..", "openapi", "provider-schema-lock.json")
 	if os.Getenv("UPDATE_SCHEMA_LOCK") == "1" {
-		data, err := json.MarshalIndent(got, "", "  ")
-		if err != nil {
-			t.Fatalf("marshal schema lock: %v", err)
-		}
-		if err := os.WriteFile(lockPath, append(data, '\n'), 0o644); err != nil {
-			t.Fatalf("write %s: %v", lockPath, err)
-		}
+		writeSchemaLock(t, lockPath, got)
 		return
 	}
 
@@ -76,6 +86,9 @@ func TestProviderSchemaCompatibility(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatalf("parse %s: %v", lockPath, err)
 	}
+	if want.Version != 1 {
+		t.Fatalf("unsupported provider schema lock version %d in %s (expected 1)", want.Version, lockPath)
+	}
 
 	breaking, additive := diffProviderSchemaLock(want, got)
 	if len(breaking) > 0 {
@@ -83,8 +96,23 @@ func TestProviderSchemaCompatibility(t *testing.T) {
 			strings.Join(breaking, "\n  - "))
 	}
 	if len(additive) > 0 {
+		if len(breaking) == 0 && os.Getenv("UPDATE_SCHEMA_LOCK_ADDITIVE") == "1" {
+			writeSchemaLock(t, lockPath, got)
+			return
+		}
 		t.Errorf("Provider schema lock out of date (additive changes):\n  - %s\nRun `UPDATE_SCHEMA_LOCK=1 go test ./internal/provider -run TestProviderSchemaCompatibility` and commit openapi/provider-schema-lock.json.",
 			strings.Join(additive, "\n  - "))
+	}
+}
+
+func writeSchemaLock(t *testing.T, lockPath string, lock providerSchemaLock) {
+	t.Helper()
+	data, err := json.MarshalIndent(lock, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal schema lock: %v", err)
+	}
+	if err := os.WriteFile(lockPath, append(data, '\n'), 0o644); err != nil {
+		t.Fatalf("write %s: %v", lockPath, err)
 	}
 }
 
@@ -95,10 +123,14 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 		Resources: map[string]schemaLockEntry{
 			"logfire_example": {
 				Attributes: map[string]attrLockEntry{
-					"id":     {Kind: "string", Computed: true},
-					"name":   {Kind: "string", Optional: true},
-					"secret": {Kind: "string", Optional: true, Sensitive: true},
-					"count":  {Kind: "int64", Optional: true},
+					"id":       {Kind: "string", Computed: true},
+					"name":     {Kind: "string", Optional: true},
+					"req_only": {Kind: "string", Required: true},
+					"plain":    {Kind: "string", Optional: true},
+					"mutable":  {Kind: "string", Optional: true},
+					"dur":      {Kind: "string", Optional: true, CustomType: "provider.alertDurationType"},
+					"secret":   {Kind: "string", Optional: true, Sensitive: true},
+					"count":    {Kind: "int64", Optional: true},
 				},
 			},
 		},
@@ -113,6 +145,10 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 				Attributes: map[string]attrLockEntry{
 					"id":          {Kind: "string", Computed: true},
 					"name":        {Kind: "string", Optional: true},
+					"req_only":    {Kind: "string", Optional: true, Computed: true}, // Required -> Optional+Computed is additive
+					"plain":       {Kind: "string", Optional: true},
+					"mutable":     {Kind: "string", Optional: true},
+					"dur":         {Kind: "string", Optional: true, CustomType: "provider.alertDurationType"},
 					"secret":      {Kind: "string", Optional: true, Sensitive: true},
 					"count":       {Kind: "int64", Optional: true},
 					"description": {Kind: "string", Optional: true},
@@ -122,8 +158,8 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 		DataSources: map[string]schemaLockEntry{},
 	}
 	breaking, additive := diffProviderSchemaLock(base, additiveOnly)
-	if len(breaking) != 0 || len(additive) != 1 {
-		t.Fatalf("additiveOnly: breaking=%v additive=%v, want 0 breaking and 1 additive", breaking, additive)
+	if len(breaking) != 0 || len(additive) == 0 {
+		t.Fatalf("additiveOnly: breaking=%v additive=%v, want 0 breaking and >0 additive", breaking, additive)
 	}
 
 	// Breaking mutations must all be flagged.
@@ -132,28 +168,40 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 		Resources: map[string]schemaLockEntry{
 			"logfire_example": {
 				Attributes: map[string]attrLockEntry{
-					"id":     {Kind: "string", Computed: true},
-					"name":   {Kind: "string", Required: true},                   // tightened Optional -> Required
-					"secret": {Kind: "string", Optional: true, Sensitive: false}, // Sensitive true -> false
-					"count":  {Kind: "string", Optional: true},                   // type change int64 -> string
-					// "new_req" added as Required
-					"new_req": {Kind: "string", Required: true},
+					"id":       {Kind: "string", Computed: true},
+					"name":     {Kind: "string", Required: true},                        // tightened Optional -> Required
+					"req_only": {Kind: "string", Computed: true},                        // Required -> Computed-only
+					"plain":    {Kind: "string", Optional: true, Sensitive: true},       // Sensitive false -> true
+					"mutable":  {Kind: "string", Optional: true, RequiresReplace: true}, // added RequiresReplace
+					"dur":      {Kind: "string", Optional: true, CustomType: ""},        // dropped CustomType
+					"secret":   {Kind: "string", Optional: true, Sensitive: false},      // Sensitive true -> false
+					"count":    {Kind: "string", Optional: true},                        // type change int64 -> string
+					"new_req":  {Kind: "string", Required: true},                        // new Required attribute
 				},
 			},
 		},
 		DataSources: map[string]schemaLockEntry{},
 	}
 	breaking, _ = diffProviderSchemaLock(base, broken)
-	if len(breaking) < 4 {
-		t.Fatalf("expected >=4 breaking findings, got %v", breaking)
+	if len(breaking) < 8 {
+		t.Fatalf("expected >=8 breaking findings, got %d: %v", len(breaking), breaking)
 	}
 }
 
 func captureProviderSchemaLock(t *testing.T, ctx context.Context) providerSchemaLock {
 	t.Helper()
 	p := New("test")()
+	var pSchemaResp fwprovider.SchemaResponse
+	p.Schema(ctx, fwprovider.SchemaRequest{}, &pSchemaResp)
+	if pSchemaResp.Diagnostics.HasError() {
+		t.Fatalf("provider Schema() error: %v", pSchemaResp.Diagnostics)
+	}
+	provEntry := schemaLockEntry{
+		Attributes: captureProviderAttrs(t, pSchemaResp.Schema.Attributes),
+	}
 	lock := providerSchemaLock{
 		Version:     1,
+		Provider:    &provEntry,
 		Resources:   map[string]schemaLockEntry{},
 		DataSources: map[string]schemaLockEntry{},
 	}
@@ -168,8 +216,8 @@ func captureProviderSchemaLock(t *testing.T, ctx context.Context) providerSchema
 		}
 		lock.Resources[meta.TypeName] = schemaLockEntry{
 			SchemaVersion: resp.Schema.Version,
-			Attributes:    captureResourceAttrs(t, resp.Schema.Attributes),
-			Blocks:        captureResourceBlocks(t, resp.Schema.Blocks),
+			Attributes:    captureResourceAttrs(t, ctx, resp.Schema.Attributes),
+			Blocks:        captureResourceBlocks(t, ctx, resp.Schema.Blocks),
 		}
 	}
 	for _, build := range p.DataSources(ctx) {
@@ -183,12 +231,79 @@ func captureProviderSchemaLock(t *testing.T, ctx context.Context) providerSchema
 		}
 		lock.DataSources[meta.TypeName] = schemaLockEntry{
 			Attributes: captureDataSourceAttrs(t, resp.Schema.Attributes),
+			Blocks:     captureDataSourceBlocks(t, resp.Schema.Blocks),
 		}
 	}
 	return lock
 }
 
-func captureResourceAttrs(t *testing.T, attrs map[string]rschema.Attribute) map[string]attrLockEntry {
+func customTypeName(ct any) string {
+	if ct == nil {
+		return ""
+	}
+	rv := reflect.ValueOf(ct)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return ""
+	}
+	return reflect.TypeOf(ct).String()
+}
+
+func captureProviderAttrs(t *testing.T, attrs map[string]pschema.Attribute) map[string]attrLockEntry {
+	t.Helper()
+	out := make(map[string]attrLockEntry, len(attrs))
+	for name, a := range attrs {
+		entry := attrLockEntry{
+			Required:   a.IsRequired(),
+			Optional:   a.IsOptional(),
+			Sensitive:  a.IsSensitive(),
+			CustomType: customTypeName(a.GetType()),
+		}
+		switch v := a.(type) {
+		case pschema.StringAttribute:
+			entry.Kind = "string"
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.Int64Attribute:
+			entry.Kind = "int64"
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.Float64Attribute:
+			entry.Kind = "float64"
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.NumberAttribute:
+			entry.Kind = "number"
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.BoolAttribute:
+			entry.Kind = "bool"
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.ListAttribute:
+			entry.Kind = "list"
+			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.SetAttribute:
+			entry.Kind = "set"
+			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+		case pschema.MapAttribute:
+			entry.Kind = "map"
+			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+		default:
+			t.Fatalf("unsupported provider attribute %q type %T", name, a)
+		}
+		out[name] = entry
+	}
+	return out
+}
+
+func hasRequiresReplace[M interface{ Description(context.Context) string }](ctx context.Context, mods []M, want string) bool {
+	for _, m := range mods {
+		if m.Description(ctx) == want {
+			return true
+		}
+	}
+	return false
+}
+
+func captureResourceAttrs(t *testing.T, ctx context.Context, attrs map[string]rschema.Attribute) map[string]attrLockEntry {
 	t.Helper()
 	out := make(map[string]attrLockEntry, len(attrs))
 	for name, a := range attrs {
@@ -201,33 +316,67 @@ func captureResourceAttrs(t *testing.T, attrs map[string]rschema.Attribute) map[
 		switch v := a.(type) {
 		case rschema.StringAttribute:
 			entry.Kind = "string"
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, stringplanmodifier.RequiresReplace().Description(ctx))
 		case rschema.Int64Attribute:
 			entry.Kind = "int64"
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, int64planmodifier.RequiresReplace().Description(ctx))
 		case rschema.Float64Attribute:
 			entry.Kind = "float64"
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, float64planmodifier.RequiresReplace().Description(ctx))
+		case rschema.NumberAttribute:
+			entry.Kind = "number"
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, numberplanmodifier.RequiresReplace().Description(ctx))
 		case rschema.BoolAttribute:
 			entry.Kind = "bool"
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, boolplanmodifier.RequiresReplace().Description(ctx))
 		case rschema.ListAttribute:
 			entry.Kind = "list"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, listplanmodifier.RequiresReplace().Description(ctx))
 		case rschema.SetAttribute:
 			entry.Kind = "set"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, setplanmodifier.RequiresReplace().Description(ctx))
 		case rschema.MapAttribute:
 			entry.Kind = "map"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, mapplanmodifier.RequiresReplace().Description(ctx))
+		case rschema.ObjectAttribute:
+			entry.Kind = "object"
+			entry.ElementType = v.GetType().String()
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, objectplanmodifier.RequiresReplace().Description(ctx))
+		case rschema.DynamicAttribute:
+			entry.Kind = "dynamic"
+			entry.CustomType = customTypeName(v.CustomType)
 		case rschema.SingleNestedAttribute:
 			entry.Kind = "single_nested"
-			entry.Attributes = captureResourceAttrs(t, v.Attributes)
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, objectplanmodifier.RequiresReplace().Description(ctx))
+			entry.Attributes = captureResourceAttrs(t, ctx, v.Attributes)
 		case rschema.ListNestedAttribute:
 			entry.Kind = "list_nested"
-			entry.Attributes = captureResourceAttrs(t, v.NestedObject.Attributes)
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, listplanmodifier.RequiresReplace().Description(ctx))
+			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		case rschema.SetNestedAttribute:
 			entry.Kind = "set_nested"
-			entry.Attributes = captureResourceAttrs(t, v.NestedObject.Attributes)
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, setplanmodifier.RequiresReplace().Description(ctx))
+			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		case rschema.MapNestedAttribute:
 			entry.Kind = "map_nested"
-			entry.Attributes = captureResourceAttrs(t, v.NestedObject.Attributes)
+			entry.CustomType = customTypeName(v.CustomType)
+			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, mapplanmodifier.RequiresReplace().Description(ctx))
+			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		default:
 			t.Fatalf("unsupported resource attribute %q type %T", name, a)
 		}
@@ -236,7 +385,7 @@ func captureResourceAttrs(t *testing.T, attrs map[string]rschema.Attribute) map[
 	return out
 }
 
-func captureResourceBlocks(t *testing.T, blocks map[string]rschema.Block) map[string]blockLockEntry {
+func captureResourceBlocks(t *testing.T, ctx context.Context, blocks map[string]rschema.Block) map[string]blockLockEntry {
 	t.Helper()
 	if len(blocks) == 0 {
 		return nil
@@ -247,20 +396,20 @@ func captureResourceBlocks(t *testing.T, blocks map[string]rschema.Block) map[st
 		case rschema.SingleNestedBlock:
 			out[name] = blockLockEntry{
 				Kind:       "single_nested_block",
-				Attributes: captureResourceAttrs(t, v.Attributes),
-				Blocks:     captureResourceBlocks(t, v.Blocks),
+				Attributes: captureResourceAttrs(t, ctx, v.Attributes),
+				Blocks:     captureResourceBlocks(t, ctx, v.Blocks),
 			}
 		case rschema.ListNestedBlock:
 			out[name] = blockLockEntry{
 				Kind:       "list_nested_block",
-				Attributes: captureResourceAttrs(t, v.NestedObject.Attributes),
-				Blocks:     captureResourceBlocks(t, v.NestedObject.Blocks),
+				Attributes: captureResourceAttrs(t, ctx, v.NestedObject.Attributes),
+				Blocks:     captureResourceBlocks(t, ctx, v.NestedObject.Blocks),
 			}
 		case rschema.SetNestedBlock:
 			out[name] = blockLockEntry{
 				Kind:       "set_nested_block",
-				Attributes: captureResourceAttrs(t, v.NestedObject.Attributes),
-				Blocks:     captureResourceBlocks(t, v.NestedObject.Blocks),
+				Attributes: captureResourceAttrs(t, ctx, v.NestedObject.Attributes),
+				Blocks:     captureResourceBlocks(t, ctx, v.NestedObject.Blocks),
 			}
 		default:
 			t.Fatalf("unsupported resource block %q type %T", name, blk)
@@ -282,32 +431,53 @@ func captureDataSourceAttrs(t *testing.T, attrs map[string]dsschema.Attribute) m
 		switch v := a.(type) {
 		case dsschema.StringAttribute:
 			entry.Kind = "string"
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.Int64Attribute:
 			entry.Kind = "int64"
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.Float64Attribute:
 			entry.Kind = "float64"
+			entry.CustomType = customTypeName(v.CustomType)
+		case dsschema.NumberAttribute:
+			entry.Kind = "number"
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.BoolAttribute:
 			entry.Kind = "bool"
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.ListAttribute:
 			entry.Kind = "list"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.SetAttribute:
 			entry.Kind = "set"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.MapAttribute:
 			entry.Kind = "map"
 			entry.ElementType = v.ElementType.String()
+			entry.CustomType = customTypeName(v.CustomType)
+		case dsschema.ObjectAttribute:
+			entry.Kind = "object"
+			entry.ElementType = v.GetType().String()
+			entry.CustomType = customTypeName(v.CustomType)
+		case dsschema.DynamicAttribute:
+			entry.Kind = "dynamic"
+			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.SingleNestedAttribute:
 			entry.Kind = "single_nested"
+			entry.CustomType = customTypeName(v.CustomType)
 			entry.Attributes = captureDataSourceAttrs(t, v.Attributes)
 		case dsschema.ListNestedAttribute:
 			entry.Kind = "list_nested"
+			entry.CustomType = customTypeName(v.CustomType)
 			entry.Attributes = captureDataSourceAttrs(t, v.NestedObject.Attributes)
 		case dsschema.SetNestedAttribute:
 			entry.Kind = "set_nested"
+			entry.CustomType = customTypeName(v.CustomType)
 			entry.Attributes = captureDataSourceAttrs(t, v.NestedObject.Attributes)
 		case dsschema.MapNestedAttribute:
 			entry.Kind = "map_nested"
+			entry.CustomType = customTypeName(v.CustomType)
 			entry.Attributes = captureDataSourceAttrs(t, v.NestedObject.Attributes)
 		default:
 			t.Fatalf("unsupported data source attribute %q type %T", name, a)
@@ -317,7 +487,47 @@ func captureDataSourceAttrs(t *testing.T, attrs map[string]dsschema.Attribute) m
 	return out
 }
 
+func captureDataSourceBlocks(t *testing.T, blocks map[string]dsschema.Block) map[string]blockLockEntry {
+	t.Helper()
+	if len(blocks) == 0 {
+		return nil
+	}
+	out := make(map[string]blockLockEntry, len(blocks))
+	for name, blk := range blocks {
+		switch v := blk.(type) {
+		case dsschema.SingleNestedBlock:
+			out[name] = blockLockEntry{
+				Kind:       "single_nested_block",
+				Attributes: captureDataSourceAttrs(t, v.Attributes),
+				Blocks:     captureDataSourceBlocks(t, v.Blocks),
+			}
+		case dsschema.ListNestedBlock:
+			out[name] = blockLockEntry{
+				Kind:       "list_nested_block",
+				Attributes: captureDataSourceAttrs(t, v.NestedObject.Attributes),
+				Blocks:     captureDataSourceBlocks(t, v.NestedObject.Blocks),
+			}
+		case dsschema.SetNestedBlock:
+			out[name] = blockLockEntry{
+				Kind:       "set_nested_block",
+				Attributes: captureDataSourceAttrs(t, v.NestedObject.Attributes),
+				Blocks:     captureDataSourceBlocks(t, v.NestedObject.Blocks),
+			}
+		default:
+			t.Fatalf("unsupported data source block %q type %T", name, blk)
+		}
+	}
+	return out
+}
+
 func diffProviderSchemaLock(want, got providerSchemaLock) (breaking, additive []string) {
+	if want.Provider != nil && got.Provider != nil {
+		diffAttrMap("provider", want.Provider.Attributes, got.Provider.Attributes, &breaking, &additive)
+	} else if want.Provider == nil && got.Provider != nil {
+		additive = append(additive, "provider schema added")
+	} else if want.Provider != nil && got.Provider == nil {
+		breaking = append(breaking, "provider schema removed")
+	}
 	diffSchemaMap("resource", want.Resources, got.Resources, &breaking, &additive)
 	diffSchemaMap("data_source", want.DataSources, got.DataSources, &breaking, &additive)
 	sort.Strings(breaking)
@@ -378,25 +588,35 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 		if w.Kind != g.Kind || w.ElementType != g.ElementType {
 			*breaking = append(*breaking, fmt.Sprintf("%s type changed %s(%s) -> %s(%s)", full, w.Kind, w.ElementType, g.Kind, g.ElementType))
 		}
-		if !w.Required && g.Required {
-			*breaking = append(*breaking, fmt.Sprintf("%s tightened to Required", full))
-		} else if w.Required && !g.Required {
-			*additive = append(*additive, fmt.Sprintf("%s relaxed from Required", full))
+		if w.CustomType != g.CustomType {
+			*breaking = append(*breaking, fmt.Sprintf("%s custom_type changed %q -> %q", full, w.CustomType, g.CustomType))
+		}
+		if (w.Required || w.Optional) && !g.Required && !g.Optional {
+			*breaking = append(*breaking, fmt.Sprintf("%s removed configurability (became Computed-only)", full))
+		} else {
+			if !w.Required && g.Required {
+				*breaking = append(*breaking, fmt.Sprintf("%s tightened to Required", full))
+			} else if w.Required && !g.Required {
+				*additive = append(*additive, fmt.Sprintf("%s relaxed from Required to Optional", full))
+			}
+			if !w.Optional && g.Optional && !w.Required {
+				*additive = append(*additive, fmt.Sprintf("%s added Optional", full))
+			}
 		}
 		if w.Computed && !g.Computed {
 			*breaking = append(*breaking, fmt.Sprintf("%s dropped Computed", full))
 		} else if !w.Computed && g.Computed {
 			*additive = append(*additive, fmt.Sprintf("%s added Computed", full))
 		}
-		if w.Optional && !g.Optional && !g.Required {
-			*breaking = append(*breaking, fmt.Sprintf("%s dropped Optional", full))
-		} else if !w.Optional && g.Optional && !w.Required {
-			*additive = append(*additive, fmt.Sprintf("%s added Optional", full))
-		}
 		if w.Sensitive && !g.Sensitive {
 			*breaking = append(*breaking, fmt.Sprintf("%s dropped Sensitive", full))
 		} else if !w.Sensitive && g.Sensitive {
-			*additive = append(*additive, fmt.Sprintf("%s marked Sensitive", full))
+			*breaking = append(*breaking, fmt.Sprintf("%s marked Sensitive (breaks Upjet CRDs and non-sensitive outputs)", full))
+		}
+		if !w.RequiresReplace && g.RequiresReplace {
+			*breaking = append(*breaking, fmt.Sprintf("%s added RequiresReplace", full))
+		} else if w.RequiresReplace && !g.RequiresReplace {
+			*additive = append(*additive, fmt.Sprintf("%s dropped RequiresReplace", full))
 		}
 		diffAttrMap(full, w.Attributes, g.Attributes, breaking, additive)
 	}

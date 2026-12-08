@@ -1,5 +1,28 @@
 {
   "version": 1,
+  "provider": {
+    "attributes": {
+      "api_key": {
+        "kind": "string",
+        "optional": true,
+        "sensitive": true
+      },
+      "base_url": {
+        "kind": "string",
+        "optional": true
+      },
+      "custom_headers": {
+        "kind": "map",
+        "element_type": "basetypes.StringType",
+        "optional": true,
+        "sensitive": true
+      },
+      "organization": {
+        "kind": "string",
+        "optional": true
+      }
+    }
+  },
   "resources": {
     "logfire_alert": {
       "attributes": {
@@ -33,6 +56,7 @@
         },
         "frequency": {
           "kind": "string",
+          "custom_type": "provider.alertDurationType",
           "required": true
         },
         "id": {
@@ -72,7 +96,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "query": {
           "kind": "string",
@@ -80,6 +105,7 @@
         },
         "time_window": {
           "kind": "string",
+          "custom_type": "provider.alertDurationType",
           "required": true
         },
         "watermark": {
@@ -112,7 +138,8 @@
         },
         "expires_at": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "gateway": {
           "kind": "single_nested",
@@ -150,7 +177,8 @@
         },
         "project_id": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "project_name": {
           "kind": "string",
@@ -159,7 +187,8 @@
         "scopes": {
           "kind": "set",
           "element_type": "basetypes.StringType",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "token": {
           "kind": "string",
@@ -266,11 +295,13 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "slug": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         }
       }
     },
@@ -286,7 +317,8 @@
         },
         "environment": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "id": {
           "kind": "string",
@@ -298,11 +330,13 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "service_namespace": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "token": {
           "kind": "string",
@@ -319,11 +353,13 @@
       "attributes": {
         "adopt_token_id": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "application_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "created_at": {
           "kind": "string",
@@ -339,7 +375,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "revoke_on_destroy": {
           "kind": "bool",
@@ -377,7 +414,8 @@
         },
         "expires_at": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "id": {
           "kind": "string",
@@ -389,7 +427,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "project_name": {
           "kind": "string",
@@ -619,7 +658,8 @@
         },
         "slug": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         }
       }
     },
@@ -804,7 +844,8 @@
         },
         "template_slug": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         }
       }
     },
@@ -906,7 +947,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "weekly_usd": {
           "kind": "int64",
@@ -948,11 +990,13 @@
         },
         "slug": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "vendor": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         }
       }
     },
@@ -1206,7 +1250,8 @@
         },
         "expires_at": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "id": {
           "kind": "string",
@@ -1214,7 +1259,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "project_name": {
           "kind": "string",
@@ -1409,7 +1455,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "rolling_window": {
           "kind": "string",
@@ -1418,11 +1465,13 @@
         "scope_kind": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "requires_replace": true
         },
         "scope_value": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "source": {
           "kind": "string",
@@ -1459,7 +1508,8 @@
         },
         "expires_at": {
           "kind": "string",
-          "optional": true
+          "optional": true,
+          "requires_replace": true
         },
         "id": {
           "kind": "string",
@@ -1467,7 +1517,8 @@
         },
         "project_id": {
           "kind": "string",
-          "required": true
+          "required": true,
+          "requires_replace": true
         },
         "project_name": {
           "kind": "string",

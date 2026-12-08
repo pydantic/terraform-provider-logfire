@@ -37,6 +37,7 @@ type AttributeConfig struct {
 	Immutable         bool   `yaml:"immutable"`
 	ComputedOnly      bool   `yaml:"computed_only"`
 	ImmutableComputed bool   `yaml:"immutable_computed"`
+	ClearOnNull       *bool  `yaml:"clear_on_null"`
 }
 
 // ImportConfig controls ResourceWithImportState generation.
@@ -116,6 +117,9 @@ func (m *Manifest) validate() error {
 		if ds.Read.Method == "" || ds.Read.Path == "" {
 			return fmt.Errorf("data_sources[%q]: read.method and read.path are required", ds.Name)
 		}
+		if err := validateAttrConfigs("data_sources["+ds.Name+"]", ds.Attributes); err != nil {
+			return err
+		}
 		if seenOutputs[ds.Output] {
 			return fmt.Errorf("duplicate output path %q", ds.Output)
 		}
@@ -138,6 +142,12 @@ func (m *Manifest) validate() error {
 			if r.SingletonID == "" && r.IDFromParam == "" {
 				return fmt.Errorf("resources[%q]: singleton resource requires singleton_id or id_from_param", r.Name)
 			}
+			if r.Delete == nil || (!r.Delete.ResetAllNull && len(r.Delete.Reset) == 0) {
+				return fmt.Errorf("resources[%q]: singleton resource requires delete.reset_all_null or non-empty delete.reset", r.Name)
+			}
+		}
+		if err := validateAttrConfigs("resources["+r.Name+"]", r.Attributes); err != nil {
+			return err
 		}
 		if r.Kind == "crud" {
 			if r.Create == nil || r.Create.Method == "" || r.Create.Path == "" {
@@ -173,11 +183,25 @@ func orderedKeys(explicit []string, attrs map[string]AttributeConfig, available 
 	}
 	sort.Strings(rest)
 	out = append(out, rest...)
+	var attrOnly []string
 	for k := range attrs {
 		if !seen[k] {
 			seen[k] = true
-			out = append(out, k)
+			attrOnly = append(attrOnly, k)
 		}
 	}
+	sort.Strings(attrOnly)
+	out = append(out, attrOnly...)
 	return out
+}
+
+func validateAttrConfigs(owner string, attrs map[string]AttributeConfig) error {
+	for name, ac := range attrs {
+		switch ac.Validator {
+		case "", "lowercase_uuid", "non_empty":
+		default:
+			return fmt.Errorf("%s.attributes[%q]: unsupported validator %q (expected \"lowercase_uuid\" or \"non_empty\")", owner, name, ac.Validator)
+		}
+	}
+	return nil
 }

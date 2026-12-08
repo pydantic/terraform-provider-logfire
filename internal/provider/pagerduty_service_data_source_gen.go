@@ -91,7 +91,7 @@ func (d *PagerDutyServiceDataSource) Read(ctx context.Context, req datasource.Re
 	}
 	rawResp, err := d.client.OpenAPI().GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGet(ctx, config.PagerDutyServiceID.ValueString(), params)
 	out, err := logclient.DecodeOpenAPIResponse[openapi.PagerDutyServiceView](
-		ctx, http.MethodGet, "", rawResp, err, 200)
+		ctx, http.MethodGet, "/api/v1/integrations/pagerduty/services/{pagerduty_service_id}/", rawResp, err, 200)
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to read PagerDuty service", err.Error())
 		return

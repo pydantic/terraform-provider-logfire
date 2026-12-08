@@ -102,6 +102,14 @@ func TestGenerateRepoManifestDeterministic(t *testing.T) {
 			t.Fatalf("%s failed Go parse: %v", first[i].RelPath, err)
 		}
 	}
+	if err := run(
+		filepath.Join("..", "..", "openapi", "api.json"),
+		filepath.Join("..", "..", "openapi", "resources.yaml"),
+		filepath.Join("..", ".."),
+		true,
+	); err != nil {
+		t.Fatalf("tfgen -check failed against repo files: %v", err)
+	}
 }
 
 func TestGenerateCRUDResource(t *testing.T) {
@@ -299,5 +307,212 @@ func TestGenerateDriftErrors(t *testing.T) {
 	}
 	if _, err := generateAll(spec, manifest); err == nil || !strings.Contains(err.Error(), "/v1/does-not-exist/") {
 		t.Fatalf("expected missing path error, got %v", err)
+	}
+}
+
+func TestGenerateCRUDOptionalDefaultsSecretsAndRenames(t *testing.T) {
+	t.Parallel()
+	spec := &OpenAPISpec{
+		Paths: map[string]map[string]Operation{
+			"/v1/items/": {
+				"post": {
+					OperationID: "create_item",
+					RequestBody: &RequestBody{
+						Required: true,
+						Content: map[string]MediaType{
+							"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemCreate"}},
+						},
+					},
+					Responses: map[string]Response{
+						"201": {
+							Content: map[string]MediaType{
+								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
+							},
+						},
+					},
+				},
+			},
+			"/v1/items/{item_name}/": {
+				"get": {
+					OperationID: "get_item",
+					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+					Responses: map[string]Response{
+						"200": {
+							Content: map[string]MediaType{
+								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
+							},
+						},
+					},
+				},
+				"patch": {
+					OperationID: "patch_item",
+					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+					RequestBody: &RequestBody{
+						Required: true,
+						Content: map[string]MediaType{
+							"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemPatch"}},
+						},
+					},
+					Responses: map[string]Response{
+						"200": {
+							Content: map[string]MediaType{
+								"application/json": {Schema: Schema{Ref: "#/components/schemas/ItemRead"}},
+							},
+						},
+					},
+				},
+				"delete": {
+					OperationID: "delete_item",
+					Parameters:  []Parameter{{Name: "item_name", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+					Responses:   map[string]Response{"204": {Description: "No Content"}},
+				},
+			},
+		},
+	}
+	spec.Components.Schemas = map[string]Schema{
+		"ItemMode": {Type: "string", Enum: []any{"fast", "safe"}},
+		"ItemCreate": {
+			Type:     "object",
+			Required: []string{"item_name", "api_key"},
+			Properties: map[string]Schema{
+				"item_name":    {Type: "string"},
+				"display_name": {Type: "string"},
+				"active":       {Type: "boolean", Default: true},
+				"mode":         {Ref: "#/components/schemas/ItemMode"},
+				"api_key":      {Type: "string", WriteOnly: true, Format: "password"},
+			},
+		},
+		"ItemPatch": {
+			Type: "object",
+			Properties: map[string]Schema{
+				"display_name": {Type: "string"},
+				"active":       {Type: "boolean"},
+				"mode":         {AnyOf: []Schema{{Ref: "#/components/schemas/ItemMode"}, {Type: "null"}}},
+			},
+		},
+		"ItemRead": {
+			Type:     "object",
+			Required: []string{"item_name", "display_name", "active"},
+			Properties: map[string]Schema{
+				"item_name":    {Type: "string"},
+				"display_name": {Type: "string"},
+				"active":       {Type: "boolean"},
+				"mode":         {AnyOf: []Schema{{Ref: "#/components/schemas/ItemMode"}, {Type: "null"}}},
+			},
+		},
+	}
+
+	manifest := &Manifest{
+		Version: 1,
+		Resources: []ResourceConfig{
+			{
+				Name:        "item",
+				Kind:        "crud",
+				TypeName:    "ItemResource",
+				ModelName:   "ItemModel",
+				Output:      "internal/provider/item_resource_gen.go",
+				DisplayName: "item",
+				Description: "Manages an item.",
+				IDField:     "item_name",
+				Create:      &OperationRef{Method: "POST", Path: "/v1/items/"},
+				Read:        OperationRef{Method: "GET", Path: "/v1/items/{item_name}/"},
+				Update:      &OperationRef{Method: "PATCH", Path: "/v1/items/{item_name}/"},
+				Delete:      &DeleteConfig{Method: "DELETE", Path: "/v1/items/{item_name}/"},
+				Attributes: map[string]AttributeConfig{
+					"item_name": {Description: "Natural key."},
+					"title":     {WriteField: "display_name", ReadField: "display_name", Description: "Renamed display name."},
+					"active":    {Description: "Active flag with default."},
+					"mode":      {Description: "Optional nullable enum."},
+					"api_key":   {Description: "Write-only secret."},
+				},
+			},
+		},
+	}
+
+	files, err := generateAll(spec, manifest)
+	if err != nil {
+		t.Fatalf("generateAll: %v", err)
+	}
+	src := string(files[0].Content)
+	if _, err := parser.ParseFile(token.NewFileSet(), files[0].RelPath, files[0].Content, parser.AllErrors); err != nil {
+		t.Fatalf("generated code failed Go parse: %v\n%s", err, src)
+	}
+	for _, want := range []string{
+		`"item_name": schema.StringAttribute{`,
+		`booldefault.StaticBool(true)`,
+		`plan.Active.ValueBoolPointer()`,
+		`plan.Title.ValueStringPointer()`,
+		`optionalEnumPtr[openapi.ItemMode](plan.Mode)`,
+		`clearedNullableEnum[openapi.ItemMode](plan.Mode)`,
+		`logclient.WithRedactedSecrets(ctx, plan.APIKey.ValueString())`,
+		`Sensitive:`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated source missing %q\n%s", want, src)
+		}
+	}
+	if strings.Contains(src, "new(plan.") {
+		t.Errorf("generated source must not wrap optional scalar in new(plan...):\n%s", src)
+	}
+	if strings.Contains(src, `"display_name":`) {
+		t.Errorf("renamed wire field display_name must not emit phantom attribute:\n%s", src)
+	}
+}
+
+func TestManifestValidationRejectsMissingSingletonDeleteAndBadValidator(t *testing.T) {
+	t.Parallel()
+	m1 := Manifest{
+		Version: 1,
+		Resources: []ResourceConfig{
+			{
+				Name:        "s",
+				Kind:        "singleton",
+				TypeName:    "S",
+				ModelName:   "SM",
+				Output:      "a.go",
+				SingletonID: "organization",
+				Read:        OperationRef{Method: "GET", Path: "/v1/a"},
+				Update:      &OperationRef{Method: "PATCH", Path: "/v1/a"},
+			},
+		},
+	}
+	if err := m1.validate(); err == nil || !strings.Contains(err.Error(), "delete") {
+		t.Fatalf("expected singleton delete validation error, got %v", err)
+	}
+
+	m2 := Manifest{
+		Version: 1,
+		DataSources: []DataSourceConfig{
+			{
+				Name:       "d",
+				TypeName:   "D",
+				ModelName:  "DM",
+				Output:     "d.go",
+				Read:       OperationRef{Method: "GET", Path: "/v1/d"},
+				Attributes: map[string]AttributeConfig{"x": {Validator: "typo_validator"}},
+			},
+		},
+	}
+	if err := m2.validate(); err == nil || !strings.Contains(err.Error(), "unsupported validator") {
+		t.Fatalf("expected bad validator error, got %v", err)
+	}
+}
+
+func TestOrderedKeysDeterministic(t *testing.T) {
+	t.Parallel()
+	attrs := map[string]AttributeConfig{
+		"zeta":  {},
+		"alpha": {},
+		"mid":   {},
+	}
+	first := orderedKeys(nil, attrs, nil)
+	for range 20 {
+		got := orderedKeys(nil, attrs, nil)
+		if strings.Join(got, ",") != strings.Join(first, ",") {
+			t.Fatalf("orderedKeys non-deterministic: %v vs %v", first, got)
+		}
+	}
+	if strings.Join(first, ",") != "alpha,mid,zeta" {
+		t.Fatalf("orderedKeys = %v, want [alpha mid zeta]", first)
 	}
 }

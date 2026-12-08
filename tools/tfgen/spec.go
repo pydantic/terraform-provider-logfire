@@ -58,39 +58,46 @@ type MediaType struct {
 
 // Schema represents a JSON Schema / OpenAPI 3.1 schema object.
 type Schema struct {
-	Ref         string            `json:"$ref"`
-	Type        any               `json:"type"`
-	Format      string            `json:"format"`
-	Title       string            `json:"title"`
-	Description string            `json:"description"`
-	Default     any               `json:"default"`
-	Enum        []any             `json:"enum"`
-	MinLength   *int              `json:"minLength"`
-	MaxLength   *int              `json:"maxLength"`
-	Minimum     *float64          `json:"minimum"`
-	Maximum     *float64          `json:"maximum"`
-	Pattern     string            `json:"pattern"`
-	Properties  map[string]Schema `json:"properties"`
-	Required    []string          `json:"required"`
-	AnyOf       []Schema          `json:"anyOf"`
-	Items       *Schema           `json:"items"`
+	Ref              string            `json:"$ref"`
+	Type             any               `json:"type"`
+	Format           string            `json:"format"`
+	Title            string            `json:"title"`
+	Description      string            `json:"description"`
+	Default          any               `json:"default"`
+	WriteOnly        bool              `json:"writeOnly"`
+	Enum             []any             `json:"enum"`
+	MinLength        *int              `json:"minLength"`
+	MaxLength        *int              `json:"maxLength"`
+	Minimum          *float64          `json:"minimum"`
+	Maximum          *float64          `json:"maximum"`
+	ExclusiveMinimum *float64          `json:"exclusiveMinimum"`
+	ExclusiveMaximum *float64          `json:"exclusiveMaximum"`
+	Pattern          string            `json:"pattern"`
+	Properties       map[string]Schema `json:"properties"`
+	Required         []string          `json:"required"`
+	AnyOf            []Schema          `json:"anyOf"`
+	Items            *Schema           `json:"items"`
 }
 
 // ResolvedSchema is an OpenAPI 3.1 schema unwrapped from $ref and anyOf-with-null.
 type ResolvedSchema struct {
-	Type        string
-	Format      string
-	Nullable    bool
-	RefName     string
-	Enum        []string
-	Default     any
-	HasDefault  bool
-	MinLength   *int
-	MaxLength   *int
-	Minimum     *int64
-	Maximum     *int64
-	Pattern     string
-	Description string
+	Type             string
+	Format           string
+	Nullable         bool
+	WriteOnly        bool
+	RefName          string
+	InlineEnumGoType string
+	Enum             []string
+	Default          any
+	HasDefault       bool
+	MinLength        *int
+	MaxLength        *int
+	Minimum          *float64
+	Maximum          *float64
+	ExclusiveMinimum *float64
+	ExclusiveMaximum *float64
+	Pattern          string
+	Description      string
 }
 
 func loadOpenAPISpec(path string) (*OpenAPISpec, error) {
@@ -172,22 +179,80 @@ func (s *OpenAPISpec) successResponseSchema(op *Operation) (int, string, *Schema
 }
 
 func (s *OpenAPISpec) resolveSchema(sc Schema) (ResolvedSchema, error) {
+	return s.resolveSchemaVisited(sc, map[string]bool{})
+}
+
+func (s *OpenAPISpec) resolvePropertySchema(parentSchemaName, propName string, sc Schema) (ResolvedSchema, error) {
+	rs, err := s.resolveSchema(sc)
+	if err != nil {
+		return ResolvedSchema{}, err
+	}
+	if rs.RefName == "" && len(rs.Enum) > 0 && parentSchemaName != "" {
+		rs.InlineEnumGoType = oapiGoName(parentSchemaName) + oapiGoName(propName)
+	}
+	return rs, nil
+}
+
+func (rs ResolvedSchema) enumGoType() string {
+	if len(rs.Enum) == 0 {
+		return ""
+	}
+	if rs.RefName != "" {
+		return oapiGoName(rs.RefName)
+	}
+	return rs.InlineEnumGoType
+}
+
+func mergeOuterConstraints(inner *ResolvedSchema, outer ResolvedSchema) {
+	inner.Nullable = inner.Nullable || outer.Nullable
+	inner.WriteOnly = inner.WriteOnly || outer.WriteOnly
+	if outer.HasDefault {
+		inner.Default = outer.Default
+		inner.HasDefault = true
+	}
+	if outer.Description != "" {
+		inner.Description = outer.Description
+	}
+	if outer.Format != "" {
+		inner.Format = outer.Format
+	}
+	if outer.MinLength != nil {
+		inner.MinLength = outer.MinLength
+	}
+	if outer.MaxLength != nil {
+		inner.MaxLength = outer.MaxLength
+	}
+	if outer.Minimum != nil {
+		inner.Minimum = outer.Minimum
+	}
+	if outer.Maximum != nil {
+		inner.Maximum = outer.Maximum
+	}
+	if outer.ExclusiveMinimum != nil {
+		inner.ExclusiveMinimum = outer.ExclusiveMinimum
+	}
+	if outer.ExclusiveMaximum != nil {
+		inner.ExclusiveMaximum = outer.ExclusiveMaximum
+	}
+	if outer.Pattern != "" {
+		inner.Pattern = outer.Pattern
+	}
+}
+
+func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (ResolvedSchema, error) {
 	out := ResolvedSchema{
-		Description: sc.Description,
-		Default:     sc.Default,
-		HasDefault:  sc.Default != nil,
-		MinLength:   sc.MinLength,
-		MaxLength:   sc.MaxLength,
-		Pattern:     sc.Pattern,
-		Format:      sc.Format,
-	}
-	if sc.Minimum != nil {
-		v := int64(*sc.Minimum)
-		out.Minimum = &v
-	}
-	if sc.Maximum != nil {
-		v := int64(*sc.Maximum)
-		out.Maximum = &v
+		Description:      sc.Description,
+		Default:          sc.Default,
+		HasDefault:       sc.Default != nil,
+		WriteOnly:        sc.WriteOnly,
+		MinLength:        sc.MinLength,
+		MaxLength:        sc.MaxLength,
+		Minimum:          sc.Minimum,
+		Maximum:          sc.Maximum,
+		ExclusiveMinimum: sc.ExclusiveMinimum,
+		ExclusiveMaximum: sc.ExclusiveMaximum,
+		Pattern:          sc.Pattern,
+		Format:           sc.Format,
 	}
 
 	// OpenAPI 3.1 nullable pattern: anyOf: [<inner>, {"type": "null"}]
@@ -201,55 +266,34 @@ func (s *OpenAPISpec) resolveSchema(sc Schema) (ResolvedSchema, error) {
 			}
 		}
 		if len(nonNull) == 1 {
-			inner, err := s.resolveSchema(nonNull[0])
+			inner, err := s.resolveSchemaVisited(nonNull[0], visited)
 			if err != nil {
 				return ResolvedSchema{}, err
 			}
-			inner.Nullable = inner.Nullable || out.Nullable
-			if out.HasDefault && !inner.HasDefault {
-				inner.Default = out.Default
-				inner.HasDefault = true
-			}
-			if out.Description != "" && inner.Description == "" {
-				inner.Description = out.Description
-			}
+			mergeOuterConstraints(&inner, out)
 			return inner, nil
 		}
 	}
 
 	if sc.Ref != "" {
+		if visited[sc.Ref] {
+			return ResolvedSchema{}, fmt.Errorf("cyclic schema $ref %q", sc.Ref)
+		}
+		visited[sc.Ref] = true
+		defer delete(visited, sc.Ref)
+
 		refName, target, err := s.lookupSchema(sc.Ref)
 		if err != nil {
 			return ResolvedSchema{}, err
 		}
-		inner, err := s.resolveSchema(*target)
+		inner, err := s.resolveSchemaVisited(*target, visited)
 		if err != nil {
 			return ResolvedSchema{}, err
 		}
-		inner.RefName = refName
-		inner.Nullable = inner.Nullable || out.Nullable
-		if out.HasDefault {
-			inner.Default = out.Default
-			inner.HasDefault = true
+		if inner.RefName == "" {
+			inner.RefName = refName
 		}
-		if out.Description != "" {
-			inner.Description = out.Description
-		}
-		if out.MinLength != nil {
-			inner.MinLength = out.MinLength
-		}
-		if out.MaxLength != nil {
-			inner.MaxLength = out.MaxLength
-		}
-		if out.Minimum != nil {
-			inner.Minimum = out.Minimum
-		}
-		if out.Maximum != nil {
-			inner.Maximum = out.Maximum
-		}
-		if out.Pattern != "" {
-			inner.Pattern = out.Pattern
-		}
+		mergeOuterConstraints(&inner, out)
 		return inner, nil
 	}
 

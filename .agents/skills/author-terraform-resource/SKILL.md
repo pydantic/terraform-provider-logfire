@@ -26,7 +26,7 @@ Check:
 
 ## 2. Standard Resource Conventions (Enforced by CI)
 
-Follow `CONTRIBUTING.md` ("API Changes & Adding a New Resource"). Reference clean examples: `gateway_settings_resource.go`, `gateway_spending_limits_resource.go`, `read_token_resource.go`, `pagerduty_service_data_source.go`.
+Follow `CONTRIBUTING.md` ("API Changes & Adding a New Resource"). Reference clean examples: `gateway_settings_resource_gen.go`, `gateway_spending_limits_resource_gen.go`, `read_token_resource.go`, `pagerduty_service_data_source_gen.go`.
 
 1. **Direct OpenAPI client calls:** Embed `configured` and call `r.client.OpenAPI()` directly from `internal/provider/` using `logclient.DecodeOpenAPIResponse`, `logclient.CheckOpenAPIResponse`, and `logclient.WithRedactedSecrets(ctx, ...)`. Do **not** add thin CRUD wrappers in `internal/client/` unless a resource needs non-trivial pagination, custom media types, or complex union conversion.
 2. **Schema invariants (`TestSchemaConventions`):**
