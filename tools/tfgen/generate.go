@@ -1214,7 +1214,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			ReadSchema:  rs,
 			HasRead:     true,
 			Computed:    true,
-			UseState:    true,
+			UseState:    ac.ImmutableComputed || name == "created_at",
 			Sensitive:   ac.Sensitive,
 			Description: desc,
 		})
@@ -1440,7 +1440,11 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			upAttr := a
 			upAttr.Schema = upResolved
 			upAttr.Required = isRequired(updateReqSchema, a.WriteField) && !upResolved.Nullable
-			expr, err := writeFieldExpr("plan", upAttr, true, true)
+			// 3-way PATCH nullability rule: send explicit JSON null only when
+			// the property is also nullable on the Read schema; otherwise omit
+			// it when HCL is null so NOT NULL columns never receive null.
+			clearNulls := a.HasRead && a.ReadSchema.Nullable
+			expr, err := writeFieldExpr("plan", upAttr, clearNulls, true)
 			if err != nil {
 				return nil, err
 			}

@@ -1,0 +1,1519 @@
+{
+  "version": 1,
+  "resources": {
+    "logfire_alert": {
+      "attributes": {
+        "active": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "channel_assignments": {
+          "kind": "set_nested",
+          "required": true,
+          "attributes": {
+            "channel_id": {
+              "kind": "string",
+              "required": true
+            },
+            "schedule_id": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "environments": {
+          "kind": "set",
+          "element_type": "basetypes.StringType",
+          "optional": true
+        },
+        "frequency": {
+          "kind": "string",
+          "required": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "instance_policy": {
+          "kind": "single_nested",
+          "optional": true,
+          "attributes": {
+            "identity_columns": {
+              "kind": "list",
+              "element_type": "basetypes.StringType",
+              "required": true
+            },
+            "missing_behavior": {
+              "kind": "string",
+              "required": true
+            },
+            "missing_runs": {
+              "kind": "int64",
+              "required": true
+            },
+            "pending_runs": {
+              "kind": "int64",
+              "required": true
+            }
+          }
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "notify_when": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "query": {
+          "kind": "string",
+          "required": true
+        },
+        "time_window": {
+          "kind": "string",
+          "required": true
+        },
+        "watermark": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
+    "logfire_api_key": {
+      "attributes": {
+        "active": {
+          "kind": "bool",
+          "computed": true
+        },
+        "all_projects": {
+          "kind": "bool",
+          "computed": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "created_by_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "expires_at": {
+          "kind": "string",
+          "optional": true
+        },
+        "gateway": {
+          "kind": "single_nested",
+          "optional": true,
+          "attributes": {
+            "cache_enabled": {
+              "kind": "bool",
+              "optional": true
+            },
+            "spending_limit_daily": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_monthly": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_total": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_weekly": {
+              "kind": "int64",
+              "optional": true
+            }
+          }
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "optional": true
+        },
+        "project_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "scopes": {
+          "kind": "set",
+          "element_type": "basetypes.StringType",
+          "required": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        }
+      }
+    },
+    "logfire_channel": {
+      "attributes": {
+        "active": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        }
+      },
+      "blocks": {
+        "config": {
+          "kind": "single_nested_block",
+          "attributes": {
+            "auth_key": {
+              "kind": "string",
+              "optional": true,
+              "sensitive": true
+            },
+            "base_url": {
+              "kind": "string",
+              "optional": true,
+              "computed": true
+            },
+            "channel_id": {
+              "kind": "string",
+              "optional": true
+            },
+            "format": {
+              "kind": "string",
+              "optional": true
+            },
+            "include_agent_prompt": {
+              "kind": "bool",
+              "optional": true,
+              "computed": true
+            },
+            "install_id": {
+              "kind": "string",
+              "optional": true
+            },
+            "recipients": {
+              "kind": "set",
+              "element_type": "basetypes.StringType",
+              "optional": true
+            },
+            "region": {
+              "kind": "string",
+              "optional": true
+            },
+            "routing_key": {
+              "kind": "string",
+              "optional": true,
+              "sensitive": true
+            },
+            "service_id": {
+              "kind": "string",
+              "optional": true
+            },
+            "type": {
+              "kind": "string",
+              "required": true
+            },
+            "url": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "logfire_dashboard": {
+      "attributes": {
+        "definition": {
+          "kind": "string",
+          "required": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "managed_allow_edits": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "slug": {
+          "kind": "string",
+          "required": true
+        }
+      }
+    },
+    "logfire_frontend_application": {
+      "attributes": {
+        "adopt_existing_service_name": {
+          "kind": "bool",
+          "optional": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "environment": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "service_namespace": {
+          "kind": "string",
+          "optional": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        },
+        "token_id": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
+    "logfire_frontend_application_token": {
+      "attributes": {
+        "adopt_token_id": {
+          "kind": "string",
+          "optional": true
+        },
+        "application_id": {
+          "kind": "string",
+          "required": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "last_used_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "revoke_on_destroy": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "status": {
+          "kind": "string",
+          "computed": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        }
+      }
+    },
+    "logfire_gateway_api_key": {
+      "attributes": {
+        "active": {
+          "kind": "bool",
+          "computed": true
+        },
+        "cache_enabled": {
+          "kind": "bool",
+          "optional": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "expires_at": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "project_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "spending_limit_daily": {
+          "kind": "int64",
+          "optional": true
+        },
+        "spending_limit_monthly": {
+          "kind": "int64",
+          "optional": true
+        },
+        "spending_limit_total": {
+          "kind": "int64",
+          "optional": true
+        },
+        "spending_limit_weekly": {
+          "kind": "int64",
+          "optional": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        }
+      }
+    },
+    "logfire_gateway_endpoint": {
+      "attributes": {
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "providers": {
+          "kind": "set_nested",
+          "required": true,
+          "attributes": {
+            "active": {
+              "kind": "bool",
+              "optional": true
+            },
+            "priority": {
+              "kind": "int64",
+              "optional": true
+            },
+            "provider_id": {
+              "kind": "string",
+              "required": true
+            },
+            "weight": {
+              "kind": "float64",
+              "optional": true
+            }
+          }
+        },
+        "routing": {
+          "kind": "single_nested",
+          "optional": true,
+          "attributes": {
+            "default": {
+              "kind": "string",
+              "optional": true
+            },
+            "expose_decision": {
+              "kind": "bool",
+              "optional": true,
+              "computed": true
+            },
+            "group_defaults": {
+              "kind": "single_nested",
+              "optional": true,
+              "attributes": {
+                "balance": {
+                  "kind": "string",
+                  "optional": true
+                },
+                "circuit_breaker": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "consecutive_failures": {
+                      "kind": "int64",
+                      "optional": true
+                    },
+                    "cooldown_seconds": {
+                      "kind": "int64",
+                      "optional": true
+                    },
+                    "enabled": {
+                      "kind": "bool",
+                      "required": true
+                    }
+                  }
+                },
+                "health": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "degraded_error_rate": {
+                      "kind": "float64",
+                      "optional": true
+                    },
+                    "enabled": {
+                      "kind": "bool",
+                      "required": true
+                    },
+                    "slow_latency_ratio": {
+                      "kind": "float64",
+                      "optional": true
+                    },
+                    "unhealthy_error_rate": {
+                      "kind": "float64",
+                      "optional": true
+                    }
+                  }
+                },
+                "session_affinity": {
+                  "kind": "string",
+                  "optional": true
+                }
+              }
+            },
+            "groups": {
+              "kind": "map_nested",
+              "required": true,
+              "attributes": {
+                "balance": {
+                  "kind": "string",
+                  "optional": true
+                },
+                "circuit_breaker": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "consecutive_failures": {
+                      "kind": "int64",
+                      "optional": true
+                    },
+                    "cooldown_seconds": {
+                      "kind": "int64",
+                      "optional": true
+                    },
+                    "enabled": {
+                      "kind": "bool",
+                      "required": true
+                    }
+                  }
+                },
+                "description": {
+                  "kind": "string",
+                  "optional": true
+                },
+                "health": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "degraded_error_rate": {
+                      "kind": "float64",
+                      "optional": true
+                    },
+                    "enabled": {
+                      "kind": "bool",
+                      "required": true
+                    },
+                    "slow_latency_ratio": {
+                      "kind": "float64",
+                      "optional": true
+                    },
+                    "unhealthy_error_rate": {
+                      "kind": "float64",
+                      "optional": true
+                    }
+                  }
+                },
+                "session_affinity": {
+                  "kind": "string",
+                  "optional": true
+                },
+                "targets": {
+                  "kind": "list_nested",
+                  "required": true,
+                  "attributes": {
+                    "model": {
+                      "kind": "string",
+                      "optional": true
+                    },
+                    "provider_id": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            },
+            "rules": {
+              "kind": "list_nested",
+              "optional": true,
+              "attributes": {
+                "group": {
+                  "kind": "string",
+                  "required": true
+                },
+                "id": {
+                  "kind": "string",
+                  "required": true
+                },
+                "when": {
+                  "kind": "string",
+                  "required": true
+                }
+              }
+            },
+            "strategy": {
+              "kind": "string",
+              "required": true
+            }
+          }
+        },
+        "slug": {
+          "kind": "string",
+          "required": true
+        }
+      }
+    },
+    "logfire_gateway_guardrail_connection": {
+      "attributes": {
+        "auth_type": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "base_url": {
+          "kind": "string",
+          "required": true
+        },
+        "bearer_token": {
+          "kind": "string",
+          "optional": true,
+          "sensitive": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "enabled": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "guardrail_count": {
+          "kind": "int64",
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "timeout_ms": {
+          "kind": "int64",
+          "optional": true,
+          "computed": true
+        }
+      }
+    },
+    "logfire_gateway_optimization_rule": {
+      "attributes": {
+        "action": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "category": {
+          "kind": "string",
+          "required": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "enabled": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "failure_mode": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "instruction": {
+          "kind": "string",
+          "required": true
+        },
+        "message_role": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "priority": {
+          "kind": "int64",
+          "optional": true,
+          "computed": true
+        },
+        "source": {
+          "kind": "string",
+          "computed": true
+        },
+        "targets": {
+          "kind": "set_nested",
+          "optional": true,
+          "computed": true,
+          "attributes": {
+            "agent_name": {
+              "kind": "string",
+              "optional": true
+            },
+            "endpoint_slug": {
+              "kind": "string",
+              "required": true
+            },
+            "model_pattern": {
+              "kind": "string",
+              "optional": true
+            },
+            "system_prompt_pattern": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        },
+        "template_slug": {
+          "kind": "string",
+          "computed": true
+        },
+        "trigger_pattern": {
+          "kind": "string",
+          "optional": true
+        }
+      }
+    },
+    "logfire_gateway_prebuilt_guardrail": {
+      "attributes": {
+        "category": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "computed": true
+        },
+        "sample_messages": {
+          "kind": "list_nested",
+          "optional": true,
+          "computed": true,
+          "attributes": {
+            "content": {
+              "kind": "string",
+              "required": true
+            },
+            "role": {
+              "kind": "string",
+              "required": true
+            }
+          }
+        },
+        "targets": {
+          "kind": "set_nested",
+          "required": true,
+          "attributes": {
+            "action": {
+              "kind": "string",
+              "required": true
+            },
+            "endpoint_slug": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        },
+        "template_slug": {
+          "kind": "string",
+          "required": true
+        }
+      }
+    },
+    "logfire_gateway_presidio_guardrail": {
+      "attributes": {
+        "connection_id": {
+          "kind": "string",
+          "required": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "entity_type": {
+          "kind": "string",
+          "required": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "inactive_reason": {
+          "kind": "string",
+          "computed": true
+        },
+        "language": {
+          "kind": "string",
+          "required": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "on_error": {
+          "kind": "string",
+          "required": true
+        },
+        "operator": {
+          "kind": "single_nested",
+          "optional": true,
+          "attributes": {
+            "new_value": {
+              "kind": "string",
+              "optional": true
+            },
+            "type": {
+              "kind": "string",
+              "required": true
+            }
+          }
+        },
+        "sample_texts": {
+          "kind": "list",
+          "element_type": "basetypes.StringType",
+          "optional": true,
+          "computed": true
+        },
+        "score_threshold": {
+          "kind": "float64",
+          "optional": true
+        },
+        "status": {
+          "kind": "string",
+          "computed": true
+        },
+        "targets": {
+          "kind": "set_nested",
+          "required": true,
+          "attributes": {
+            "action": {
+              "kind": "string",
+              "required": true
+            },
+            "endpoint_slug": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "logfire_gateway_project_spending_limits": {
+      "attributes": {
+        "daily_usd": {
+          "kind": "int64",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "monthly_usd": {
+          "kind": "int64",
+          "optional": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "weekly_usd": {
+          "kind": "int64",
+          "optional": true
+        }
+      }
+    },
+    "logfire_gateway_provider": {
+      "attributes": {
+        "api_key": {
+          "kind": "string",
+          "required": true,
+          "sensitive": true
+        },
+        "bedrock_api": {
+          "kind": "string",
+          "optional": true
+        },
+        "bedrock_region": {
+          "kind": "string",
+          "optional": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "endpoint": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "require_pricing": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "slug": {
+          "kind": "string",
+          "required": true
+        },
+        "vendor": {
+          "kind": "string",
+          "required": true
+        }
+      }
+    },
+    "logfire_gateway_regex_guardrail": {
+      "attributes": {
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "flags": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "pattern": {
+          "kind": "string",
+          "required": true
+        },
+        "sample_messages": {
+          "kind": "list_nested",
+          "optional": true,
+          "computed": true,
+          "attributes": {
+            "content": {
+              "kind": "string",
+              "required": true
+            },
+            "role": {
+              "kind": "string",
+              "required": true
+            }
+          }
+        },
+        "targets": {
+          "kind": "set_nested",
+          "required": true,
+          "attributes": {
+            "action": {
+              "kind": "string",
+              "required": true
+            },
+            "endpoint_slug": {
+              "kind": "string",
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "logfire_gateway_settings": {
+      "attributes": {
+        "enabled": {
+          "kind": "bool",
+          "required": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
+    "logfire_gateway_spending_limits": {
+      "attributes": {
+        "daily_usd": {
+          "kind": "int64",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "monthly_usd": {
+          "kind": "int64",
+          "optional": true
+        },
+        "weekly_usd": {
+          "kind": "int64",
+          "optional": true
+        }
+      }
+    },
+    "logfire_group_mappings": {
+      "attributes": {
+        "api_mapping_status": {
+          "kind": "string",
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "mapping": {
+          "kind": "list_nested",
+          "required": true,
+          "attributes": {
+            "group_id": {
+              "kind": "string",
+              "required": true
+            },
+            "organization_roles": {
+              "kind": "list_nested",
+              "required": true,
+              "attributes": {
+                "organization": {
+                  "kind": "string",
+                  "required": true
+                },
+                "project_roles": {
+                  "kind": "list_nested",
+                  "optional": true,
+                  "computed": true,
+                  "attributes": {
+                    "project": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "role": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                },
+                "role": {
+                  "kind": "string",
+                  "required": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "logfire_organization": {
+      "schema_version": 1,
+      "attributes": {
+        "ai_enabled": {
+          "kind": "bool",
+          "computed": true
+        },
+        "avatar": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "deletion_protection": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "display_name": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "gateway_enabled": {
+          "kind": "bool",
+          "computed": true
+        },
+        "github_handle": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "has_admin_panel": {
+          "kind": "bool",
+          "computed": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "location": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "updated_at": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
+    "logfire_project": {
+      "attributes": {
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "organization": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "organization_id": {
+          "kind": "string",
+          "computed": true
+        },
+        "visibility": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        }
+      }
+    },
+    "logfire_read_token": {
+      "attributes": {
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "created_by_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "computed": true
+        },
+        "expires_at": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "project_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        },
+        "token_prefix": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
+    "logfire_schedule": {
+      "attributes": {
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "label": {
+          "kind": "string",
+          "required": true
+        },
+        "timezone": {
+          "kind": "string",
+          "required": true
+        },
+        "windows": {
+          "kind": "list_nested",
+          "required": true,
+          "attributes": {
+            "days": {
+              "kind": "list",
+              "element_type": "basetypes.Int64Type",
+              "required": true
+            },
+            "end_time": {
+              "kind": "string",
+              "required": true
+            },
+            "start_time": {
+              "kind": "string",
+              "required": true
+            }
+          }
+        }
+      }
+    },
+    "logfire_slo": {
+      "attributes": {
+        "alerts": {
+          "kind": "single_nested",
+          "optional": true,
+          "computed": true,
+          "attributes": {
+            "fast": {
+              "kind": "single_nested",
+              "optional": true,
+              "computed": true,
+              "attributes": {
+                "alert_id": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "channel_assignments": {
+                  "kind": "set_nested",
+                  "optional": true,
+                  "computed": true,
+                  "attributes": {
+                    "channel_id": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "schedule_id": {
+                      "kind": "string",
+                      "optional": true
+                    }
+                  }
+                },
+                "severity": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "viable": {
+                  "kind": "bool",
+                  "computed": true
+                }
+              }
+            },
+            "medium": {
+              "kind": "single_nested",
+              "optional": true,
+              "computed": true,
+              "attributes": {
+                "alert_id": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "channel_assignments": {
+                  "kind": "set_nested",
+                  "optional": true,
+                  "computed": true,
+                  "attributes": {
+                    "channel_id": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "schedule_id": {
+                      "kind": "string",
+                      "optional": true
+                    }
+                  }
+                },
+                "severity": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "viable": {
+                  "kind": "bool",
+                  "computed": true
+                }
+              }
+            },
+            "slow": {
+              "kind": "single_nested",
+              "optional": true,
+              "computed": true,
+              "attributes": {
+                "alert_id": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "channel_assignments": {
+                  "kind": "set_nested",
+                  "optional": true,
+                  "computed": true,
+                  "attributes": {
+                    "channel_id": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "schedule_id": {
+                      "kind": "string",
+                      "optional": true
+                    }
+                  }
+                },
+                "severity": {
+                  "kind": "string",
+                  "computed": true
+                },
+                "viable": {
+                  "kind": "bool",
+                  "computed": true
+                }
+              }
+            }
+          }
+        },
+        "bad_query": {
+          "kind": "string",
+          "optional": true
+        },
+        "comparison": {
+          "kind": "string",
+          "optional": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "environments": {
+          "kind": "set",
+          "element_type": "basetypes.StringType",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "metric_aggregation": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "rolling_window": {
+          "kind": "string",
+          "required": true
+        },
+        "scope_kind": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "scope_value": {
+          "kind": "string",
+          "required": true
+        },
+        "source": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "target_percent": {
+          "kind": "string",
+          "required": true
+        },
+        "threshold": {
+          "kind": "string",
+          "optional": true
+        },
+        "total_query": {
+          "kind": "string",
+          "required": true
+        }
+      }
+    },
+    "logfire_write_token": {
+      "attributes": {
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "created_by_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "computed": true
+        },
+        "expires_at": {
+          "kind": "string",
+          "optional": true
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true
+        },
+        "project_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "token": {
+          "kind": "string",
+          "computed": true,
+          "sensitive": true
+        },
+        "token_prefix": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    }
+  },
+  "data_sources": {
+    "logfire_pagerduty_service": {
+      "attributes": {
+        "account_subdomain": {
+          "kind": "string",
+          "required": true
+        },
+        "install_id": {
+          "kind": "string",
+          "computed": true
+        },
+        "pagerduty_service_id": {
+          "kind": "string",
+          "required": true
+        },
+        "region": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "service_id": {
+          "kind": "string",
+          "computed": true
+        },
+        "service_name": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    }
+  }
+}

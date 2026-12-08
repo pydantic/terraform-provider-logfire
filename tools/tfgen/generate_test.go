@@ -194,7 +194,9 @@ func TestGenerateCRUDResource(t *testing.T) {
 		"WidgetUpdate": {
 			Type: "object",
 			Properties: map[string]Schema{
-				"name": {Type: "string", MinLength: &minLen, MaxLength: &maxLen},
+				"name": {
+					AnyOf: []Schema{{Type: "string", MinLength: &minLen, MaxLength: &maxLen}, {Type: "null"}},
+				},
 				"description": {
 					AnyOf: []Schema{{Type: "string"}, {Type: "null"}},
 				},
@@ -202,7 +204,7 @@ func TestGenerateCRUDResource(t *testing.T) {
 		},
 		"WidgetRead": {
 			Type:     "object",
-			Required: []string{"id", "project_id", "name", "slug", "created_at"},
+			Required: []string{"id", "project_id", "name", "slug", "created_at", "updated_at"},
 			Properties: map[string]Schema{
 				"id":          {Type: "string"},
 				"project_id":  {Type: "string"},
@@ -210,6 +212,7 @@ func TestGenerateCRUDResource(t *testing.T) {
 				"slug":        {Type: "string"},
 				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
 				"created_at":  {Type: "string"},
+				"updated_at":  {Type: "string"},
 			},
 		},
 	}
@@ -236,6 +239,7 @@ func TestGenerateCRUDResource(t *testing.T) {
 					"slug":        {Description: "Immutable slug."},
 					"description": {Description: "Optional description."},
 					"created_at":  {Description: "Creation timestamp."},
+					"updated_at":  {Description: "Last modification timestamp."},
 				},
 			},
 		},
@@ -257,6 +261,7 @@ func TestGenerateCRUDResource(t *testing.T) {
 		`stringplanmodifier.RequiresReplace()`,
 		`stringplanmodifier.UseStateForUnknown()`,
 		`projectMissing(ctx, r.client, state.ProjectID.ValueString(), err)`,
+		`optionalNullableString(plan.Name)`,
 		`clearedNullableString(plan.Description)`,
 		`splitImportParts(strings.TrimSpace(req.ID), 2)`,
 		`CreateWidgetV1ProjectsProjectIdWidgetsPost`,
@@ -265,6 +270,15 @@ func TestGenerateCRUDResource(t *testing.T) {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated CRUD source missing %q", want)
 		}
+	}
+	// Mutable computed fields like updated_at must NOT get UseStateForUnknown.
+	updatedIdx := strings.Index(src, `"updated_at": schema.StringAttribute{`)
+	if updatedIdx < 0 {
+		t.Fatalf("generated CRUD source missing updated_at attribute")
+	}
+	updatedBlock := src[updatedIdx : updatedIdx+220]
+	if strings.Contains(updatedBlock, "UseStateForUnknown") {
+		t.Errorf("mutable computed attribute updated_at unexpectedly received UseStateForUnknown:\n%s", updatedBlock)
 	}
 }
 

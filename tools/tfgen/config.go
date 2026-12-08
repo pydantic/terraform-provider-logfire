@@ -28,14 +28,15 @@ type OperationRef struct {
 
 // AttributeConfig customizes a single Terraform attribute derived from OpenAPI.
 type AttributeConfig struct {
-	GoField      string `yaml:"go_field"`
-	ReadField    string `yaml:"read_field"`
-	WriteField   string `yaml:"write_field"`
-	Description  string `yaml:"description"`
-	Validator    string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty"
-	Sensitive    bool   `yaml:"sensitive"`
-	Immutable    bool   `yaml:"immutable"`
-	ComputedOnly bool   `yaml:"computed_only"`
+	GoField           string `yaml:"go_field"`
+	ReadField         string `yaml:"read_field"`
+	WriteField        string `yaml:"write_field"`
+	Description       string `yaml:"description"`
+	Validator         string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty"
+	Sensitive         bool   `yaml:"sensitive"`
+	Immutable         bool   `yaml:"immutable"`
+	ComputedOnly      bool   `yaml:"computed_only"`
+	ImmutableComputed bool   `yaml:"immutable_computed"`
 }
 
 // ImportConfig controls ResourceWithImportState generation.
