@@ -141,3 +141,10 @@ func optionalEnumPtr[T ~string](v types.String) *T {
 	val := T(v.ValueString())
 	return &val
 }
+
+func optionalEnumValue[T ~string](p *T) types.String {
+	if p == nil {
+		return types.StringNull()
+	}
+	return types.StringValue(string(*p))
+}

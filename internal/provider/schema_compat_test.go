@@ -54,6 +54,7 @@ type attrLockEntry struct {
 	Computed        bool                     `json:"computed,omitempty"`
 	Sensitive       bool                     `json:"sensitive,omitempty"`
 	RequiresReplace bool                     `json:"requires_replace,omitempty"`
+	DefaultDesc     string                   `json:"default_desc,omitempty"`
 	Attributes      map[string]attrLockEntry `json:"attributes,omitempty"`
 }
 
@@ -248,6 +249,28 @@ func customTypeName(ct any) string {
 	return reflect.TypeOf(ct).String()
 }
 
+func elemTypeString(t interface{ String() string }) string {
+	if t == nil {
+		return ""
+	}
+	rv := reflect.ValueOf(t)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return ""
+	}
+	return t.String()
+}
+
+func defaultDesc(ctx context.Context, d interface{ Description(context.Context) string }) string {
+	if d == nil {
+		return ""
+	}
+	rv := reflect.ValueOf(d)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return ""
+	}
+	return d.Description(ctx)
+}
+
 func captureProviderAttrs(t *testing.T, attrs map[string]pschema.Attribute) map[string]attrLockEntry {
 	t.Helper()
 	out := make(map[string]attrLockEntry, len(attrs))
@@ -276,15 +299,15 @@ func captureProviderAttrs(t *testing.T, attrs map[string]pschema.Attribute) map[
 			entry.CustomType = customTypeName(v.CustomType)
 		case pschema.ListAttribute:
 			entry.Kind = "list"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		case pschema.SetAttribute:
 			entry.Kind = "set"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		case pschema.MapAttribute:
 			entry.Kind = "map"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		default:
 			t.Fatalf("unsupported provider attribute %q type %T", name, a)
@@ -318,37 +341,45 @@ func captureResourceAttrs(t *testing.T, ctx context.Context, attrs map[string]rs
 			entry.Kind = "string"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, stringplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.Int64Attribute:
 			entry.Kind = "int64"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, int64planmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.Float64Attribute:
 			entry.Kind = "float64"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, float64planmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.NumberAttribute:
 			entry.Kind = "number"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, numberplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.BoolAttribute:
 			entry.Kind = "bool"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, boolplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.ListAttribute:
 			entry.Kind = "list"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, listplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.SetAttribute:
 			entry.Kind = "set"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, setplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.MapAttribute:
 			entry.Kind = "map"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, mapplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.ObjectAttribute:
 			entry.Kind = "object"
 			entry.ElementType = v.GetType().String()
@@ -446,15 +477,15 @@ func captureDataSourceAttrs(t *testing.T, attrs map[string]dsschema.Attribute) m
 			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.ListAttribute:
 			entry.Kind = "list"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.SetAttribute:
 			entry.Kind = "set"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.MapAttribute:
 			entry.Kind = "map"
-			entry.ElementType = v.ElementType.String()
+			entry.ElementType = elemTypeString(v.ElementType)
 			entry.CustomType = customTypeName(v.CustomType)
 		case dsschema.ObjectAttribute:
 			entry.Kind = "object"
@@ -617,6 +648,13 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 			*breaking = append(*breaking, fmt.Sprintf("%s added RequiresReplace", full))
 		} else if w.RequiresReplace && !g.RequiresReplace {
 			*additive = append(*additive, fmt.Sprintf("%s dropped RequiresReplace", full))
+		}
+		if w.DefaultDesc != g.DefaultDesc {
+			if w.DefaultDesc != "" {
+				*breaking = append(*breaking, fmt.Sprintf("%s default changed %q -> %q", full, w.DefaultDesc, g.DefaultDesc))
+			} else {
+				*additive = append(*additive, fmt.Sprintf("%s added default %q", full, g.DefaultDesc))
+			}
 		}
 		diffAttrMap(full, w.Attributes, g.Attributes, breaking, additive)
 	}

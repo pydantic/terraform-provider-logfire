@@ -5,8 +5,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"go/parser"
 	"go/token"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -444,7 +447,10 @@ func TestGenerateCRUDOptionalDefaultsSecretsAndRenames(t *testing.T) {
 		`plan.Title.ValueStringPointer()`,
 		`optionalEnumPtr[openapi.ItemMode](plan.Mode)`,
 		`clearedNullableEnum[openapi.ItemMode](plan.Mode)`,
-		`logclient.WithRedactedSecrets(ctx, plan.APIKey.ValueString())`,
+		`logclient.WithRedactedSecrets(ctx, plan.APIKey.ValueStringPointer())`,
+		`GetItem(ctx, state.ID.ValueString())`,
+		`PatchItem(ctx, state.ID.ValueString(),`,
+		`DeleteItem(ctx, state.ID.ValueString())`,
 		`Sensitive:`,
 	} {
 		if !strings.Contains(src, want) {
@@ -514,5 +520,92 @@ func TestOrderedKeysDeterministic(t *testing.T) {
 	}
 	if strings.Join(first, ",") != "alpha,mid,zeta" {
 		t.Fatalf("orderedKeys = %v, want [alpha mid zeta]", first)
+	}
+}
+
+// TestGenerateCRUDCompilesAgainstProvider type-checks a generated kind: crud resource
+// (with sensitive secret redaction, enums, nullable fields, and optional defaults)
+// against the real internal/provider and internal/client/openapi packages using
+// `go build -overlay`, catching Go type mismatches (such as WithRedactedSecrets `*string`)
+// that syntax-only parsing misses.
+func TestGenerateCRUDCompilesAgainstProvider(t *testing.T) {
+	t.Parallel()
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatalf("resolve repo root: %v", err)
+	}
+	spec, err := loadOpenAPISpec(filepath.Join(repoRoot, "openapi", "api.json"))
+	if err != nil {
+		t.Fatalf("loadOpenAPISpec: %v", err)
+	}
+	manifest := &Manifest{
+		Version: 1,
+		Resources: []ResourceConfig{
+			{
+				Name:        "tfgen_compile_probe_project",
+				Kind:        "crud",
+				TypeName:    "TFGenCompileProbeProjectResource",
+				ModelName:   "TFGenCompileProbeProjectModel",
+				Output:      "internal/provider/tfgen_compile_probe_project_gen.go",
+				DisplayName: "compile probe project",
+				Description: "Compile-time probe for kind: crud with enums, defaults, nullable PUT fields, and secret redaction.",
+				Create:      &OperationRef{Method: "POST", Path: "/v1/projects/"},
+				Read:        OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/"},
+				Update:      &OperationRef{Method: "PUT", Path: "/v1/projects/{project_id}/"},
+				Delete:      &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/"},
+				Attributes: map[string]AttributeConfig{
+					"description": {Sensitive: true},
+				},
+			},
+			{
+				Name:          "tfgen_compile_probe_frontend_app",
+				Kind:          "crud",
+				TypeName:      "TFGenCompileProbeFrontendAppResource",
+				ModelName:     "TFGenCompileProbeFrontendAppModel",
+				Output:        "internal/provider/tfgen_compile_probe_frontend_app_gen.go",
+				DisplayName:   "compile probe frontend app",
+				Description:   "Compile-time probe for project_scoped: true kind: crud with classify() and write-only create input.",
+				ProjectScoped: true,
+				Create:        &OperationRef{Method: "POST", Path: "/v1/projects/{project_id}/frontend-applications/"},
+				Read:          OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/frontend-applications/{application_id}/"},
+				Delete:        &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/frontend-applications/{application_id}/"},
+			},
+		},
+	}
+	files, err := generateAll(spec, manifest)
+	if err != nil {
+		t.Fatalf("generateAll compile probe: %v", err)
+	}
+	if !strings.Contains(string(files[0].Content), "logclient.WithRedactedSecrets(ctx, plan.Description.ValueStringPointer())") {
+		t.Fatalf("expected WithRedactedSecrets(*string) call in generated CRUD probe:\n%s", string(files[0].Content))
+	}
+	if !strings.Contains(string(files[1].Content), "func (r *TFGenCompileProbeFrontendAppResource) classify(") {
+		t.Fatalf("expected classify() method on project_scoped CRUD probe:\n%s", string(files[1].Content))
+	}
+
+	tmpDir := t.TempDir()
+	replaceMap := map[string]string{}
+	for _, f := range files {
+		genFile := filepath.Join(tmpDir, filepath.Base(f.RelPath))
+		if err := os.WriteFile(genFile, f.Content, 0o600); err != nil {
+			t.Fatalf("write generated probe %s: %v", f.RelPath, err)
+		}
+		replaceMap[filepath.Join(repoRoot, filepath.FromSlash(f.RelPath))] = genFile
+	}
+	overlayPath := filepath.Join(tmpDir, "overlay.json")
+	overlay := map[string]any{"Replace": replaceMap}
+	overlayBytes, err := json.Marshal(overlay)
+	if err != nil {
+		t.Fatalf("marshal overlay: %v", err)
+	}
+	if err := os.WriteFile(overlayPath, overlayBytes, 0o600); err != nil {
+		t.Fatalf("write overlay: %v", err)
+	}
+
+	cmd := exec.Command("go", "build", "-overlay="+overlayPath, "./internal/provider")
+	cmd.Dir = repoRoot
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("generated CRUD probes failed Go compile check: %v\n%s\n--- probe 0 ---\n%s\n--- probe 1 ---\n%s",
+			err, string(out), string(files[0].Content), string(files[1].Content))
 	}
 }

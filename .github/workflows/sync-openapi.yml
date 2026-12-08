@@ -142,20 +142,31 @@ jobs:
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           exit "$STATUS"
 
-      - name: Run OpenAPI contract, schema, and build checks
-        id: verify
-        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0'
+      - name: Run schema compatibility, docs, and build checks
+        id: verify_schema
+        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0' && steps.gen_resources.outputs.status == '0'
         continue-on-error: true
         run: |
           set +e
           {
-            go test -v ./internal/client -run '^TestOpenAPI' &&
             go build ./... &&
             go test -v ./internal/provider -run '^TestSchemaConventions$' &&
             UPDATE_SCHEMA_LOCK_ADDITIVE=1 go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$' &&
             go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$' &&
             (cd tools && go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-dir .. --provider-name logfire)
-          } > /tmp/openapi-test.log 2>&1
+          } > /tmp/openapi-schema-test.log 2>&1
+          STATUS=$?
+          cat /tmp/openapi-schema-test.log
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          exit "$STATUS"
+
+      - name: Run OpenAPI contract and route coverage checks
+        id: verify_openapi
+        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0' && steps.gen_resources.outputs.status == '0'
+        continue-on-error: true
+        run: |
+          set +e
+          go test -v ./internal/client -run '^TestOpenAPI' > /tmp/openapi-test.log 2>&1
           STATUS=$?
           cat /tmp/openapi-test.log
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
@@ -169,7 +180,8 @@ jobs:
           RELEASE_TAG: ${{ steps.changes.outputs.release_tag }}
           GEN_OPENAPI_STATUS: ${{ steps.gen_openapi.outputs.status }}
           GEN_RESOURCES_STATUS: ${{ steps.gen_resources.outputs.status }}
-          VERIFY_STATUS: ${{ steps.verify.outputs.status }}
+          VERIFY_SCHEMA_STATUS: ${{ steps.verify_schema.outputs.status }}
+          VERIFY_OPENAPI_STATUS: ${{ steps.verify_openapi.outputs.status }}
         run: |
           BRANCH="chore/openapi-sync"
 
@@ -204,7 +216,7 @@ jobs:
           else
             git checkout -- 'internal/provider/*_gen.go'
           fi
-          if [[ "$GEN_OPENAPI_STATUS" == "0" && "$GEN_RESOURCES_STATUS" == "0" && "$VERIFY_STATUS" == "0" ]]; then
+          if [[ "$GEN_OPENAPI_STATUS" == "0" && "$GEN_RESOURCES_STATUS" == "0" && "$VERIFY_SCHEMA_STATUS" == "0" ]]; then
             git add openapi/provider-schema-lock.json docs/
           else
             git checkout -- openapi/provider-schema-lock.json docs/
@@ -217,10 +229,12 @@ jobs:
             CHECK_SUMMARY="❌ \`make generate-openapi\` failed against the updated schema (\`client.gen.go\` was not updated) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           elif [[ "$GEN_RESOURCES_STATUS" != "0" ]]; then
             CHECK_SUMMARY="❌ \`make generate-resources\` failed against the updated schema (\`client.gen.go\` was updated, generated resources were not) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
-          elif [[ "$VERIFY_STATUS" == "0" ]]; then
-            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`make generate-resources\`, \`TestOpenAPI*\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, \`tfplugindocs\`, and \`go build ./...\` passed against the updated schema."
+          elif [[ "$VERIFY_SCHEMA_STATUS" != "0" ]]; then
+            CHECK_SUMMARY="❌ Schema compatibility, convention, or build checks detected breaking drift or missing descriptions — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+          elif [[ "$VERIFY_OPENAPI_STATUS" != "0" ]]; then
+            CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI'\` detected client drift or newly added GA routes (lockfile and docs were refreshed) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           else
-            CHECK_SUMMARY="❌ Schema compatibility, convention, or OpenAPI contract checks detected breaking drift or missing descriptions — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`make generate-resources\`, \`TestOpenAPI*\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, \`tfplugindocs\`, and \`go build ./...\` passed against the updated schema."
           fi
 
           {

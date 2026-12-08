@@ -202,7 +202,8 @@
         "active": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "id": {
           "kind": "string",
@@ -381,7 +382,8 @@
         "revoke_on_destroy": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "status": {
           "kind": "string",
@@ -504,7 +506,8 @@
             "expose_decision": {
               "kind": "bool",
               "optional": true,
-              "computed": true
+              "computed": true,
+              "default_desc": "value defaults to false"
             },
             "group_defaults": {
               "kind": "single_nested",
@@ -668,7 +671,8 @@
         "auth_type": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to none"
         },
         "base_url": {
           "kind": "string",
@@ -686,7 +690,8 @@
         "enabled": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "guardrail_count": {
           "kind": "int64",
@@ -703,7 +708,8 @@
         "timeout_ms": {
           "kind": "int64",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to 2000"
         }
       }
     },
@@ -712,7 +718,8 @@
         "action": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to transform"
         },
         "category": {
           "kind": "string",
@@ -729,12 +736,14 @@
         "enabled": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "failure_mode": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to fail_open"
         },
         "id": {
           "kind": "string",
@@ -747,7 +756,8 @@
         "message_role": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to system"
         },
         "name": {
           "kind": "string",
@@ -756,7 +766,8 @@
         "priority": {
           "kind": "int64",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to 100"
         },
         "source": {
           "kind": "string",
@@ -986,7 +997,8 @@
         "require_pricing": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "slug": {
           "kind": "string",
@@ -1013,7 +1025,8 @@
         "flags": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to "
         },
         "id": {
           "kind": "string",
@@ -1160,7 +1173,8 @@
         "deletion_protection": {
           "kind": "bool",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to true"
         },
         "description": {
           "kind": "string",
@@ -1230,7 +1244,8 @@
         "visibility": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to public"
         }
       }
     },
@@ -1447,7 +1462,8 @@
         "metric_aggregation": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to additive"
         },
         "name": {
           "kind": "string",
@@ -1466,7 +1482,8 @@
           "kind": "string",
           "optional": true,
           "computed": true,
-          "requires_replace": true
+          "requires_replace": true,
+          "default_desc": "value defaults to service"
         },
         "scope_value": {
           "kind": "string",
@@ -1476,7 +1493,8 @@
         "source": {
           "kind": "string",
           "optional": true,
-          "computed": true
+          "computed": true,
+          "default_desc": "value defaults to records"
         },
         "target_percent": {
           "kind": "string",

@@ -71,8 +71,8 @@ jobs:
       - run: make generate
       - name: git diff
         run: |
-          git diff --compact-summary --exit-code || \
-            (echo; echo "Unexpected difference in directories after code generation. Run 'make generate' command and commit."; exit 1)
+          git diff --compact-summary --exit-code && test -z "$(git status --porcelain)" || \
+            (echo; git status --short; echo "Unexpected difference or untracked files after code generation. Run 'make generate' command and commit."; exit 1)
 
   # Every Terraform version runs the local tests. Only the newest also runs the
   # live acceptance tests, which use the shared hosted organization's rate limit.

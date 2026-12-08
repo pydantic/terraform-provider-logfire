@@ -65,6 +65,7 @@ type Schema struct {
 	Description      string            `json:"description"`
 	Default          any               `json:"default"`
 	WriteOnly        bool              `json:"writeOnly"`
+	Const            any               `json:"const"`
 	Enum             []any             `json:"enum"`
 	MinLength        *int              `json:"minLength"`
 	MaxLength        *int              `json:"maxLength"`
@@ -317,6 +318,11 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 			if str, ok := v.(string); ok {
 				out.Enum = append(out.Enum, str)
 			}
+		}
+	} else if str, ok := sc.Const.(string); ok {
+		out.Enum = []string{str}
+		if out.Type == "" {
+			out.Type = "string"
 		}
 	}
 

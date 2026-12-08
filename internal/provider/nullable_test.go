@@ -40,4 +40,12 @@ func TestNullableAndOptionalHelpers(t *testing.T) {
 	if got := optionalEnumPtr[sampleEnum](types.StringValue("safe")); got == nil || *got != "safe" {
 		t.Fatalf("optionalEnumPtr(safe) = %v, want safe", got)
 	}
+
+	if got := optionalEnumValue[sampleEnum](nil); !got.IsNull() {
+		t.Fatalf("optionalEnumValue(nil) = %v, want null", got)
+	}
+	safe := sampleEnum("safe")
+	if got := optionalEnumValue(&safe); got.ValueString() != "safe" {
+		t.Fatalf("optionalEnumValue(safe) = %q, want safe", got.ValueString())
+	}
 }
