@@ -195,9 +195,11 @@ func TestCRUDResourceFollowUpReadPersistsPartialStateAndPreservesSecret(t *testi
 	}
 	res := newTestCRUDResource(c, srv.Client(), srv.URL, false, true, true, CRUDHooks[testRuntimeModel]{}, nil)
 
+	// Secret is null in plan (server-generated on POST); follow-up GET redaction
+	// must still scrub the newly issued secret populated by FlattenCreate.
 	planState := stateOf(t, res, testRuntimeModel{
 		Name:   types.StringValue("alpha"),
-		Secret: types.StringValue("super-secret-once"),
+		Secret: types.StringNull(),
 	})
 	createResp := fwresource.CreateResponse{State: tfsdk.State{Schema: planState.Schema}}
 	res.Create(t.Context(), fwresource.CreateRequest{Plan: tfsdk.Plan(planState)}, &createResp)

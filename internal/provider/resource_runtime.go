@@ -449,6 +449,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 		return
 	}
 
+	ctx = redactModelSecrets(ctx, r.spec.Redact, model)
 	if err := r.followUpRead(ctx, &model, model, &resp.Diagnostics); err != nil {
 		resp.Diagnostics.AddError("Read "+r.spec.DisplayName+" after create failed", err.Error())
 		return
@@ -540,6 +541,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 		return
 	}
 
+	ctx = redactModelSecrets(ctx, r.spec.Redact, model)
 	if err := r.followUpRead(ctx, &model, state, &resp.Diagnostics); err != nil {
 		resp.Diagnostics.AddError("Read "+r.spec.DisplayName+" after update failed", err.Error())
 		return
