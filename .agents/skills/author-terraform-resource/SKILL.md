@@ -75,9 +75,10 @@ Register the resource in `internal/provider/provider.go` so auto-discovered suit
 
 ## 5. Verification Gate & PR Checklist
 
-Run every check before finishing:
+Run every check before finishing (refreshing `openapi/provider-schema-lock.json` via `make update-schema-lock` whenever adding a resource or additive schema fields):
 
 ```bash
+make update-schema-lock
 make generate
 make fmt
 make lint

@@ -101,7 +101,7 @@ func TestProviderSchemaCompatibility(t *testing.T) {
 			writeSchemaLock(t, lockPath, got)
 			return
 		}
-		t.Errorf("Provider schema lock out of date (additive changes):\n  - %s\nRun `UPDATE_SCHEMA_LOCK=1 go test ./internal/provider -run TestProviderSchemaCompatibility` and commit openapi/provider-schema-lock.json.",
+		t.Errorf("Provider schema lock out of date (additive changes):\n  - %s\nRun `make update-schema-lock` and commit openapi/provider-schema-lock.json.",
 			strings.Join(additive, "\n  - "))
 	}
 }

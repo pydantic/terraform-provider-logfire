@@ -24,7 +24,10 @@ when the changed behavior lacks coverage. Use unit tests for behavior a CLI flow
 cannot reach.
 
 `make generate` refreshes the Terraform Registry docs in `docs/`. Commit those
-docs whenever schema, examples, descriptions, or validators change.
+docs whenever schema, examples, descriptions, or validators change. When adding
+a new resource or additive schema attributes, run `make update-schema-lock` and
+commit `openapi/provider-schema-lock.json` (which rejects breaking schema
+changes automatically).
 
 ## API Changes & Adding a New Resource
 

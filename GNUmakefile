@@ -19,6 +19,9 @@ generate-openapi:
 generate-resources:
 	cd tools && go run ./tfgen -spec ../openapi/api.json -config ../openapi/resources.yaml -repo-root ..
 
+update-schema-lock:
+	UPDATE_SCHEMA_LOCK_ADDITIVE=1 go test ./internal/provider -run '^TestProviderSchemaCompatibility$$'
+
 fmt:
 	gofmt -s -w -e .
 
@@ -32,4 +35,4 @@ test-e2e:
 testacc:
 	TF_ACC=1 go test -v -cover -timeout 120m ./...
 
-.PHONY: fmt lint test test-e2e testacc build install generate generate-openapi generate-resources
+.PHONY: fmt lint test test-e2e testacc build install generate generate-openapi generate-resources update-schema-lock
