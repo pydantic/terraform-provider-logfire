@@ -170,10 +170,10 @@ jobs:
             - Call `r.client.OpenAPI()` directly with `CheckOpenAPIResponse` / `DecodeOpenAPIResponse`.
             - Write Pulumi-bridge-friendly schema descriptions (no `Terraform`, `terraform apply`, or `lifecycle { ... }` prose).
             - Remove covered routes from `openapi/coverage.json`.
-            - Add `examples/resources/${{ steps.target.outputs.resource_name }}/` (`resource.tf` and `import.sh`) and run `make generate`.
+            - Add `examples/resources/${{ steps.target.outputs.resource_name }}/` (`resource.tf` and `import.sh`), run `make update-schema-lock` to record the additive schema in `openapi/provider-schema-lock.json`, and run `make generate`.
             - Add an `openapitest.NewServer`-backed lifecycle test covering all 7 phases.
             - Update `CHANGELOG.md` under `## Unreleased`.
-            - Run `make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
+            - Run `make update-schema-lock && make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
             - Do NOT push or create a PR yourself; leave all verified changes ready in the working tree.
           claude_args: ${{ inputs.model != '' && format('--model {0} --max-turns 40', inputs.model) || '--max-turns 40' }}
 
