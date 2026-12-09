@@ -1077,10 +1077,9 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 
 	allAttrs := append(append([]attrPlan{}, paramAttrs...), bodyAttrs...)
 
-	stdlib := []string{`"context"`, `"net/http"`, `"strings"`}
+	stdlib := []string{`"context"`, `"net/http"`}
 	thirdParty := []string{
 		`"github.com/hashicorp/terraform-plugin-framework/diag"`,
-		`"github.com/hashicorp/terraform-plugin-framework/path"`,
 		`"github.com/hashicorp/terraform-plugin-framework/resource"`,
 		`"github.com/hashicorp/terraform-plugin-framework/resource/schema"`,
 		`"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"`,
@@ -1089,6 +1088,17 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		`"github.com/hashicorp/terraform-plugin-framework/types"`,
 		`logclient "github.com/pydantic/terraform-provider-logfire/internal/client"`,
 		`"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"`,
+	}
+
+	hasRequiredBool := false
+	for _, a := range bodyAttrs {
+		if a.Required && a.Schema.Type == "boolean" && !a.Schema.Nullable {
+			hasRequiredBool = true
+			break
+		}
+	}
+	if hasRequiredBool {
+		addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/path"`)
 	}
 
 	hasValidators := false
@@ -1172,8 +1182,29 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	}
 	b.WriteString("}\n\n")
 
-	fmt.Fprintf(&b, "func (r *%s) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {\n", cfg.TypeName)
-	fmt.Fprintf(&b, "\tresp.TypeName = req.ProviderTypeName + %q\n}\n\n", "_"+cfg.Name)
+	fmt.Fprintf(&b, "func (r *%s) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Metadata(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Schema(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Create(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Read(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Update(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().Delete(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().ImportState(ctx, req, resp)\n}\n\n")
+
+	fmt.Fprintf(&b, "func (r *%s) apply(ctx context.Context, plan tfsdk.Plan, state *tfsdk.State, diags *diag.Diagnostics, action string) {\n", cfg.TypeName)
+	b.WriteString("\tr.runtime().apply(ctx, plan, state, diags, action)\n}\n\n")
 
 	idDesc := cfg.IDDescription
 	if idDesc == "" {
@@ -1184,199 +1215,17 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		}
 	}
 
-	fmt.Fprintf(&b, "func (r *%s) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {\n", cfg.TypeName)
-	b.WriteString("\tresp.Schema = schema.Schema{\n")
-	fmt.Fprintf(&b, "\t\tMarkdownDescription: %q,\n", cfg.Description)
-	b.WriteString("\t\tAttributes: map[string]schema.Attribute{\n")
-	b.WriteString("\t\t\t\"id\": schema.StringAttribute{\n")
-	b.WriteString("\t\t\t\tComputed: true,\n")
-	fmt.Fprintf(&b, "\t\t\t\tMarkdownDescription: %q,\n", idDesc)
-	b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},\n")
-	b.WriteString("\t\t\t},\n")
-	for _, a := range allAttrs {
-		attrT, err := schemaAttrType(a.Schema.Type)
-		if err != nil {
-			return nil, err
-		}
-		fmt.Fprintf(&b, "\t\t\t%q: %s{\n", a.Name, attrT)
-		if a.Required {
-			b.WriteString("\t\t\t\tRequired: true,\n")
-		}
-		if a.Optional {
-			b.WriteString("\t\t\t\tOptional: true,\n")
-		}
-		if a.Computed {
-			b.WriteString("\t\t\t\tComputed: true,\n")
-		}
-		if a.Sensitive {
-			b.WriteString("\t\t\t\tSensitive: true,\n")
-		}
-		fmt.Fprintf(&b, "\t\t\t\tMarkdownDescription: %q,\n", a.Description)
-		if ds, err := buildResourceDefault(a); err != nil {
-			return nil, err
-		} else if ds != nil {
-			fmt.Fprintf(&b, "\t\t\t\tDefault: %s,\n", ds.Expr)
-		}
-		if vs := buildValidators(a); vs != nil {
-			fmt.Fprintf(&b, "\t\t\t\tValidators: %s{%s},\n", vs.Iface, strings.Join(vs.Exprs, ", "))
-		}
-		if a.Immutable {
-			emitRequiresReplaceModifier(&b, a.Schema.Type)
-		}
-		b.WriteString("\t\t\t},\n")
-	}
-	b.WriteString("\t\t},\n\t}\n}\n\n")
-
-	// Create
-	fmt.Fprintf(&b, "func (r *%s) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {\n", cfg.TypeName)
-	b.WriteString("\tr.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, \"Create\")\n}\n\n")
-
-	projectVar := "projectId"
-	if cfg.IDFromParam != "" {
-		projectVar = oapiVarName(cfg.IDFromParam)
-	}
-
-	// Read
-	fmt.Fprintf(&b, "func (r *%s) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {\n", cfg.TypeName)
-	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
-	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
-	b.WriteString("\tif resp.Diagnostics.HasError() {\n\t\treturn\n\t}\n")
-	b.WriteString("\tif state.ID.ValueString() == \"\" {\n\t\tresp.State.RemoveResource(ctx)\n\t\treturn\n\t}\n")
-
-	readArgs, err := emitSingletonPathArgs(&b, readOp, paramByName, "state")
-	if err != nil {
-		return nil, err
-	}
-	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", readMethodName, strings.Join(readArgs, ", "))
-	decodeRoute := readRoute
-	if cfg.ProjectScoped || cfg.Read.MissingRouteFallback != nil || cfg.Read.FallbackOn405 != nil {
-		decodeRoute = ""
-	}
-	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
-		oapiGoName(readRespName), readHTTP, decodeRoute, readStatus)
-
-	if fb405 := cfg.Read.FallbackOn405; fb405 != nil {
-		fbOp, err := spec.lookupOperation(fb405.Method, fb405.Path)
-		if err != nil {
-			return nil, fmt.Errorf("fallback_on_405: %w", err)
-		}
-		fbStatus, fbRespName, fbRespSchema, err := spec.successResponseSchema(fbOp)
-		if err != nil {
-			return nil, fmt.Errorf("fallback_on_405: %w", err)
-		}
-		fbHTTP, err := httpMethodConst(fb405.Method)
-		if err != nil {
-			return nil, fmt.Errorf("fallback_on_405: %w", err)
-		}
-		fbRoute := "/api" + fb405.Path
-		knownAttrs := make(map[string]bool, len(bodyAttrs))
-		for _, a := range bodyAttrs {
-			knownAttrs[a.Name] = true
-		}
-		for k := range fb405.FieldMap {
-			if !knownAttrs[k] {
-				return nil, fmt.Errorf("fallback_on_405.field_map references unknown attribute %q", k)
-			}
-		}
-		b.WriteString("\tif err != nil && logclient.IsMethodNotAllowedError(err) {\n")
-		fbArgs, err := emitSingletonPathArgs(&b, fbOp, paramByName, "state")
-		if err != nil {
-			return nil, fmt.Errorf("fallback_on_405: %w", err)
-		}
-		fmt.Fprintf(&b, "\t\trawResp, err := r.client.OpenAPI().%s(%s)\n", oapiGoName(fbOp.OperationID), strings.Join(fbArgs, ", "))
-		fmt.Fprintf(&b, "\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\t\tctx, %s, \"\", rawResp, err, %d)\n",
-			oapiGoName(fbRespName), fbHTTP, fbStatus)
-		if cfg.ProjectScoped {
-			fmt.Fprintf(&b, "\t\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, fbHTTP, fbRoute)
-			fmt.Fprintf(&b, "\t\tif logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, %s, err) {\n\t\t\tresp.State.RemoveResource(ctx)\n\t\t\treturn\n\t\t}\n", projectVar)
-		}
-		b.WriteString("\t\tif err != nil {\n")
-		if fb := cfg.Read.MissingRouteFallback; fb != nil {
-			mrfHTTP, err := httpMethodConst(fb.Method)
-			if err != nil {
-				return nil, err
-			}
-			fmt.Fprintf(&b, "\t\t\trv, _ := openapi.LookupRouteVersion(%s, %q)\n", mrfHTTP, "/api"+fb.Path)
-			fmt.Fprintf(&b, "\t\t\terr = logclient.UnavailableIfMissingRoute(err, %s, %q, rv.MinimumRelease, rv.MinimumChart)\n", fbHTTP, fbRoute)
-		}
-		fmt.Fprintf(&b, "\t\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Read "+cfg.DisplayName+" failed")
-		b.WriteString("\t\t\treturn\n\t\t}\n")
-		if cfg.SingletonID != "" {
-			fmt.Fprintf(&b, "\t\tstate.ID = types.StringValue(%q)\n", cfg.SingletonID)
-		} else {
-			fmt.Fprintf(&b, "\t\tstate.ID = types.StringValue(%s)\n", oapiVarName(cfg.IDFromParam))
-		}
-		for _, a := range bodyAttrs {
-			fbField := a.ReadField
-			if mapped, ok := fb405.FieldMap[a.Name]; ok {
-				fbField = mapped
-			}
-			fbProp, ok := fbRespSchema.Properties[fbField]
-			if !ok {
-				return nil, fmt.Errorf("fallback_on_405: attribute %q (field %q) not found in response schema %q", a.Name, fbField, fbRespName)
-			}
-			fbResolved, err := spec.resolvePropertySchema(fbRespName, fbField, fbProp)
-			if err != nil {
-				return nil, fmt.Errorf("fallback_on_405: resolve property %q: %w", fbField, err)
-			}
-			fbExpr, err := readAssignExprWithSchema(fbResolved, fbField, a.Name, isRequired(fbRespSchema, fbField))
-			if err != nil {
-				return nil, fmt.Errorf("fallback_on_405: %w", err)
-			}
-			fmt.Fprintf(&b, "\t\tstate.%s = %s\n", a.GoField, fbExpr)
-		}
-		b.WriteString("\t\tresp.Diagnostics.Append(resp.State.Set(ctx, &state)...)\n\t\treturn\n\t}\n")
-	}
-
-	if cfg.ProjectScoped {
-		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, readHTTP, readRoute)
-		fmt.Fprintf(&b, "\tif logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, %s, err) {\n\t\tresp.State.RemoveResource(ctx)\n\t\treturn\n\t}\n", projectVar)
-	}
-	b.WriteString("\tif err != nil {\n")
-	if fb := cfg.Read.MissingRouteFallback; fb != nil {
-		fbHTTP, err := httpMethodConst(fb.Method)
-		if err != nil {
-			return nil, err
-		}
-		fmt.Fprintf(&b, "\t\trv, _ := openapi.LookupRouteVersion(%s, %q)\n", fbHTTP, "/api"+fb.Path)
-		fmt.Fprintf(&b, "\t\terr = logclient.UnavailableIfMissingRoute(err, %s, %q, rv.MinimumRelease, rv.MinimumChart)\n", readHTTP, readRoute)
-	}
-	fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Read "+cfg.DisplayName+" failed")
-	b.WriteString("\t\treturn\n\t}\n")
-
-	if cfg.SingletonID != "" {
-		fmt.Fprintf(&b, "\tstate.ID = types.StringValue(%q)\n", cfg.SingletonID)
-	} else {
-		fmt.Fprintf(&b, "\tstate.ID = types.StringValue(%s)\n", oapiVarName(cfg.IDFromParam))
-	}
+	var writeFields []string
 	for _, a := range bodyAttrs {
-		expr, err := readAssignExpr(a)
+		clearNulls := shouldClearNulls(a)
+		expr, err := writeFieldExpr("plan", a, clearNulls, true)
 		if err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&b, "\tstate.%s = %s\n", a.GoField, expr)
-	}
-	b.WriteString("\tresp.Diagnostics.Append(resp.State.Set(ctx, &state)...)\n}\n\n")
-
-	// Update
-	fmt.Fprintf(&b, "func (r *%s) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {\n", cfg.TypeName)
-	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
-	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
-	b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
-	b.WriteString("\tr.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, \"Update\")\n}\n\n")
-
-	// Delete
-	fmt.Fprintf(&b, "func (r *%s) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {\n", cfg.TypeName)
-	fmt.Fprintf(&b, "\tvar state %s\n", cfg.ModelName)
-	b.WriteString("\tresp.Diagnostics.Append(req.State.Get(ctx, &state)...)\n")
-	b.WriteString("\tif resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {\n\t\treturn\n\t}\n")
-	delArgs, err := emitSingletonPathArgs(&b, updateOp, paramByName, "state")
-	if err != nil {
-		return nil, err
+		writeFields = append(writeFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), expr))
 	}
 
 	if cfg.Delete != nil && cfg.Delete.ResetAllNull {
-		fmt.Fprintf(&b, "\tvar empty %s\n", cfg.ModelName)
 		for _, a := range bodyAttrs {
 			expr, err := writeFieldExpr("empty", a, true, true)
 			if err != nil {
@@ -1385,97 +1234,146 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 			resetFields = append(resetFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), expr))
 		}
 	}
-	delArgs = append(delArgs, fmt.Sprintf("openapi.%s{%s}", oapiGoName(updateReqName), strings.Join(resetFields, ", ")))
-	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", updateMethodName, strings.Join(delArgs, ", "))
-	checkRoute := updateRoute
-	if cfg.ProjectScoped {
-		checkRoute = ""
-	}
-	fmt.Fprintf(&b, "\terr = logclient.CheckOpenAPIResponse(ctx, %s, %q, rawResp, err, %d)\n", updateHTTP, checkRoute, updateStatus)
-	if cfg.ProjectScoped {
-		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, updateHTTP, updateRoute)
-		fmt.Fprintf(&b, "\tif err != nil && !logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, %s, err) {\n", projectVar)
-	} else {
-		b.WriteString("\tif err != nil {\n")
-	}
-	fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Delete "+cfg.DisplayName+" failed")
-	b.WriteString("\t}\n}\n\n")
 
-	// ImportState
-	exampleRes := cfg.Import.ExampleResource
-	if exampleRes == "" {
-		exampleRes = "this"
-	}
-	fmt.Fprintf(&b, "func (r *%s) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {\n", cfg.TypeName)
-	b.WriteString("\trawID := strings.TrimSpace(req.ID)\n")
-	if cfg.SingletonID != "" {
-		fmt.Fprintf(&b, "\tif rawID != %q {\n", cfg.SingletonID)
-		fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(\"Invalid import ID\",\n\t\t\t%q)\n",
-			fmt.Sprintf(`Expected %q. Example: terraform import logfire_%s.%s %q`, cfg.SingletonID, cfg.Name, exampleRes, cfg.SingletonID))
-		b.WriteString("\t\treturn\n\t}\n")
-		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), rawID)...)\n")
-	} else {
-		idParam := paramByName[cfg.IDFromParam]
-		exampleID := cfg.Import.ExampleID
-		if exampleID == "" {
-			exampleID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed00"
-		}
-		if idParam.Validator == "lowercase_uuid" {
-			b.WriteString("\tif !lowercaseUUIDPattern.MatchString(rawID) {\n")
-			fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(\"Invalid import ID\",\n\t\t\t%q)\n",
-				fmt.Sprintf(`Expected the lowercase project UUID. Example: terraform import logfire_%s.%s %q`, cfg.Name, exampleRes, exampleID))
-			b.WriteString("\t\treturn\n\t}\n")
-		} else {
-			b.WriteString("\tif rawID == \"\" {\n")
-			fmt.Fprintf(&b, "\t\tresp.Diagnostics.AddError(\"Invalid import ID\",\n\t\t\t%q)\n",
-				fmt.Sprintf(`Expected %s. Example: terraform import logfire_%s.%s %q`, cfg.IDFromParam, cfg.Name, exampleRes, exampleID))
-			b.WriteString("\t\treturn\n\t}\n")
-		}
-		b.WriteString("\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(\"id\"), rawID)...)\n")
-		fmt.Fprintf(&b, "\tresp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(%q), rawID)...)\n", cfg.IDFromParam)
-	}
-	b.WriteString("}\n\n")
-
-	// apply helper
-	fmt.Fprintf(&b, "func (r *%s) apply(ctx context.Context, plan tfsdk.Plan, state *tfsdk.State, diags *diag.Diagnostics, action string) {\n", cfg.TypeName)
-	fmt.Fprintf(&b, "\tvar model %s\n", cfg.ModelName)
-	b.WriteString("\tdiags.Append(plan.Get(ctx, &model)...)\n")
-	b.WriteString("\tif diags.HasError() {\n\t\treturn\n\t}\n")
-	emitRequiredBoolGuards(&b, "model", "diags", bodyAttrs)
-	emitSecretRedaction(&b, "model", allAttrs)
-
-	applyArgs, err := emitSingletonPathArgs(&b, updateOp, paramByName, "model")
+	var readPathBuf bytes.Buffer
+	readArgs, err := emitSingletonPathArgs(&readPathBuf, readOp, paramByName, "state")
 	if err != nil {
 		return nil, err
 	}
-	var writeFields []string
-	for _, a := range bodyAttrs {
-		clearNulls := shouldClearNulls(a)
-		expr, err := writeFieldExpr("model", a, clearNulls, true)
+	var updatePathBuf bytes.Buffer
+	updateArgs, err := emitSingletonPathArgs(&updatePathBuf, updateOp, paramByName, "model")
+	if err != nil {
+		return nil, err
+	}
+	updateArgs = append(updateArgs, "body")
+
+	var sensitiveExprs []string
+	for _, a := range allAttrs {
+		if a.Sensitive && a.Schema.Type == "string" {
+			sensitiveExprs = append(sensitiveExprs, fmt.Sprintf("m.%s.ValueString()", a.GoField))
+		}
+	}
+
+	fmt.Fprintf(&b, "func (r *%s) runtime() *singletonResource[%s, openapi.%s, openapi.%s, openapi.%s] {\n",
+		cfg.TypeName, cfg.ModelName, oapiGoName(updateReqName), oapiGoName(updateRespName), oapiGoName(readRespName))
+	fmt.Fprintf(&b, "\treturn &singletonResource[%s, openapi.%s, openapi.%s, openapi.%s]{\n",
+		cfg.ModelName, oapiGoName(updateReqName), oapiGoName(updateRespName), oapiGoName(readRespName))
+	b.WriteString("\t\tconfigured: r.configured,\n")
+	fmt.Fprintf(&b, "\t\tspec: singletonSpec[%s, openapi.%s, openapi.%s, openapi.%s]{\n",
+		cfg.ModelName, oapiGoName(updateReqName), oapiGoName(updateRespName), oapiGoName(readRespName))
+	fmt.Fprintf(&b, "\t\t\tTypeSuffix: %q,\n", "_"+cfg.Name)
+	fmt.Fprintf(&b, "\t\t\tDisplayName: %q,\n", cfg.DisplayName)
+	if cfg.SingletonID != "" {
+		fmt.Fprintf(&b, "\t\t\tSingletonID: %q,\n", cfg.SingletonID)
+	}
+	if cfg.ProjectScoped {
+		b.WriteString("\t\t\tProjectScoped: true,\n")
+	}
+	fmt.Fprintf(&b, "\t\t\tGetID: func(m %s) types.String { return m.ID },\n", cfg.ModelName)
+	fmt.Fprintf(&b, "\t\t\tSetID: func(m *%s, id string) { m.ID = types.StringValue(id) },\n", cfg.ModelName)
+	if cfg.IDFromParam != "" {
+		idParam := paramByName[cfg.IDFromParam]
+		fmt.Fprintf(&b, "\t\t\tGetProjectID: func(m %s) string { return m.%s.ValueString() },\n", cfg.ModelName, idParam.GoField)
+	}
+	fmt.Fprintf(&b, "\t\t\tReadMethod: %s,\n", readHTTP)
+	fmt.Fprintf(&b, "\t\t\tReadRoute: %q,\n", readRoute)
+	fmt.Fprintf(&b, "\t\t\tReadStatus: %d,\n", readStatus)
+	fmt.Fprintf(&b, "\t\t\tUpdateMethod: %s,\n", updateHTTP)
+	fmt.Fprintf(&b, "\t\t\tUpdateRoute: %q,\n", updateRoute)
+	fmt.Fprintf(&b, "\t\t\tUpdateStatus: %d,\n", updateStatus)
+	if fb := cfg.Read.MissingRouteFallback; fb != nil {
+		fbHTTP, err := httpMethodConst(fb.Method)
 		if err != nil {
 			return nil, err
 		}
-		writeFields = append(writeFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), expr))
+		fmt.Fprintf(&b, "\t\t\tMissingRouteFallbackMethod: %s,\n", fbHTTP)
+		fmt.Fprintf(&b, "\t\t\tMissingRouteFallbackRoute: %q,\n", "/api"+fb.Path)
 	}
-	applyArgs = append(applyArgs, fmt.Sprintf("openapi.%s{\n\t\t%s,\n\t}", oapiGoName(updateReqName), strings.Join(writeFields, ",\n\t\t")))
-	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", updateMethodName, strings.Join(applyArgs, ", "))
-	applyRoute := updateRoute
-	if cfg.ProjectScoped {
-		applyRoute = ""
+	if cfg.Import.ExampleResource != "" {
+		fmt.Fprintf(&b, "\t\t\tImportExampleResource: %q,\n", cfg.Import.ExampleResource)
 	}
-	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
-		oapiGoName(updateRespName), updateHTTP, applyRoute, updateStatus)
-	if cfg.ProjectScoped {
-		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, updateHTTP, updateRoute)
+	if cfg.Import.ExampleID != "" {
+		fmt.Fprintf(&b, "\t\t\tImportExampleID: %q,\n", cfg.Import.ExampleID)
 	}
-	b.WriteString("\tif err != nil {\n")
-	fmt.Fprintf(&b, "\t\tdiags.AddError(action+%q, err.Error())\n", " "+cfg.DisplayName+" failed")
-	b.WriteString("\t\treturn\n\t}\n")
-	if cfg.SingletonID != "" {
-		fmt.Fprintf(&b, "\tmodel.ID = types.StringValue(%q)\n", cfg.SingletonID)
-	} else {
-		fmt.Fprintf(&b, "\tmodel.ID = types.StringValue(%s)\n", oapiVarName(cfg.IDFromParam))
+	if len(sensitiveExprs) > 0 {
+		fmt.Fprintf(&b, "\t\t\tRedact: func(m %s) []string { return []string{%s} },\n", cfg.ModelName, strings.Join(sensitiveExprs, ", "))
 	}
+	if cfg.HooksVar != "" {
+		fmt.Fprintf(&b, "\t\t\tHooks: %s,\n", cfg.HooksVar)
+	}
+
+	b.WriteString("\t\t\tSchema: func() schema.Schema {\n")
+	b.WriteString("\t\t\t\treturn schema.Schema{\n")
+	fmt.Fprintf(&b, "\t\t\t\t\tMarkdownDescription: %q,\n", cfg.Description)
+	b.WriteString("\t\t\t\t\tAttributes: map[string]schema.Attribute{\n")
+	b.WriteString("\t\t\t\t\t\t\"id\": schema.StringAttribute{\n")
+	b.WriteString("\t\t\t\t\t\t\tComputed: true,\n")
+	fmt.Fprintf(&b, "\t\t\t\t\t\t\tMarkdownDescription: %q,\n", idDesc)
+	b.WriteString("\t\t\t\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},\n")
+	b.WriteString("\t\t\t\t\t\t},\n")
+	for _, a := range allAttrs {
+		attrT, err := schemaAttrType(a.Schema.Type)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&b, "\t\t\t\t\t\t%q: %s{\n", a.Name, attrT)
+		if a.Required {
+			b.WriteString("\t\t\t\t\t\t\tRequired: true,\n")
+		}
+		if a.Optional {
+			b.WriteString("\t\t\t\t\t\t\tOptional: true,\n")
+		}
+		if a.Computed {
+			b.WriteString("\t\t\t\t\t\t\tComputed: true,\n")
+		}
+		if a.Sensitive {
+			b.WriteString("\t\t\t\t\t\t\tSensitive: true,\n")
+		}
+		fmt.Fprintf(&b, "\t\t\t\t\t\t\tMarkdownDescription: %q,\n", a.Description)
+		if ds, err := buildResourceDefault(a); err != nil {
+			return nil, err
+		} else if ds != nil {
+			fmt.Fprintf(&b, "\t\t\t\t\t\t\tDefault: %s,\n", ds.Expr)
+		}
+		if vs := buildValidators(a); vs != nil {
+			fmt.Fprintf(&b, "\t\t\t\t\t\t\tValidators: %s{%s},\n", vs.Iface, strings.Join(vs.Exprs, ", "))
+		}
+		if a.Immutable {
+			emitRequiresReplaceModifier(&b, a.Schema.Type)
+		}
+		b.WriteString("\t\t\t\t\t\t},\n")
+	}
+	b.WriteString("\t\t\t\t\t},\n\t\t\t\t}\n\t\t\t},\n")
+
+	fmt.Fprintf(&b, "\t\t\tRead: func(ctx context.Context, c *logclient.APIClient, state %s) (*http.Response, error) {\n", cfg.ModelName)
+	b.Write(readPathBuf.Bytes())
+	fmt.Fprintf(&b, "\t\t\t\treturn c.OpenAPI().%s(%s)\n\t\t\t},\n", readMethodName, strings.Join(readArgs, ", "))
+
+	fmt.Fprintf(&b, "\t\t\tExpandUpdate: func(_ context.Context, plan %s, diags *diag.Diagnostics) (openapi.%s, bool) {\n", cfg.ModelName, oapiGoName(updateReqName))
+	emitRequiredBoolGuardsReturn(&b, "plan", "diags", oapiGoName(updateReqName), bodyAttrs)
+	fmt.Fprintf(&b, "\t\t\t\treturn openapi.%s{\n\t\t\t\t\t%s,\n\t\t\t\t}, true\n\t\t\t},\n", oapiGoName(updateReqName), strings.Join(writeFields, ",\n\t\t\t\t\t"))
+
+	fmt.Fprintf(&b, "\t\t\tUpdate: func(ctx context.Context, c *logclient.APIClient, model %s, body openapi.%s) (*http.Response, error) {\n", cfg.ModelName, oapiGoName(updateReqName))
+	b.Write(updatePathBuf.Bytes())
+	fmt.Fprintf(&b, "\t\t\t\treturn c.OpenAPI().%s(%s)\n\t\t\t},\n", updateMethodName, strings.Join(updateArgs, ", "))
+
+	fmt.Fprintf(&b, "\t\t\tExpandReset: func(_ context.Context, _ %s, _ *diag.Diagnostics) (openapi.%s, bool) {\n", cfg.ModelName, oapiGoName(updateReqName))
+	if cfg.Delete != nil && cfg.Delete.ResetAllNull {
+		fmt.Fprintf(&b, "\t\t\t\tvar empty %s\n", cfg.ModelName)
+	}
+	fmt.Fprintf(&b, "\t\t\t\treturn openapi.%s{%s}, true\n\t\t\t},\n", oapiGoName(updateReqName), strings.Join(resetFields, ", "))
+
+	fmt.Fprintf(&b, "\t\t\tFlattenRead: func(_ context.Context, out *openapi.%s, state *%s, _ *diag.Diagnostics) {\n", oapiGoName(readRespName), cfg.ModelName)
+	for _, a := range bodyAttrs {
+		expr, err := readAssignExpr(a)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&b, "\t\t\t\tstate.%s = %s\n", a.GoField, expr)
+	}
+	b.WriteString("\t\t\t},\n")
+
+	fmt.Fprintf(&b, "\t\t\tFlattenUpdate: func(_ context.Context, out *openapi.%s, model *%s, _ *diag.Diagnostics) {\n", oapiGoName(updateRespName), cfg.ModelName)
 	for _, a := range bodyAttrs {
 		updateAttr := a
 		upField := a.WriteField
@@ -1495,30 +1393,24 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 		if err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&b, "\tmodel.%s = %s\n", a.GoField, expr)
+		fmt.Fprintf(&b, "\t\t\t\tmodel.%s = %s\n", a.GoField, expr)
 	}
-	b.WriteString("\tdiags.Append(state.Set(ctx, &model)...)\n}\n")
+	b.WriteString("\t\t\t},\n")
 
-	if cfg.ProjectScoped {
-		b.WriteString("\n")
-		fmt.Fprintf(&b, "func (r *%s) classify(ctx context.Context, projectID, method, route string, err error) error {\n", cfg.TypeName)
-		b.WriteString("\tif logclient.IsNotFoundError(err) &&\n\t\t!projectMissing(ctx, r.client, projectID, err) {\n")
-		b.WriteString("\t\treturn logclient.UnavailableIfMissingRoute(err, method, route, \"\", \"\")\n")
-		b.WriteString("\t}\n\treturn err\n}\n")
-	}
+	b.WriteString("\t\t},\n\t}\n}\n")
 
 	return formatGoFile(b.Bytes())
 }
 
-func emitRequiredBoolGuards(b *bytes.Buffer, modelVar, diagsVar string, attrs []attrPlan) {
+func emitRequiredBoolGuardsReturn(b *bytes.Buffer, modelVar, diagsVar, reqType string, attrs []attrPlan) {
 	for _, a := range attrs {
 		if a.Required && a.Schema.Type == "boolean" && !a.Schema.Nullable {
 			// Guard against callers (such as Upjet) that bypass schema validation, so
 			// an unset value never silently coerces to false.
-			fmt.Fprintf(b, "\tif %s.%s.IsNull() || %s.%s.IsUnknown() {\n", modelVar, a.GoField, modelVar, a.GoField)
-			fmt.Fprintf(b, "\t\t%s.AddAttributeError(path.Root(%q), %q, %q)\n",
+			fmt.Fprintf(b, "\t\t\t\tif %s.%s.IsNull() || %s.%s.IsUnknown() {\n", modelVar, a.GoField, modelVar, a.GoField)
+			fmt.Fprintf(b, "\t\t\t\t\t%s.AddAttributeError(path.Root(%q), %q, %q)\n",
 				diagsVar, a.Name, "Missing "+a.Name+" value", fmt.Sprintf("The %s attribute must be explicitly set to true or false.", a.Name))
-			b.WriteString("\t\treturn\n\t}\n")
+			fmt.Fprintf(b, "\t\t\t\t\treturn openapi.%s{}, false\n\t\t\t\t}\n", reqType)
 		}
 	}
 }

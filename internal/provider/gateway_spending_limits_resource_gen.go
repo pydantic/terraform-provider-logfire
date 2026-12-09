@@ -8,11 +8,9 @@ package provider
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	int64validator "github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -34,119 +32,108 @@ type GatewaySpendingLimitsModel struct {
 	MonthlyUSD types.Int64  `tfsdk:"monthly_usd"`
 }
 
-func (r *GatewaySpendingLimitsResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_gateway_spending_limits"
+func (r *GatewaySpendingLimitsResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	r.runtime().Metadata(ctx, req, resp)
 }
 
-func (r *GatewaySpendingLimitsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages the AI Gateway spending limits of the organization. An organization limit caps the Gateway spend of every project and credential in the organization. Requires a plan that includes the AI Gateway and a token with `organization:read_gateway` and `organization:write_gateway` scopes (`organization:read` and `organization:write` are also accepted).",
-		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{
-				Computed:            true,
-				MarkdownDescription: "Always `organization`.",
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			},
-			"daily_usd": schema.Int64Attribute{
-				Optional:            true,
-				MarkdownDescription: "The daily limit in whole US dollars. A day starts at 00:00 UTC. Omit it to have no daily limit.",
-				Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
-			},
-			"weekly_usd": schema.Int64Attribute{
-				Optional:            true,
-				MarkdownDescription: "The weekly limit in whole US dollars. A week starts on Monday at 00:00 UTC. Omit it to have no weekly limit.",
-				Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
-			},
-			"monthly_usd": schema.Int64Attribute{
-				Optional:            true,
-				MarkdownDescription: "The monthly limit in whole US dollars. A month starts on the 1st at 00:00 UTC. Omit it to have no monthly limit.",
-				Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
-			},
-		},
-	}
+func (r *GatewaySpendingLimitsResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+	r.runtime().Schema(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Create")
+	r.runtime().Create(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state GatewaySpendingLimitsModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	if state.ID.ValueString() == "" {
-		resp.State.RemoveResource(ctx)
-		return
-	}
-	rawResp, err := r.client.OpenAPI().GetOrganizationSpendingLimitsV1GatewaySpendingLimitsGet(ctx)
-	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
-		ctx, http.MethodGet, "/api/v1/gateway/spending-limits/", rawResp, err, 200)
-	if err != nil {
-		resp.Diagnostics.AddError("Read Gateway spending limits failed", err.Error())
-		return
-	}
-	state.ID = types.StringValue("organization")
-	state.DailyUSD = nullableInt64Value(out.DailyUsd)
-	state.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
-	state.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	r.runtime().Read(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var state GatewaySpendingLimitsModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
-		return
-	}
-	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Update")
+	r.runtime().Update(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state GatewaySpendingLimitsModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() || missingID(state.ID, &resp.Diagnostics) {
-		return
-	}
-	var empty GatewaySpendingLimitsModel
-	rawResp, err := r.client.OpenAPI().UpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatch(ctx, openapi.GatewaySpendingLimitsPatch{DailyUsd: clearedNullableInt64(empty.DailyUSD), WeeklyUsd: clearedNullableInt64(empty.WeeklyUSD), MonthlyUsd: clearedNullableInt64(empty.MonthlyUSD)})
-	err = logclient.CheckOpenAPIResponse(ctx, http.MethodPatch, "/api/v1/gateway/spending-limits/", rawResp, err, 200)
-	if err != nil {
-		resp.Diagnostics.AddError("Delete Gateway spending limits failed", err.Error())
-	}
+	r.runtime().Delete(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	rawID := strings.TrimSpace(req.ID)
-	if rawID != "organization" {
-		resp.Diagnostics.AddError("Invalid import ID",
-			"Expected \"organization\". Example: terraform import logfire_gateway_spending_limits.this \"organization\"")
-		return
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), rawID)...)
+	r.runtime().ImportState(ctx, req, resp)
 }
 
 func (r *GatewaySpendingLimitsResource) apply(ctx context.Context, plan tfsdk.Plan, state *tfsdk.State, diags *diag.Diagnostics, action string) {
-	var model GatewaySpendingLimitsModel
-	diags.Append(plan.Get(ctx, &model)...)
-	if diags.HasError() {
-		return
+	r.runtime().apply(ctx, plan, state, diags, action)
+}
+
+func (r *GatewaySpendingLimitsResource) runtime() *singletonResource[GatewaySpendingLimitsModel, openapi.GatewaySpendingLimitsPatch, openapi.GatewaySpendingLimitsRead, openapi.GatewaySpendingLimitsRead] {
+	return &singletonResource[GatewaySpendingLimitsModel, openapi.GatewaySpendingLimitsPatch, openapi.GatewaySpendingLimitsRead, openapi.GatewaySpendingLimitsRead]{
+		configured: r.configured,
+		spec: singletonSpec[GatewaySpendingLimitsModel, openapi.GatewaySpendingLimitsPatch, openapi.GatewaySpendingLimitsRead, openapi.GatewaySpendingLimitsRead]{
+			TypeSuffix:            "_gateway_spending_limits",
+			DisplayName:           "Gateway spending limits",
+			SingletonID:           "organization",
+			GetID:                 func(m GatewaySpendingLimitsModel) types.String { return m.ID },
+			SetID:                 func(m *GatewaySpendingLimitsModel, id string) { m.ID = types.StringValue(id) },
+			ReadMethod:            http.MethodGet,
+			ReadRoute:             "/api/v1/gateway/spending-limits/",
+			ReadStatus:            200,
+			UpdateMethod:          http.MethodPatch,
+			UpdateRoute:           "/api/v1/gateway/spending-limits/",
+			UpdateStatus:          200,
+			ImportExampleResource: "this",
+			Schema: func() schema.Schema {
+				return schema.Schema{
+					MarkdownDescription: "Manages the AI Gateway spending limits of the organization. An organization limit caps the Gateway spend of every project and credential in the organization. Requires a plan that includes the AI Gateway and a token with `organization:read_gateway` and `organization:write_gateway` scopes (`organization:read` and `organization:write` are also accepted).",
+					Attributes: map[string]schema.Attribute{
+						"id": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "Always `organization`.",
+							PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+						},
+						"daily_usd": schema.Int64Attribute{
+							Optional:            true,
+							MarkdownDescription: "The daily limit in whole US dollars. A day starts at 00:00 UTC. Omit it to have no daily limit.",
+							Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
+						},
+						"weekly_usd": schema.Int64Attribute{
+							Optional:            true,
+							MarkdownDescription: "The weekly limit in whole US dollars. A week starts on Monday at 00:00 UTC. Omit it to have no weekly limit.",
+							Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
+						},
+						"monthly_usd": schema.Int64Attribute{
+							Optional:            true,
+							MarkdownDescription: "The monthly limit in whole US dollars. A month starts on the 1st at 00:00 UTC. Omit it to have no monthly limit.",
+							Validators:          []validator.Int64{int64validator.Between(1, 500000000)},
+						},
+					},
+				}
+			},
+			Read: func(ctx context.Context, c *logclient.APIClient, state GatewaySpendingLimitsModel) (*http.Response, error) {
+				return c.OpenAPI().GetOrganizationSpendingLimitsV1GatewaySpendingLimitsGet(ctx)
+			},
+			ExpandUpdate: func(_ context.Context, plan GatewaySpendingLimitsModel, diags *diag.Diagnostics) (openapi.GatewaySpendingLimitsPatch, bool) {
+				return openapi.GatewaySpendingLimitsPatch{
+					DailyUsd:   clearedNullableInt64(plan.DailyUSD),
+					WeeklyUsd:  clearedNullableInt64(plan.WeeklyUSD),
+					MonthlyUsd: clearedNullableInt64(plan.MonthlyUSD),
+				}, true
+			},
+			Update: func(ctx context.Context, c *logclient.APIClient, model GatewaySpendingLimitsModel, body openapi.GatewaySpendingLimitsPatch) (*http.Response, error) {
+				return c.OpenAPI().UpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatch(ctx, body)
+			},
+			ExpandReset: func(_ context.Context, _ GatewaySpendingLimitsModel, _ *diag.Diagnostics) (openapi.GatewaySpendingLimitsPatch, bool) {
+				var empty GatewaySpendingLimitsModel
+				return openapi.GatewaySpendingLimitsPatch{DailyUsd: clearedNullableInt64(empty.DailyUSD), WeeklyUsd: clearedNullableInt64(empty.WeeklyUSD), MonthlyUsd: clearedNullableInt64(empty.MonthlyUSD)}, true
+			},
+			FlattenRead: func(_ context.Context, out *openapi.GatewaySpendingLimitsRead, state *GatewaySpendingLimitsModel, _ *diag.Diagnostics) {
+				state.DailyUSD = nullableInt64Value(out.DailyUsd)
+				state.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
+				state.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
+			},
+			FlattenUpdate: func(_ context.Context, out *openapi.GatewaySpendingLimitsRead, model *GatewaySpendingLimitsModel, _ *diag.Diagnostics) {
+				model.DailyUSD = nullableInt64Value(out.DailyUsd)
+				model.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
+				model.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
+			},
+		},
 	}
-	rawResp, err := r.client.OpenAPI().UpdateOrganizationSpendingLimitsV1GatewaySpendingLimitsPatch(ctx, openapi.GatewaySpendingLimitsPatch{
-		DailyUsd:   clearedNullableInt64(model.DailyUSD),
-		WeeklyUsd:  clearedNullableInt64(model.WeeklyUSD),
-		MonthlyUsd: clearedNullableInt64(model.MonthlyUSD),
-	})
-	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySpendingLimitsRead](
-		ctx, http.MethodPatch, "/api/v1/gateway/spending-limits/", rawResp, err, 200)
-	if err != nil {
-		diags.AddError(action+" Gateway spending limits failed", err.Error())
-		return
-	}
-	model.ID = types.StringValue("organization")
-	model.DailyUSD = nullableInt64Value(out.DailyUsd)
-	model.WeeklyUSD = nullableInt64Value(out.WeeklyUsd)
-	model.MonthlyUSD = nullableInt64Value(out.MonthlyUsd)
-	diags.Append(state.Set(ctx, &model)...)
 }

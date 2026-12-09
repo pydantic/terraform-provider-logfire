@@ -175,12 +175,23 @@ func TestGenerateRepoManifestDeterministic(t *testing.T) {
 		if first[i].RelPath == "internal/provider/gateway_project_spending_limits_resource_gen.go" {
 			src := string(first[i].Content)
 			for _, want := range []string{
-				"func (r *GatewayProjectSpendingLimitsResource) classify(ctx context.Context, projectID, method, route string, err error) error",
-				"logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, projectId, err)",
-				"!logclient.IsNotFoundError(err) && !projectMissing(ctx, r.client, projectId, err)",
+				"singletonResource[GatewayProjectSpendingLimitsModel",
+				"ProjectScoped:",
+				"GetProjectID:",
 			} {
 				if !strings.Contains(src, want) {
 					t.Errorf("gateway_project_spending_limits missing %q:\n%s", want, src)
+				}
+			}
+		}
+		if first[i].RelPath == "internal/provider/gateway_settings_resource_gen.go" {
+			src := string(first[i].Content)
+			for _, want := range []string{
+				"singletonResource[GatewaySettingsResourceModel",
+				"gatewaySettingsHooks",
+			} {
+				if !strings.Contains(src, want) {
+					t.Errorf("gateway_settings missing %q:\n%s", want, src)
 				}
 			}
 		}
@@ -318,7 +329,7 @@ func TestOrderedKeysDeterministic(t *testing.T) {
 	}
 }
 
-func TestFallbackOn405ValidationAndCodegen(t *testing.T) {
+func TestSingletonHooksVarWiringAndStrictYAML(t *testing.T) {
 	t.Parallel()
 	spec := &OpenAPISpec{}
 	spec.Paths = map[string]map[string]Operation{
@@ -339,22 +350,13 @@ func TestFallbackOn405ValidationAndCodegen(t *testing.T) {
 				},
 			},
 		},
-		"/v1/org/": {
-			"get": {
-				OperationID: "get_org_v1_org__get",
-				Responses: map[string]Response{
-					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/OrgRead"}}}},
-				},
-			},
-		},
 	}
 	spec.Components.Schemas = map[string]Schema{
 		"SettingsRead":  {Type: "object", Required: []string{"enabled"}, Properties: map[string]Schema{"enabled": {Type: "boolean"}}},
 		"SettingsPatch": {Type: "object", Required: []string{"enabled"}, Properties: map[string]Schema{"enabled": {Type: "boolean"}}},
-		"OrgRead":       {Type: "object", Required: []string{"settings_enabled"}, Properties: map[string]Schema{"settings_enabled": {Type: "boolean"}}},
 	}
 
-	baseCfg := ResourceConfig{
+	cfg := ResourceConfig{
 		Name:        "settings",
 		Kind:        "singleton",
 		TypeName:    "SettingsResource",
@@ -362,35 +364,20 @@ func TestFallbackOn405ValidationAndCodegen(t *testing.T) {
 		Output:      "internal/provider/settings_gen.go",
 		DisplayName: "Settings",
 		SingletonID: "organization",
-		Read: OperationRef{
-			Method: "GET",
-			Path:   "/v1/settings/",
-			FallbackOn405: &ReadFallbackConfig{
-				Method:   "GET",
-				Path:     "/v1/org/",
-				FieldMap: map[string]string{"enabled": "settings_enabled"},
-			},
-		},
-		Update: &OperationRef{Method: "PATCH", Path: "/v1/settings/"},
-		Delete: &DeleteConfig{Reset: map[string]any{"enabled": false}},
+		HooksVar:    "settingsHooks",
+		Read:        OperationRef{Method: "GET", Path: "/v1/settings/"},
+		Update:      &OperationRef{Method: "PATCH", Path: "/v1/settings/"},
+		Delete:      &DeleteConfig{Reset: map[string]any{"enabled": false}},
 	}
 
-	src, err := generateSingletonResource(spec, baseCfg)
+	src, err := generateSingletonResource(spec, cfg)
 	if err != nil {
-		t.Fatalf("generateSingletonResource with valid fallback_on_405: %v", err)
+		t.Fatalf("generateSingletonResource with hooks_var: %v", err)
 	}
 	text := string(src)
-	if !strings.Contains(text, "logclient.IsMethodNotAllowedError(err)") || !strings.Contains(text, "GetOrgV1OrgGet") || !strings.Contains(text, "out.SettingsEnabled") {
-		t.Fatalf("generated code missing expected 405 fallback:\n%s", text)
-	}
-
-	badAttr := baseCfg
-	badAttr.Read.FallbackOn405 = &ReadFallbackConfig{
-		Method:   "GET",
-		Path:     "/v1/org/",
-		FieldMap: map[string]string{"nonexistent": "settings_enabled"},
-	}
-	if _, err := generateSingletonResource(spec, badAttr); err == nil || !strings.Contains(err.Error(), "unknown attribute") {
-		t.Fatalf("expected unknown attribute error, got %v", err)
+	for _, want := range []string{"singletonResource[SettingsModel", "Hooks:", "settingsHooks", "GetSettingsV1SettingsGet"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("generated code missing %q:\n%s", want, text)
+		}
 	}
 }

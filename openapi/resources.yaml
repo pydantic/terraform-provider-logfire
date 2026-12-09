@@ -67,6 +67,7 @@ resources:
       `organization` setting.
     singleton_id: organization
     id_description: Always `organization`.
+    hooks_var: gatewaySettingsHooks
     import:
       example_resource: this
     read:
@@ -75,11 +76,6 @@ resources:
       missing_route_fallback:
         method: PATCH
         path: /v1/gateway/settings/
-      fallback_on_405:
-        method: GET
-        path: /v1/organization/
-        field_map:
-          enabled: gateway_enabled
     update:
       method: PATCH
       path: /v1/gateway/settings/

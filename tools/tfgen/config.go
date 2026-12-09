@@ -20,22 +20,12 @@ type Manifest struct {
 	Resources   []ResourceConfig   `yaml:"resources"`
 }
 
-// ReadFallbackConfig describes an alternate GET operation used when the
-// primary read operation returns 405 Method Not Allowed on older Logfire
-// releases. FieldMap optionally remaps attribute names to response field names.
-type ReadFallbackConfig struct {
-	Method   string            `yaml:"method"`
-	Path     string            `yaml:"path"`
-	FieldMap map[string]string `yaml:"field_map"`
-}
-
 // OperationRef identifies an OpenAPI operation by HTTP method and path.
 type OperationRef struct {
-	Method               string              `yaml:"method"`
-	Path                 string              `yaml:"path"`
-	ErrorSummary         string              `yaml:"error_summary"`
-	MissingRouteFallback *OperationRef       `yaml:"missing_route_fallback"`
-	FallbackOn405        *ReadFallbackConfig `yaml:"fallback_on_405"`
+	Method               string        `yaml:"method"`
+	Path                 string        `yaml:"path"`
+	ErrorSummary         string        `yaml:"error_summary"`
+	MissingRouteFallback *OperationRef `yaml:"missing_route_fallback"`
 }
 
 // AttributeConfig customizes a single Terraform attribute derived from OpenAPI.
@@ -87,6 +77,7 @@ type ResourceConfig struct {
 	IDFromParam   string                     `yaml:"id_from_param"`
 	IDDescription string                     `yaml:"id_description"`
 	ProjectScoped bool                       `yaml:"project_scoped"`
+	HooksVar      string                     `yaml:"hooks_var"`
 	Import        ImportConfig               `yaml:"import"`
 	Read          OperationRef               `yaml:"read"`
 	Update        *OperationRef              `yaml:"update"`
