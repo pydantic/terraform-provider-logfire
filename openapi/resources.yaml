@@ -649,3 +649,55 @@ resources:
         description: Catalog template of a `builtin` rule. Null for a `user` rule.
       created_at:
         description: Timestamp when the rule was created.
+
+  - name: variable
+    kind: crud
+    type_name: VariableResource
+    model_name: VariableResourceModel
+    output: internal/provider/variable_resource_gen.go
+    display_name: variable
+    description: >-
+      Manages a Logfire project variable definition (schema, aliases, external
+      visibility, default rollout, and conditional targeting overrides).
+      Requires `project:read_variables` and `project:write_variables` scopes on
+      a credential that can reach the project. Runtime value versions and label
+      assignments are managed separately through the Logfire UI, SDK, or CLI so
+      declarative definition management does not collide with live value
+      rollouts.
+    id_param: variable_id
+    id_description: Variable definition UUID.
+    project_scoped: true
+    list_items_field: variable_definitions
+    list_name_field: name
+    create:
+      method: POST
+      path: /v1/projects/{project_id}/variable-definitions/
+    read:
+      method: GET
+      path: /v1/projects/{project_id}/variable-definitions/{variable_id}/
+    update:
+      method: PATCH
+      path: /v1/projects/{project_id}/variable-definitions/{variable_id}/
+    delete:
+      method: DELETE
+      path: /v1/projects/{project_id}/variable-definitions/{variable_id}/
+    list:
+      method: GET
+      path: /v1/projects/{project_id}/variable-definitions/
+    attributes:
+      project_id:
+        go_field: ProjectID
+        validator: non_empty
+        description: UUID of the project that owns the variable definition.
+      description:
+        clear_on_null: true
+      json_schema:
+        clear_on_null: true
+      template_inputs_schema:
+        clear_on_null: true
+      type_id:
+        clear_on_null: true
+      aliases:
+        clear_on_null: true
+      example:
+        clear_on_null: true

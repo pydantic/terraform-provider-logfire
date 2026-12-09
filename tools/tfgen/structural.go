@@ -115,7 +115,7 @@ func populateStructuralPlan(
 	case "", "scalar":
 		ap.Schema.Kind = "scalar"
 		return nil
-	case "json":
+	case "json", "json_any", "json_any_list":
 		addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"`)
 		return nil
 	case "scalar_list":
@@ -332,7 +332,7 @@ func buildUnionVariants(
 ) ([]unionVariantPlan, error) {
 	var out []unionVariantPlan
 	for _, v := range unionSchema.UnionVariants {
-		attrName := v.Key
+		attrName := strings.ReplaceAll(v.Key, "-", "_")
 		ac := attrCfgs[attrName]
 		goField := ac.GoField
 		if goField == "" {
@@ -451,8 +451,10 @@ func attrGoType(a attrPlan) (string, error) {
 	switch a.Schema.Kind {
 	case "", "scalar":
 		return tfTypeName(a.Schema.Type)
-	case "json":
+	case "json", "json_any":
 		return "jsontypes.Normalized", nil
+	case "json_any_list":
+		return "types.List", nil
 	case "scalar_list", "object_list":
 		if a.CollectionKind == "set" {
 			return "types.Set", nil
@@ -504,8 +506,10 @@ func attrTFTypeExpr(a attrPlan) (string, error) {
 	switch a.Schema.Kind {
 	case "", "scalar":
 		return scalarTFTypeExpr(a.Schema.Type)
-	case "json":
+	case "json", "json_any":
 		return "jsontypes.NormalizedType{}", nil
+	case "json_any_list":
+		return "types.ListType{ElemType: jsontypes.NormalizedType{}}", nil
 	case "scalar_list":
 		elem, err := scalarTFTypeExpr(a.Schema.Items.Type)
 		if err != nil {
@@ -537,8 +541,10 @@ func nullValueExprForAttr(a attrPlan) (string, error) {
 	switch a.Schema.Kind {
 	case "", "scalar":
 		return nullValueExpr(a.Schema.Type)
-	case "json":
+	case "json", "json_any":
 		return "jsontypes.NewNormalizedNull()", nil
+	case "json_any_list":
+		return "types.ListNull(jsontypes.NormalizedType{})", nil
 	case "scalar_list":
 		elem, err := scalarTFTypeExpr(a.Schema.Items.Type)
 		if err != nil {
@@ -598,10 +604,15 @@ func collectAttrImports(reg *structRegistry, a attrPlan) error {
 		if a.Immutable || a.UseState {
 			addPlanModifierImport(reg.thirdParty, a.Schema.Type)
 		}
-	case "json":
+	case "json", "json_any":
 		addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"`)
 		if a.Immutable || a.UseState {
 			addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"`)
+		}
+	case "json_any_list":
+		addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"`)
+		if a.Immutable || a.UseState {
+			addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"`)
 		}
 	case "scalar_list":
 		if a.Schema.HasDefault && isEmptySliceDefault(a.Schema.Default) && !a.Required {
@@ -631,6 +642,12 @@ func collectAttrImports(reg *structRegistry, a attrPlan) error {
 			addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"`)
 		}
 	case "object":
+		if !a.Required && a.Schema.HasDefault {
+			if _, ok := a.Schema.Default.(map[string]any); ok {
+				addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/attr"`)
+				addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectdefault"`)
+			}
+		}
 		if a.Immutable || a.UseState {
 			addUnique(reg.thirdParty, `"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"`)
 		}
@@ -799,6 +816,87 @@ func isEmptyMapDefault(v any) bool {
 	return false
 }
 
+func buildStaticObjectDefault(a attrPlan) (string, error) {
+	defMap, ok := a.Schema.Default.(map[string]any)
+	if !ok {
+		return "", nil
+	}
+	var entries []string
+	for _, c := range a.Children {
+		raw, present := defMap[c.WriteField]
+		if !present {
+			nullExpr, err := nullValueExprForAttr(c)
+			if err != nil {
+				return "", err
+			}
+			entries = append(entries, fmt.Sprintf("%q: %s", c.Name, nullExpr))
+			continue
+		}
+		valExpr, err := staticAttrValueExpr(c, raw)
+		if err != nil {
+			return "", fmt.Errorf("object default %s.%s: %w", a.Name, c.Name, err)
+		}
+		entries = append(entries, fmt.Sprintf("%q: %s", c.Name, valExpr))
+	}
+	return fmt.Sprintf("objectdefault.StaticValue(types.ObjectValueMust(%s.AttrTypes, map[string]attr.Value{%s}))",
+		a.ChildObjectTypeVar, strings.Join(entries, ", ")), nil
+}
+
+func staticAttrValueExpr(a attrPlan, raw any) (string, error) {
+	if raw == nil {
+		return nullValueExprForAttr(a)
+	}
+	switch a.Schema.Kind {
+	case "", "scalar":
+		switch a.Schema.Type {
+		case "string":
+			s, ok := raw.(string)
+			if !ok {
+				return "", fmt.Errorf("expected string default, got %T", raw)
+			}
+			return fmt.Sprintf("types.StringValue(%q)", s), nil
+		case "boolean":
+			bv, ok := raw.(bool)
+			if !ok {
+				return "", fmt.Errorf("expected bool default, got %T", raw)
+			}
+			return fmt.Sprintf("types.BoolValue(%t)", bv), nil
+		case "integer":
+			fv, ok := raw.(float64)
+			if !ok {
+				return "", fmt.Errorf("expected numeric default, got %T", raw)
+			}
+			return fmt.Sprintf("types.Int64Value(%d)", int64(fv)), nil
+		case "number":
+			fv, ok := raw.(float64)
+			if !ok {
+				return "", fmt.Errorf("expected numeric default, got %T", raw)
+			}
+			return fmt.Sprintf("types.Float64Value(%s)", strconv.FormatFloat(fv, 'g', -1, 64)), nil
+		}
+	case "scalar_map":
+		if isEmptyMapDefault(raw) {
+			elem, err := scalarTFTypeExpr(a.Schema.MapValue.Type)
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("types.MapValueMust(%s, map[string]attr.Value{})", elem), nil
+		}
+	case "scalar_list":
+		if isEmptySliceDefault(raw) {
+			elem, err := scalarTFTypeExpr(a.Schema.Items.Type)
+			if err != nil {
+				return "", err
+			}
+			if a.CollectionKind == "set" {
+				return fmt.Sprintf("types.SetValueMust(%s, []attr.Value{})", elem), nil
+			}
+			return fmt.Sprintf("types.ListValueMust(%s, []attr.Value{})", elem), nil
+		}
+	}
+	return "", fmt.Errorf("unsupported static default %#v for kind %q", raw, a.Schema.Kind)
+}
+
 func emitResourceSchemaAttr(b *bytes.Buffer, reg *structRegistry, indent string, a attrPlan) error {
 	switch a.Schema.Kind {
 	case "", "scalar":
@@ -820,11 +918,19 @@ func emitResourceSchemaAttr(b *bytes.Buffer, reg *structRegistry, indent string,
 		fmt.Fprintf(b, "%s},\n", indent)
 		return nil
 
-	case "json":
+	case "json", "json_any":
 		fmt.Fprintf(b, "%s%q: schema.StringAttribute{\n", indent, a.Name)
 		fmt.Fprintf(b, "%s\tCustomType: jsontypes.NormalizedType{},\n", indent)
 		emitCommonAttrFlags(b, indent+"\t", a)
 		emitPlanModifiers(b, "string", a.Immutable, a.UseState)
+		fmt.Fprintf(b, "%s},\n", indent)
+		return nil
+
+	case "json_any_list":
+		fmt.Fprintf(b, "%s%q: schema.ListAttribute{\n", indent, a.Name)
+		fmt.Fprintf(b, "%s\tElementType: jsontypes.NormalizedType{},\n", indent)
+		emitCommonAttrFlags(b, indent+"\t", a)
+		emitCollectionPlanModifiers(b, indent+"\t", "list", a.Immutable, a.UseState)
 		fmt.Fprintf(b, "%s},\n", indent)
 		return nil
 
@@ -872,6 +978,13 @@ func emitResourceSchemaAttr(b *bytes.Buffer, reg *structRegistry, indent string,
 	case "object":
 		fmt.Fprintf(b, "%s%q: schema.SingleNestedAttribute{\n", indent, a.Name)
 		emitCommonAttrFlags(b, indent+"\t", a)
+		if !a.Required && a.Schema.HasDefault {
+			if defExpr, err := buildStaticObjectDefault(a); err != nil {
+				return err
+			} else if defExpr != "" {
+				fmt.Fprintf(b, "%s\tDefault: %s,\n", indent, defExpr)
+			}
+		}
 		emitCollectionPlanModifiers(b, indent+"\t", "object", a.Immutable, a.UseState)
 		fmt.Fprintf(b, "%s\tAttributes: map[string]schema.Attribute{\n", indent)
 		for _, c := range a.Children {
@@ -1039,6 +1152,19 @@ func emitExpandField(
 			indent, varName, fieldRef, a.Name, indent, indent, failReturn, indent)
 		if !targetRequired {
 			return fmt.Sprintf("optionalMapPtr(%s, %s.IsNull() || %s.IsUnknown())", varName, fieldRef, fieldRef), nil
+		}
+		return varName, nil
+
+	case "json_any":
+		fmt.Fprintf(prepBuf, "%s%s, ok := expandJSONAny(%s, %q, diags)\n%sif !ok {\n%s\treturn %s\n%s}\n",
+			indent, varName, fieldRef, a.Name, indent, indent, failReturn, indent)
+		return varName, nil
+
+	case "json_any_list":
+		fmt.Fprintf(prepBuf, "%s%s, ok := expandJSONAnyList(ctx, %s, %q, diags)\n%sif !ok {\n%s\treturn %s\n%s}\n",
+			indent, varName, fieldRef, a.Name, indent, indent, failReturn, indent)
+		if !targetRequired {
+			return fmt.Sprintf("optionalSlicePtr(%s, %s.IsNull() || %s.IsUnknown())", varName, fieldRef, fieldRef), nil
 		}
 		return varName, nil
 
@@ -1369,6 +1495,12 @@ func emitFlattenExpr(
 			return fmt.Sprintf("flattenJSONObjectPtr(%s, %q, diags)", outExpr, a.Name), nil
 		}
 		return fmt.Sprintf("flattenJSONObject(%s, %q, diags)", outExpr, a.Name), nil
+
+	case "json_any":
+		return fmt.Sprintf("flattenJSONAny(%s, %q, diags)", outExpr, a.Name), nil
+
+	case "json_any_list":
+		return fmt.Sprintf("flattenJSONAnyList(ctx, %s, %q, diags)", outExpr, a.Name), nil
 
 	case "scalar_list":
 		elemTF, err := scalarTFTypeExpr(srcSchema.Items.Type)

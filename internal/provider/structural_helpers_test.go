@@ -57,6 +57,37 @@ func TestStructuralJSONHelpersRoundTripAndErrors(t *testing.T) {
 	if _, ok := expandJSONObject(jsontypes.NewNormalizedValue(`{invalid`), "json_schema", &errDiags); ok || !errDiags.HasError() {
 		t.Fatalf("expected error on invalid JSON, ok=%v diags=%v", ok, errDiags)
 	}
+
+	// JSON any value & list round-trips.
+	ctx := t.Context()
+	if v, ok := expandJSONAny(jsontypes.NewNormalizedNull(), "value", &diags); !ok || v != nil {
+		t.Fatalf("expandJSONAny(null) = (%v, %v), want (nil, true)", v, ok)
+	}
+	val, ok := expandJSONAny(jsontypes.NewNormalizedValue(`"prod"`), "value", &diags)
+	if !ok || val != "prod" {
+		t.Fatalf("expandJSONAny = (%v, %v), want (prod, true)", val, ok)
+	}
+	if flat := flattenJSONAny(val, "value", &diags); flat.ValueString() != `"prod"` {
+		t.Fatalf("flattenJSONAny = %q, want %q", flat.ValueString(), `"prod"`)
+	}
+	if got := flattenJSONAnyList(ctx, nil, "values", &diags); !got.IsNull() {
+		t.Fatal("flattenJSONAnyList(nil) should return null")
+	}
+	anyList := flattenJSONAnyList(ctx, []any{"us", float64(42), true}, "items", &diags)
+	if len(anyList.Elements()) != 3 {
+		t.Fatalf("flattenJSONAnyList len = %d, want 3", len(anyList.Elements()))
+	}
+	expandedAnyList, ok := expandJSONAnyList(ctx, anyList, "items", &diags)
+	if !ok || len(expandedAnyList) != 3 || expandedAnyList[0] != "us" {
+		t.Fatalf("expandJSONAnyList = (%v, %v), want 3 elements", expandedAnyList, ok)
+	}
+	if got, ok := expandJSONAnyList(ctx, types.ListNull(jsontypes.NormalizedType{}), "values", &diags); !ok || got != nil {
+		t.Fatalf("expandJSONAnyList(null) = (%v, %v), want (nil, true)", got, ok)
+	}
+	var anyErrDiags diag.Diagnostics
+	if _, ok := expandJSONAny(jsontypes.NewNormalizedValue(`{bad`), "value", &anyErrDiags); ok || !anyErrDiags.HasError() {
+		t.Fatalf("expected error on invalid JSON any, ok=%v diags=%v", ok, anyErrDiags)
+	}
 }
 
 func TestStructuralCollectionHelpersPreserveNullVsEmpty(t *testing.T) {

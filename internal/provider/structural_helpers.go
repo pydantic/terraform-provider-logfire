@@ -76,6 +76,61 @@ func flattenNullableJSONObject(n nullable.Nullable[map[string]any], attrName str
 	return flattenJSONObject(m, attrName, diags)
 }
 
+func expandJSONAny(v jsontypes.Normalized, attrName string, diags *diag.Diagnostics) (any, bool) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, true
+	}
+	var out any
+	if err := json.Unmarshal([]byte(v.ValueString()), &out); err != nil {
+		diags.AddError("Invalid "+attrName+" JSON", fmt.Sprintf("Failed to parse %s as JSON: %v", attrName, err))
+		return nil, false
+	}
+	return out, true
+}
+
+func flattenJSONAny(v any, attrName string, diags *diag.Diagnostics) jsontypes.Normalized {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		diags.AddError("Encode "+attrName+" JSON failed", err.Error())
+		return jsontypes.NewNormalizedNull()
+	}
+	return jsontypes.NewNormalizedValue(string(raw))
+}
+
+func expandJSONAnyList(ctx context.Context, v types.List, attrName string, diags *diag.Diagnostics) ([]any, bool) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, true
+	}
+	var elems []jsontypes.Normalized
+	d := v.ElementsAs(ctx, &elems, false)
+	diags.Append(d...)
+	if d.HasError() {
+		return nil, false
+	}
+	out := make([]any, 0, len(elems))
+	for _, elem := range elems {
+		val, ok := expandJSONAny(elem, attrName, diags)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, val)
+	}
+	return out, true
+}
+
+func flattenJSONAnyList(ctx context.Context, in []any, attrName string, diags *diag.Diagnostics) types.List {
+	if in == nil {
+		return types.ListNull(jsontypes.NormalizedType{})
+	}
+	elems := make([]jsontypes.Normalized, 0, len(in))
+	for _, item := range in {
+		elems = append(elems, flattenJSONAny(item, attrName, diags))
+	}
+	val, d := types.ListValueFrom(ctx, jsontypes.NormalizedType{}, elems)
+	diags.Append(d...)
+	return val
+}
+
 func expandScalarList[T any](ctx context.Context, v types.List, diags *diag.Diagnostics) ([]T, bool) {
 	if v.IsNull() || v.IsUnknown() {
 		return nil, true

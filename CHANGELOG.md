@@ -1,5 +1,8 @@
 ## Unreleased
 
+FEATURES:
+- Added `logfire_variable` resource to manage project variable definitions (`name`, `description`, `json_schema`, `template_inputs_schema`, `type_id`, `external`, `aliases`, `example`, `rollout`, and `overrides` with discriminated targeting conditions) via the UUID-addressed `/api/v1/projects/{project_id}/variable-definitions/` API. Supports in-place renames without losing version/label history and import by `<project>/<variable>` name or UUID.
+
 ENHANCEMENTS:
 - `logfire_gateway_settings` now reads from `GET /api/v1/gateway/settings/` (allowing `organization:read_gateway` without requiring `organization:read`), with automatic `405` fallback to `GET /api/v1/organization/` on self-hosted instances older than Logfire `v2026-12-09.01`.
 - `logfire_read_token` and `logfire_write_token` now read tokens directly via `GET /api/v1/projects/{project_id}/{read,write}-tokens/{token_id}/` instead of listing all project tokens, with automatic latched `405` fallback to list-and-scan on self-hosted instances older than Logfire `v2026-12-09.01`.

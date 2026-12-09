@@ -452,6 +452,8 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 	}
 
 	switch out.Type {
+	case "":
+		out.Kind = "json_any"
 	case "array":
 		if sc.Items != nil {
 			itemResolved, err := s.resolveSchemaVisited(*sc.Items, visited)
@@ -462,6 +464,8 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 			switch itemResolved.Kind {
 			case "scalar":
 				out.Kind = "scalar_list"
+			case "json_any":
+				out.Kind = "json_any_list"
 			case "object", "discriminated_union":
 				out.Kind = "object_list"
 			default:

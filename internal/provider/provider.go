@@ -343,6 +343,7 @@ func (p *LogfireProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewReadTokenResource,
 		func() resource.Resource { return &ScheduleResource{} },
 		func() resource.Resource { return &SloResource{} },
+		func() resource.Resource { return &VariableResource{} },
 		NewWriteTokenResource,
 	}
 }

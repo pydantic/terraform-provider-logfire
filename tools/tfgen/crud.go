@@ -84,20 +84,34 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		listWrapperName  string
 		listStatus       int
 		listHasQuery     bool
+		listHasCursor    bool
 	)
 	if cfg.List != nil {
 		listOp, err = spec.lookupOperation(cfg.List.Method, cfg.List.Path)
 		if err != nil {
 			return nil, err
 		}
-		listStatus, listWrapperName, listItemTypeName, err = resolveListItemType(spec, listOp, cfg.ListItemsField)
+		var listWrapperSchema *Schema
+		listStatus, listWrapperName, listWrapperSchema, listItemTypeName, err = resolveListItemType(spec, listOp, cfg.ListItemsField)
 		if err != nil {
 			return nil, fmt.Errorf("list %s %s: %w", cfg.List.Method, cfg.List.Path, err)
 		}
+		hasCursorParam := false
+		hasLimitParam := false
 		for _, p := range listOp.Parameters {
 			if p.In == "query" {
 				listHasQuery = true
-				break
+				if p.Name == "cursor" {
+					hasCursorParam = true
+				}
+				if p.Name == "limit" {
+					hasLimitParam = true
+				}
+			}
+		}
+		if listWrapperSchema != nil && hasCursorParam && hasLimitParam {
+			if _, ok := listWrapperSchema.Properties["next_cursor"]; ok {
+				listHasCursor = true
 			}
 		}
 	}
@@ -846,29 +860,48 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				listCallArgs = append(listCallArgs, "nil")
 			}
 		}
-		paramName := "projectID"
-		if !cfg.ProjectScoped {
-			paramName = "name"
-		}
-		fmt.Fprintf(&b, "\t\t\tList: func(ctx context.Context, c *logclient.APIClient, %s string) ([]%s, error) {\n", paramName, listItemType)
-		if !cfg.ProjectScoped && (!listHasQuery || !cfg.ListNameQueryParam) {
-			b.WriteString("\t\t\t\t_ = name\n")
-		}
-		if listHasQuery && cfg.ListNameQueryParam && !cfg.ProjectScoped {
-			b.WriteString("\t\t\t\tlimit := int64(1)\n")
-			fmt.Fprintf(&b, "\t\t\t\tparams := &openapi.%sParams{Name: &name, Limit: &limit}\n", listMethodName)
-		}
-		fmt.Fprintf(&b, "\t\t\t\trawResp, err := c.OpenAPI().%s(%s)\n", listMethodName, strings.Join(listCallArgs, ", "))
-		if listWrapperName != "" {
-			fmt.Fprintf(&b, "\t\t\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](ctx, %s, %q, rawResp, err, %d)\n",
+		if cfg.ProjectScoped && listHasCursor && listWrapperName != "" {
+			fmt.Fprintf(&b, "\t\t\tList: func(ctx context.Context, c *logclient.APIClient, projectID string) ([]%s, error) {\n", listItemType)
+			fmt.Fprintf(&b, "\t\t\t\tvar all []%s\n", listItemType)
+			b.WriteString("\t\t\t\tlimit := int64(100)\n")
+			b.WriteString("\t\t\t\tvar cursor *string\n")
+			b.WriteString("\t\t\t\tfor {\n")
+			fmt.Fprintf(&b, "\t\t\t\t\tparams := &openapi.%sParams{Limit: &limit, Cursor: cursor}\n", listMethodName)
+			fmt.Fprintf(&b, "\t\t\t\t\trawResp, err := c.OpenAPI().%s(ctx, projectID, params)\n", listMethodName)
+			fmt.Fprintf(&b, "\t\t\t\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](ctx, %s, %q, rawResp, err, %d)\n",
 				oapiGoName(listWrapperName), listHTTP, "/api"+cfg.List.Path, listStatus)
-			b.WriteString("\t\t\t\tif err != nil {\n\t\t\t\t\treturn nil, err\n\t\t\t\t}\n")
-			fmt.Fprintf(&b, "\t\t\t\treturn out.%s, nil\n\t\t\t},\n", oapiGoName(cfg.ListItemsField))
+			b.WriteString("\t\t\t\t\tif err != nil {\n\t\t\t\t\t\treturn nil, err\n\t\t\t\t\t}\n")
+			fmt.Fprintf(&b, "\t\t\t\t\tall = append(all, out.%s...)\n", oapiGoName(cfg.ListItemsField))
+			b.WriteString("\t\t\t\t\tnext, err := out.NextCursor.Get()\n")
+			b.WriteString("\t\t\t\t\tif err != nil || next == \"\" {\n\t\t\t\t\t\tbreak\n\t\t\t\t\t}\n")
+			b.WriteString("\t\t\t\t\tcursor = &next\n")
+			b.WriteString("\t\t\t\t}\n")
+			b.WriteString("\t\t\t\treturn all, nil\n\t\t\t},\n")
 		} else {
-			fmt.Fprintf(&b, "\t\t\t\titems, err := logclient.DecodeOpenAPIResponse[[]%s](ctx, %s, %q, rawResp, err, %d)\n",
-				listItemType, listHTTP, "/api"+cfg.List.Path, listStatus)
-			b.WriteString("\t\t\t\tif err != nil {\n\t\t\t\t\treturn nil, err\n\t\t\t\t}\n")
-			b.WriteString("\t\t\t\treturn *items, nil\n\t\t\t},\n")
+			paramName := "projectID"
+			if !cfg.ProjectScoped {
+				paramName = "name"
+			}
+			fmt.Fprintf(&b, "\t\t\tList: func(ctx context.Context, c *logclient.APIClient, %s string) ([]%s, error) {\n", paramName, listItemType)
+			if !cfg.ProjectScoped && (!listHasQuery || !cfg.ListNameQueryParam) {
+				b.WriteString("\t\t\t\t_ = name\n")
+			}
+			if listHasQuery && cfg.ListNameQueryParam && !cfg.ProjectScoped {
+				b.WriteString("\t\t\t\tlimit := int64(1)\n")
+				fmt.Fprintf(&b, "\t\t\t\tparams := &openapi.%sParams{Name: &name, Limit: &limit}\n", listMethodName)
+			}
+			fmt.Fprintf(&b, "\t\t\t\trawResp, err := c.OpenAPI().%s(%s)\n", listMethodName, strings.Join(listCallArgs, ", "))
+			if listWrapperName != "" {
+				fmt.Fprintf(&b, "\t\t\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](ctx, %s, %q, rawResp, err, %d)\n",
+					oapiGoName(listWrapperName), listHTTP, "/api"+cfg.List.Path, listStatus)
+				b.WriteString("\t\t\t\tif err != nil {\n\t\t\t\t\treturn nil, err\n\t\t\t\t}\n")
+				fmt.Fprintf(&b, "\t\t\t\treturn out.%s, nil\n\t\t\t},\n", oapiGoName(cfg.ListItemsField))
+			} else {
+				fmt.Fprintf(&b, "\t\t\t\titems, err := logclient.DecodeOpenAPIResponse[[]%s](ctx, %s, %q, rawResp, err, %d)\n",
+					listItemType, listHTTP, "/api"+cfg.List.Path, listStatus)
+				b.WriteString("\t\t\t\tif err != nil {\n\t\t\t\t\treturn nil, err\n\t\t\t\t}\n")
+				b.WriteString("\t\t\t\treturn *items, nil\n\t\t\t},\n")
+			}
 		}
 		nameField := cfg.ListNameField
 		if nameField == "" {
@@ -934,30 +967,30 @@ func crudDeleteStatuses(op *Operation) []int {
 	return statuses
 }
 
-func resolveListItemType(spec *OpenAPISpec, op *Operation, itemsField string) (status int, wrapperName, itemName string, err error) {
+func resolveListItemType(spec *OpenAPISpec, op *Operation, itemsField string) (status int, wrapperName string, wrapperSchema *Schema, itemName string, err error) {
 	status, respName, respSchema, err := spec.successResponseSchema(op)
 	if err != nil {
-		return 0, "", "", err
+		return 0, "", nil, "", err
 	}
 	if itemsField != "" {
 		if respName == "" {
-			return 0, "", "", fmt.Errorf("list_items_field %q requires a named object response schema", itemsField)
+			return 0, "", nil, "", fmt.Errorf("list_items_field %q requires a named object response schema", itemsField)
 		}
 		prop, ok := respSchema.Properties[itemsField]
 		if !ok {
-			return 0, "", "", fmt.Errorf("list_items_field %q not found in response schema %q", itemsField, respName)
+			return 0, "", nil, "", fmt.Errorf("list_items_field %q not found in response schema %q", itemsField, respName)
 		}
 		if prop.Items == nil || prop.Items.Ref == "" {
-			return 0, "", "", fmt.Errorf("list_items_field %q in %q must be an array of $ref objects", itemsField, respName)
+			return 0, "", nil, "", fmt.Errorf("list_items_field %q in %q must be an array of $ref objects", itemsField, respName)
 		}
 		itemName, _, err = spec.lookupSchema(prop.Items.Ref)
-		return status, respName, itemName, err
+		return status, respName, respSchema, itemName, err
 	}
 	if schemaTypeString(respSchema.Type) != "array" || respSchema.Items == nil || respSchema.Items.Ref == "" {
-		return 0, "", "", fmt.Errorf("list response must be an array of $ref objects (or set list_items_field)")
+		return 0, "", nil, "", fmt.Errorf("list response must be an array of $ref objects (or set list_items_field)")
 	}
 	itemName, _, err = spec.lookupSchema(respSchema.Items.Ref)
-	return status, "", itemName, err
+	return status, "", nil, itemName, err
 }
 
 func orderedPathParams(apiPath string, op *Operation) []Parameter {

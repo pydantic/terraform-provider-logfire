@@ -1512,6 +1512,238 @@
         }
       }
     },
+    "logfire_variable": {
+      "attributes": {
+        "aliases": {
+          "kind": "list",
+          "element_type": "basetypes.StringType",
+          "optional": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "example": {
+          "kind": "string",
+          "optional": true
+        },
+        "external": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to false"
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "json_schema": {
+          "kind": "string",
+          "custom_type": "jsontypes.NormalizedType",
+          "optional": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "overrides": {
+          "kind": "list_nested",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to []",
+          "attributes": {
+            "conditions": {
+              "kind": "list_nested",
+              "required": true,
+              "attributes": {
+                "key_is_not_present": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                },
+                "key_is_present": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                },
+                "value_does_not_equal": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "value": {
+                      "kind": "string",
+                      "custom_type": "jsontypes.NormalizedType",
+                      "required": true
+                    }
+                  }
+                },
+                "value_does_not_match_regex": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "pattern": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                },
+                "value_equals": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "value": {
+                      "kind": "string",
+                      "custom_type": "jsontypes.NormalizedType",
+                      "required": true
+                    }
+                  }
+                },
+                "value_is_in": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "values": {
+                      "kind": "list",
+                      "element_type": "jsontypes.NormalizedType",
+                      "required": true
+                    }
+                  }
+                },
+                "value_is_not_in": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "values": {
+                      "kind": "list",
+                      "element_type": "jsontypes.NormalizedType",
+                      "required": true
+                    }
+                  }
+                },
+                "value_matches_regex": {
+                  "kind": "single_nested",
+                  "optional": true,
+                  "attributes": {
+                    "attribute": {
+                      "kind": "string",
+                      "required": true
+                    },
+                    "pattern": {
+                      "kind": "string",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            },
+            "description": {
+              "kind": "string",
+              "optional": true
+            },
+            "name": {
+              "kind": "string",
+              "optional": true
+            },
+            "rollout": {
+              "kind": "single_nested",
+              "required": true,
+              "attributes": {
+                "labels": {
+                  "kind": "map",
+                  "element_type": "basetypes.Float64Type",
+                  "optional": true,
+                  "computed": true,
+                  "default_desc": "value defaults to {}"
+                },
+                "latest_weight": {
+                  "kind": "float64",
+                  "optional": true,
+                  "computed": true,
+                  "default_desc": "value defaults to 0.000000"
+                }
+              }
+            }
+          }
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true,
+          "requires_replace": true
+        },
+        "rollout": {
+          "kind": "single_nested",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to {\"labels\":{},\"latest_weight\":1.000000}",
+          "attributes": {
+            "labels": {
+              "kind": "map",
+              "element_type": "basetypes.Float64Type",
+              "optional": true,
+              "computed": true,
+              "default_desc": "value defaults to {}"
+            },
+            "latest_weight": {
+              "kind": "float64",
+              "optional": true,
+              "computed": true,
+              "default_desc": "value defaults to 0.000000"
+            }
+          }
+        },
+        "template_inputs_schema": {
+          "kind": "string",
+          "custom_type": "jsontypes.NormalizedType",
+          "optional": true
+        },
+        "type_id": {
+          "kind": "string",
+          "optional": true
+        },
+        "type_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "updated_at": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
     "logfire_write_token": {
       "attributes": {
         "created_at": {
