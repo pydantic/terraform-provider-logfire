@@ -2767,7 +2767,7 @@ type EnrollmentTokenRead struct {
 	Profile    ProfileRead              `json:"profile"`
 
 	// Token A bootstrap credential the Supervisor exchanges through OpAMP
-	Token *string `json:"token,omitempty"`
+	Token string `json:"token"`
 }
 
 // ErrorResponse defines model for ErrorResponse.
@@ -3354,7 +3354,7 @@ type HostEnrollmentRead struct {
 
 	// TelemetryToken Installation-owned Logfire ingest credential. Present only when issued with this runtime credential.
 	TelemetryToken *string `json:"telemetry_token,omitempty"`
-	Token          *string `json:"token,omitempty"`
+	Token          string  `json:"token"`
 }
 
 // HostEnrollmentReadCredentialDelivery `replaced` on a retry: every earlier credential of the installation is now revoked
@@ -10946,6 +10946,13 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/gateway/providers/{provider_id}/ (the `UpdateGatewayProviderV1GatewayProvidersProviderIdPatch` operationId).
 	UpdateGatewayProviderV1GatewayProvidersProviderIdPatch(ctx context.Context, providerId string, body UpdateGatewayProviderV1GatewayProvidersProviderIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetGatewaySettingsV1GatewaySettingsGet Get Gateway Settings
+	//
+	// Return whether the AI Gateway is enabled for the token's organization.
+	//
+	// Corresponds with GET /v1/gateway/settings/ (the `GetGatewaySettingsV1GatewaySettingsGet` operationId).
+	GetGatewaySettingsV1GatewaySettingsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateGatewaySettingsV1GatewaySettingsPatchWithBody Update Gateway Settings
 	//
 	// Switch the AI Gateway on or off for the token's organization.
@@ -11862,6 +11869,13 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/projects/{project_id}/read-tokens/{token_id}/ (the `RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete` operationId).
 	RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet Get Read Token
+	//
+	// Get a single read token by ID.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/read-tokens/{token_id}/ (the `GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet` operationId).
+	GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatch Expire Read Token
 	//
 	// Force-expire a read token immediately by setting its expiry to now.
@@ -11994,6 +12008,16 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/projects/{project_id}/variables/ (the `CreateVariableV1ProjectsProjectIdVariablesPost` operationId).
 	CreateVariableV1ProjectsProjectIdVariablesPost(ctx context.Context, projectId string, body CreateVariableV1ProjectsProjectIdVariablesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteVariableV1ProjectsProjectIdVariablesNameDelete Delete Variable
+	//
+	// Delete a variable definition by canonical name.
+	//
+	// Matches only the canonical variable `name` (aliases are not matched).
+	// Requires: User token with project:write_variables scope.
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/variables/{name}/ (the `DeleteVariableV1ProjectsProjectIdVariablesNameDelete` operationId).
+	DeleteVariableV1ProjectsProjectIdVariablesNameDelete(ctx context.Context, projectId string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVariableByNameV1ProjectsProjectIdVariablesNameGet Get Variable By Name
 	//
 	// Get a variable definition by name with current labels and latest version.
@@ -12069,6 +12093,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/projects/{project_id}/write-tokens/{token_id}/ (the `RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete` operationId).
 	RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet Get Write Token
+	//
+	// Get a single write token by ID.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/write-tokens/{token_id}/ (the `GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet` operationId).
+	GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExpireWriteTokenV1ProjectsProjectIdWriteTokensTokenIdExpirePatch Expire Write Token
 	//
@@ -14602,6 +14633,23 @@ func (c *Client) UpdateGatewayProviderV1GatewayProvidersProviderIdPatch(ctx cont
 	return c.Client.Do(req)
 }
 
+// GetGatewaySettingsV1GatewaySettingsGet Get Gateway Settings
+//
+// Return whether the AI Gateway is enabled for the token's organization.
+//
+// Corresponds with GET /v1/gateway/settings/ (the `GetGatewaySettingsV1GatewaySettingsGet` operationId).
+func (c *Client) GetGatewaySettingsV1GatewaySettingsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGatewaySettingsV1GatewaySettingsGetRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UpdateGatewaySettingsV1GatewaySettingsPatchWithBody Update Gateway Settings
 //
 // Switch the AI Gateway on or off for the token's organization.
@@ -16406,6 +16454,23 @@ func (c *Client) RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete(ctx c
 	return c.Client.Do(req)
 }
 
+// GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet Get Read Token
+//
+// Get a single read token by ID.
+//
+// Corresponds with GET /v1/projects/{project_id}/read-tokens/{token_id}/ (the `GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet` operationId).
+func (c *Client) GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetRequest(c.Server, projectId, tokenId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatch Expire Read Token
 //
 // Force-expire a read token immediately by setting its expiry to now.
@@ -16678,6 +16743,26 @@ func (c *Client) CreateVariableV1ProjectsProjectIdVariablesPost(ctx context.Cont
 	return c.Client.Do(req)
 }
 
+// DeleteVariableV1ProjectsProjectIdVariablesNameDelete Delete Variable
+//
+// Delete a variable definition by canonical name.
+//
+// Matches only the canonical variable `name` (aliases are not matched).
+// Requires: User token with project:write_variables scope.
+//
+// Corresponds with DELETE /v1/projects/{project_id}/variables/{name}/ (the `DeleteVariableV1ProjectsProjectIdVariablesNameDelete` operationId).
+func (c *Client) DeleteVariableV1ProjectsProjectIdVariablesNameDelete(ctx context.Context, projectId string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteVariableV1ProjectsProjectIdVariablesNameDeleteRequest(c.Server, projectId, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVariableByNameV1ProjectsProjectIdVariablesNameGet Get Variable By Name
 //
 // Get a variable definition by name with current labels and latest version.
@@ -16814,6 +16899,23 @@ func (c *Client) CreateWriteTokenV1ProjectsProjectIdWriteTokensPost(ctx context.
 // Corresponds with DELETE /v1/projects/{project_id}/write-tokens/{token_id}/ (the `RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete` operationId).
 func (c *Client) RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteRequest(c.Server, projectId, tokenId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet Get Write Token
+//
+// Get a single write token by ID.
+//
+// Corresponds with GET /v1/projects/{project_id}/write-tokens/{token_id}/ (the `GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet` operationId).
+func (c *Client) GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetRequest(c.Server, projectId, tokenId)
 	if err != nil {
 		return nil, err
 	}
@@ -21015,6 +21117,33 @@ func NewUpdateGatewayProviderV1GatewayProvidersProviderIdPatchRequestWithBody(se
 	return req, nil
 }
 
+// NewGetGatewaySettingsV1GatewaySettingsGetRequest constructs an http.Request for the GetGatewaySettingsV1GatewaySettingsGet method
+func NewGetGatewaySettingsV1GatewaySettingsGetRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/gateway/settings/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateGatewaySettingsV1GatewaySettingsPatchRequest calls the generic UpdateGatewaySettingsV1GatewaySettingsPatch builder with application/json body
 func NewUpdateGatewaySettingsV1GatewaySettingsPatchRequest(server string, body UpdateGatewaySettingsV1GatewaySettingsPatchJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -23800,6 +23929,47 @@ func NewRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteRequest(server 
 	return req, nil
 }
 
+// NewGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetRequest constructs an http.Request for the GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet method
+func NewGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetRequest(server string, projectId string, tokenId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "token_id", tokenId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/read-tokens/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchRequest constructs an http.Request for the ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatch method
 func NewExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchRequest(server string, projectId string, tokenId string) (*http.Request, error) {
 	var err error
@@ -24273,6 +24443,47 @@ func NewCreateVariableV1ProjectsProjectIdVariablesPostRequestWithBody(server str
 	return req, nil
 }
 
+// NewDeleteVariableV1ProjectsProjectIdVariablesNameDeleteRequest constructs an http.Request for the DeleteVariableV1ProjectsProjectIdVariablesNameDelete method
+func NewDeleteVariableV1ProjectsProjectIdVariablesNameDeleteRequest(server string, projectId string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variables/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVariableByNameV1ProjectsProjectIdVariablesNameGetRequest constructs an http.Request for the GetVariableByNameV1ProjectsProjectIdVariablesNameGet method
 func NewGetVariableByNameV1ProjectsProjectIdVariablesNameGetRequest(server string, projectId string, name string) (*http.Request, error) {
 	var err error
@@ -24483,6 +24694,47 @@ func NewRevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteRequest(serve
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetRequest constructs an http.Request for the GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet method
+func NewGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetRequest(server string, projectId string, tokenId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "token_id", tokenId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/write-tokens/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -26504,6 +26756,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/gateway/providers/{provider_id}/ (the `UpdateGatewayProviderV1GatewayProvidersProviderIdPatch` operationId).
 	UpdateGatewayProviderV1GatewayProvidersProviderIdPatchWithResponse(ctx context.Context, providerId string, body UpdateGatewayProviderV1GatewayProvidersProviderIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse, error)
 
+	// GetGatewaySettingsV1GatewaySettingsGetWithResponse Get Gateway Settings
+	//
+	// Return whether the AI Gateway is enabled for the token's organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/gateway/settings/ (the `GetGatewaySettingsV1GatewaySettingsGet` operationId).
+	GetGatewaySettingsV1GatewaySettingsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGatewaySettingsV1GatewaySettingsGetResponse, error)
+
 	// UpdateGatewaySettingsV1GatewaySettingsPatchWithBodyWithResponse Update Gateway Settings
 	//
 	// Switch the AI Gateway on or off for the token's organization.
@@ -27500,6 +27761,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/projects/{project_id}/read-tokens/{token_id}/ (the `RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDelete` operationId).
 	RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse, error)
 
+	// GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetWithResponse Get Read Token
+	//
+	// Get a single read token by ID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/read-tokens/{token_id}/ (the `GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet` operationId).
+	GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse, error)
+
 	// ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchWithResponse Expire Read Token
 	//
 	// Force-expire a read token immediately by setting its expiry to now.
@@ -27644,6 +27914,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/projects/{project_id}/variables/ (the `CreateVariableV1ProjectsProjectIdVariablesPost` operationId).
 	CreateVariableV1ProjectsProjectIdVariablesPostWithResponse(ctx context.Context, projectId string, body CreateVariableV1ProjectsProjectIdVariablesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVariableV1ProjectsProjectIdVariablesPostResponse, error)
 
+	// DeleteVariableV1ProjectsProjectIdVariablesNameDeleteWithResponse Delete Variable
+	//
+	// Delete a variable definition by canonical name.
+	//
+	// Matches only the canonical variable `name` (aliases are not matched).
+	// Requires: User token with project:write_variables scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/variables/{name}/ (the `DeleteVariableV1ProjectsProjectIdVariablesNameDelete` operationId).
+	DeleteVariableV1ProjectsProjectIdVariablesNameDeleteWithResponse(ctx context.Context, projectId string, name string, reqEditors ...RequestEditorFn) (*DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse, error)
+
 	// GetVariableByNameV1ProjectsProjectIdVariablesNameGetWithResponse Get Variable By Name
 	//
 	// Get a variable definition by name with current labels and latest version.
@@ -27725,6 +28007,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/projects/{project_id}/write-tokens/{token_id}/ (the `RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDelete` operationId).
 	RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse, error)
+
+	// GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetWithResponse Get Write Token
+	//
+	// Get a single write token by ID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/write-tokens/{token_id}/ (the `GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet` operationId).
+	GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse, error)
 
 	// ExpireWriteTokenV1ProjectsProjectIdWriteTokensTokenIdExpirePatchWithResponse Expire Write Token
 	//
@@ -30427,6 +30718,11 @@ type CreateGatewayEndpointV1GatewayEndpointsPostResponse429Headers struct {
 	RetryAfter *string
 }
 
+// CreateGatewayEndpointV1GatewayEndpointsPostResponse503Headers the declared response headers of an HTTP 503 response for CreateGatewayEndpointV1GatewayEndpointsPost
+type CreateGatewayEndpointV1GatewayEndpointsPostResponse503Headers struct {
+	RetryAfter *string
+}
+
 type CreateGatewayEndpointV1GatewayEndpointsPostResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30436,6 +30732,8 @@ type CreateGatewayEndpointV1GatewayEndpointsPostResponse struct {
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateGatewayEndpointV1GatewayEndpointsPostResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateGatewayEndpointV1GatewayEndpointsPostResponse503Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -30661,6 +30959,11 @@ type ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse429Headers str
 	RetryAfter *string
 }
 
+// ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse503Headers the declared response headers of an HTTP 503 response for ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPut
+type ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse503Headers struct {
+	RetryAfter *string
+}
+
 type ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30670,6 +30973,8 @@ type ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse struct {
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31693,6 +31998,11 @@ type CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse429Headers s
 	RetryAfter *string
 }
 
+// CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse503Headers the declared response headers of an HTTP 503 response for CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPost
+type CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse503Headers struct {
+	RetryAfter *string
+}
+
 type CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31702,6 +32012,8 @@ type CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse struct {
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse503Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -31865,6 +32177,11 @@ type PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse429He
 	RetryAfter *string
 }
 
+// PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse503Headers the declared response headers of an HTTP 503 response for PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPut
+type PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse503Headers struct {
+	RetryAfter *string
+}
+
 type PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31874,6 +32191,8 @@ type PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse stru
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -31982,6 +32301,11 @@ type CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse429Heade
 	RetryAfter *string
 }
 
+// CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse503Headers the declared response headers of an HTTP 503 response for CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPost
+type CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse503Headers struct {
+	RetryAfter *string
+}
+
 type CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31991,6 +32315,8 @@ type CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse struct 
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse503Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -32154,6 +32480,11 @@ type ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse42
 	RetryAfter *string
 }
 
+// ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse503Headers the declared response headers of an HTTP 503 response for ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPut
+type ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse503Headers struct {
+	RetryAfter *string
+}
+
 type ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32163,6 +32494,8 @@ type ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse s
 	JSON429 *HTTPExceptionError
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -32487,6 +32820,61 @@ func (r UpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse) StatusCo
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetGatewaySettingsV1GatewaySettingsGetResponse429Headers the declared response headers of an HTTP 429 response for GetGatewaySettingsV1GatewaySettingsGet
+type GetGatewaySettingsV1GatewaySettingsGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetGatewaySettingsV1GatewaySettingsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GatewaySettingsReadV1
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetGatewaySettingsV1GatewaySettingsGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) GetJSON200() *GatewaySettingsReadV1 {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGatewaySettingsV1GatewaySettingsGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36369,6 +36757,68 @@ func (r RevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse) Conte
 	return ""
 }
 
+// GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet
+type GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReadTokenRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) GetJSON200() *ReadTokenRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchResponse429Headers the declared response headers of an HTTP 429 response for ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatch
 type ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchResponse429Headers struct {
 	RetryAfter *string
@@ -36975,6 +37425,61 @@ func (r CreateVariableV1ProjectsProjectIdVariablesPostResponse) ContentType() st
 	return ""
 }
 
+// DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse429Headers the declared response headers of an HTTP 429 response for DeleteVariableV1ProjectsProjectIdVariablesNameDelete
+type DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse429Headers struct {
+	RetryAfter *string
+}
+
+type DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetVariableByNameV1ProjectsProjectIdVariablesNameGetResponse429Headers the declared response headers of an HTTP 429 response for GetVariableByNameV1ProjectsProjectIdVariablesNameGet
 type GetVariableByNameV1ProjectsProjectIdVariablesNameGetResponse429Headers struct {
 	RetryAfter *string
@@ -37272,6 +37777,68 @@ func (r RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse) Sta
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet
+type GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WriteTokenRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) GetJSON200() *WriteTokenRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40001,6 +40568,21 @@ func (c *ClientWithResponses) UpdateGatewayProviderV1GatewayProvidersProviderIdP
 	return ParseUpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse(rsp)
 }
 
+// GetGatewaySettingsV1GatewaySettingsGetWithResponse Get Gateway Settings
+//
+// Return whether the AI Gateway is enabled for the token's organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/gateway/settings/ (the `GetGatewaySettingsV1GatewaySettingsGet` operationId).
+func (c *ClientWithResponses) GetGatewaySettingsV1GatewaySettingsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGatewaySettingsV1GatewaySettingsGetResponse, error) {
+	rsp, err := c.GetGatewaySettingsV1GatewaySettingsGet(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGatewaySettingsV1GatewaySettingsGetResponse(rsp)
+}
+
 // UpdateGatewaySettingsV1GatewaySettingsPatchWithBodyWithResponse Update Gateway Settings
 //
 // Switch the AI Gateway on or off for the token's organization.
@@ -41533,6 +42115,21 @@ func (c *ClientWithResponses) RevokeReadTokenV1ProjectsProjectIdReadTokensTokenI
 	return ParseRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse(rsp)
 }
 
+// GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetWithResponse Get Read Token
+//
+// Get a single read token by ID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/read-tokens/{token_id}/ (the `GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet` operationId).
+func (c *ClientWithResponses) GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse, error) {
+	rsp, err := c.GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet(ctx, projectId, tokenId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse(rsp)
+}
+
 // ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchWithResponse Expire Read Token
 //
 // Force-expire a read token immediately by setting its expiry to now.
@@ -41761,6 +42358,24 @@ func (c *ClientWithResponses) CreateVariableV1ProjectsProjectIdVariablesPostWith
 	return ParseCreateVariableV1ProjectsProjectIdVariablesPostResponse(rsp)
 }
 
+// DeleteVariableV1ProjectsProjectIdVariablesNameDeleteWithResponse Delete Variable
+//
+// Delete a variable definition by canonical name.
+//
+// Matches only the canonical variable `name` (aliases are not matched).
+// Requires: User token with project:write_variables scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/projects/{project_id}/variables/{name}/ (the `DeleteVariableV1ProjectsProjectIdVariablesNameDelete` operationId).
+func (c *ClientWithResponses) DeleteVariableV1ProjectsProjectIdVariablesNameDeleteWithResponse(ctx context.Context, projectId string, name string, reqEditors ...RequestEditorFn) (*DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse, error) {
+	rsp, err := c.DeleteVariableV1ProjectsProjectIdVariablesNameDelete(ctx, projectId, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse(rsp)
+}
+
 // GetVariableByNameV1ProjectsProjectIdVariablesNameGetWithResponse Get Variable By Name
 //
 // Get a variable definition by name with current labels and latest version.
@@ -41883,6 +42498,21 @@ func (c *ClientWithResponses) RevokeWriteTokenV1ProjectsProjectIdWriteTokensToke
 		return nil, err
 	}
 	return ParseRevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse(rsp)
+}
+
+// GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetWithResponse Get Write Token
+//
+// Get a single write token by ID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/write-tokens/{token_id}/ (the `GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet` operationId).
+func (c *ClientWithResponses) GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetWithResponse(ctx context.Context, projectId string, tokenId string, reqEditors ...RequestEditorFn) (*GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse, error) {
+	rsp, err := c.GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet(ctx, projectId, tokenId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse(rsp)
 }
 
 // ExpireWriteTokenV1ProjectsProjectIdWriteTokensTokenIdExpirePatchWithResponse Expire Write Token
@@ -44211,6 +44841,16 @@ func ParseCreateGatewayEndpointV1GatewayEndpointsPostResponse(rsp *http.Response
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateGatewayEndpointV1GatewayEndpointsPostResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -44451,6 +45091,16 @@ func ParseReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse(rsp *htt
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReplaceGatewayEndpointV1GatewayEndpointsEndpointIdPutResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -45456,6 +46106,16 @@ func ParseCreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse(rsp *h
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateGatewayRegexGuardrailV1GatewayGuardrailsRegexPostResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -45628,6 +46288,16 @@ func ParsePutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers PutGatewayRegexGuardrailV1GatewayGuardrailsRegexGuardrailIdPutResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -45742,6 +46412,16 @@ func ParseCreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse(rs
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateGatewayOptimizationRuleV1GatewayOptimizationRulesPostResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -45917,6 +46597,16 @@ func ParseReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutRespo
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReplaceGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdPutResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -46204,6 +46894,55 @@ func ParseUpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse(rsp *ht
 	switch {
 	case rsp.StatusCode == 429:
 		var headers UpdateGatewayProviderV1GatewayProvidersProviderIdPatchResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetGatewaySettingsV1GatewaySettingsGetResponse parses an HTTP response from a GetGatewaySettingsV1GatewaySettingsGetWithResponse call
+func ParseGetGatewaySettingsV1GatewaySettingsGetResponse(rsp *http.Response) (*GetGatewaySettingsV1GatewaySettingsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGatewaySettingsV1GatewaySettingsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GatewaySettingsReadV1
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetGatewaySettingsV1GatewaySettingsGetResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -49652,6 +50391,62 @@ func ParseRevokeReadTokenV1ProjectsProjectIdReadTokensTokenIdDeleteResponse(rsp 
 	return response, nil
 }
 
+// ParseGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse parses an HTTP response from a GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetWithResponse call
+func ParseGetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse(rsp *http.Response) (*GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReadTokenRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchResponse parses an HTTP response from a ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchWithResponse call
 func ParseExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchResponse(rsp *http.Response) (*ExpireReadTokenV1ProjectsProjectIdReadTokensTokenIdExpirePatchResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50198,6 +50993,61 @@ func ParseCreateVariableV1ProjectsProjectIdVariablesPostResponse(rsp *http.Respo
 	return response, nil
 }
 
+// ParseDeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse parses an HTTP response from a DeleteVariableV1ProjectsProjectIdVariablesNameDeleteWithResponse call
+func ParseDeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse(rsp *http.Response) (*DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteVariableV1ProjectsProjectIdVariablesNameDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetVariableByNameV1ProjectsProjectIdVariablesNameGetResponse parses an HTTP response from a GetVariableByNameV1ProjectsProjectIdVariablesNameGetWithResponse call
 func ParseGetVariableByNameV1ProjectsProjectIdVariablesNameGetResponse(rsp *http.Response) (*GetVariableByNameV1ProjectsProjectIdVariablesNameGetResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50452,6 +51302,62 @@ func ParseRevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse(rs
 	switch {
 	case rsp.StatusCode == 429:
 		var headers RevokeWriteTokenV1ProjectsProjectIdWriteTokensTokenIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse parses an HTTP response from a GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetWithResponse call
+func ParseGetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse(rsp *http.Response) (*GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WriteTokenRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGetResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

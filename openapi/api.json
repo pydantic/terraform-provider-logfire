@@ -1522,7 +1522,15 @@
             "description": "The organization plan does not include Gateway provider management or the routing API, or Smart routing is not available"
           },
           "503": {
-            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds"
+            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "409": {
             "description": "An Endpoint with the same slug already exists"
@@ -1765,7 +1773,15 @@
             "description": "The organization plan does not include Gateway provider management or the routing API, or Smart routing is not available"
           },
           "503": {
-            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds"
+            "description": "The Gateway could not check the routing rules. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "description": "Mutable organization-owned Endpoint not found"
@@ -3200,7 +3216,15 @@
             "description": "The pattern is invalid, or a target names an Endpoint that is not in this organization"
           },
           "503": {
-            "description": "The Gateway could not check the pattern"
+            "description": "The Gateway could not check the pattern. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -3357,7 +3381,15 @@
             "description": "The pattern is invalid, or a target names an Endpoint that is not in this organization"
           },
           "503": {
-            "description": "The Gateway could not check the pattern"
+            "description": "The Gateway could not check the pattern. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -3594,7 +3626,15 @@
             "description": "A target names an unknown Endpoint, or the Gateway cannot run a pattern"
           },
           "503": {
-            "description": "The Gateway could not check a pattern"
+            "description": "The Gateway could not check a pattern. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -3754,7 +3794,15 @@
             "description": "A target names an unknown Endpoint, or the Gateway cannot run a pattern"
           },
           "503": {
-            "description": "The Gateway could not check a pattern"
+            "description": "The Gateway could not check a pattern. Retry after `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -4217,6 +4265,54 @@
       }
     },
     "/v1/gateway/settings/": {
+      "get": {
+        "tags": [
+          "Gateway"
+        ],
+        "summary": "Get Gateway Settings",
+        "description": "Return whether the AI Gateway is enabled for the token's organization.",
+        "operationId": "get_gateway_settings_v1_gateway_settings__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatewaySettingsReadV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The organization plan does not include the Gateway management API"
+          }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_gateway"
+            ]
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "Gateway"
@@ -5827,7 +5923,6 @@
     "/v1/projects/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Projects",
@@ -5876,7 +5971,6 @@
       },
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Project",
@@ -5943,7 +6037,6 @@
     "/v1/projects/{project_id}/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Get Project Info",
@@ -6010,7 +6103,6 @@
       },
       "put": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Update Project",
@@ -6087,7 +6179,6 @@
       },
       "delete": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Delete Project",
@@ -7677,7 +7768,6 @@
     "/v1/projects/{project_id}/frontend-applications/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Frontend Application",
@@ -7770,7 +7860,6 @@
       },
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Frontend Applications",
@@ -7869,7 +7958,6 @@
     "/v1/projects/{project_id}/frontend-applications/{application_id}/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Get Frontend Application",
@@ -7951,7 +8039,6 @@
       },
       "delete": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Delete Frontend Application",
@@ -8028,7 +8115,6 @@
     "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Frontend Application Tokens",
@@ -8138,7 +8224,6 @@
       },
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Frontend Application Token",
@@ -8225,7 +8310,6 @@
     "/v1/projects/{project_id}/frontend-applications/{application_id}/tokens/{token_id}/revoke/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Revoke Frontend Application Token",
@@ -8315,7 +8399,6 @@
     "/v1/projects/{project_id}/write-tokens/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Write Token",
@@ -8393,7 +8476,6 @@
       },
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Write Tokens",
@@ -8464,10 +8546,167 @@
         }
       }
     },
+    "/v1/projects/{project_id}/write-tokens/{token_id}/": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Get Write Token",
+        "description": "Get a single write token by ID.",
+        "operationId": "get_write_token_v1_projects__project_id__write_tokens__token_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteTokenRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project token not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Revoke Write Token",
+        "description": "Revoke a write token. Refused for a token belonging to a frontend application.\n\nThat application would be left alive and unable to receive data, and nothing else can attach a\ntoken to an existing application. Rotate the token instead, or delete the application.",
+        "operationId": "revoke_write_token_v1_projects__project_id__write_tokens__token_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cannot delete a token belonging to a frontend application"
+          },
+          "404": {
+            "description": "Project token not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{project_id}/write-tokens/{token_id}/rotate/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Rotate Write Token",
@@ -8556,7 +8795,6 @@
     "/v1/projects/{project_id}/write-tokens/{token_id}/expire/": {
       "patch": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Expire Write Token",
@@ -8632,89 +8870,9 @@
         }
       }
     },
-    "/v1/projects/{project_id}/write-tokens/{token_id}/": {
-      "delete": {
-        "tags": [
-          "Projects",
-          "Projects"
-        ],
-        "summary": "Revoke Write Token",
-        "description": "Revoke a write token. Refused for a token belonging to a frontend application.\n\nThat application would be left alive and unable to receive data, and nothing else can attach a\ntoken to an existing application. Rotate the token instead, or delete the application.",
-        "operationId": "revoke_write_token_v1_projects__project_id__write_tokens__token_id___delete",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": [
-              "project:write_token"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "token_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Token Id"
-            }
-          },
-          {
-            "name": "project_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Project Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "429": {
-            "description": "Rate limit exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPExceptionError"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Cannot delete a token belonging to a frontend application"
-          },
-          "404": {
-            "description": "Project token not found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/projects/{project_id}/read-tokens/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Read Token",
@@ -8791,7 +8949,6 @@
       },
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Read Tokens",
@@ -8861,10 +9018,163 @@
         }
       }
     },
+    "/v1/projects/{project_id}/read-tokens/{token_id}/": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Get Read Token",
+        "description": "Get a single read token by ID.",
+        "operationId": "get_read_token_v1_projects__project_id__read_tokens__token_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadTokenRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project read token not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Revoke Read Token",
+        "operationId": "revoke_read_token_v1_projects__project_id__read_tokens__token_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_token"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project token not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{project_id}/read-tokens/{token_id}/rotate/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Rotate Read Token",
@@ -8947,7 +9257,6 @@
     "/v1/projects/{project_id}/read-tokens/{token_id}/expire/": {
       "patch": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Expire Read Token",
@@ -9006,81 +9315,6 @@
           },
           "404": {
             "description": "Project read token not found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/projects/{project_id}/read-tokens/{token_id}/": {
-      "delete": {
-        "tags": [
-          "Projects",
-          "Projects"
-        ],
-        "summary": "Revoke Read Token",
-        "operationId": "revoke_read_token_v1_projects__project_id__read_tokens__token_id___delete",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": [
-              "project:read_token"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "token_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Token Id"
-            }
-          },
-          {
-            "name": "project_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Project Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "429": {
-            "description": "Rate limit exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPExceptionError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Project token not found"
           },
           "422": {
             "description": "Validation Error",
@@ -9407,12 +9641,87 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "Delete Variable",
+        "description": "Delete a variable definition by canonical name.\n\nMatches only the canonical variable `name` (aliases are not matched).\nRequires: User token with project:write_variables scope.",
+        "operationId": "delete_variable_v1_projects__project_id__variables__name___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Variable not found in this project"
+          },
+          "409": {
+            "description": "Prompt-backed variables cannot be deleted through the variables API"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/projects/{project_id}/setup-progress/{setup_attempt_id}/project-ready/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Report Cli Project Ready",
@@ -9502,7 +9811,6 @@
     "/v1/projects/{project_id}/fleet/collector-policies/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Collector Policies",
@@ -9603,7 +9911,6 @@
     "/v1/projects/{project_id}/fleet/host-enrollments/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Host Enrollment",
@@ -9682,7 +9989,6 @@
     "/v1/projects/{project_id}/fleet/installations/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "List Installations",
@@ -9783,7 +10089,6 @@
     "/v1/projects/{project_id}/fleet/installations/{installation_id}/": {
       "get": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Get Installation",
@@ -9866,7 +10171,6 @@
     "/v1/projects/{project_id}/fleet/installations/{installation_id}/revoke/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Revoke Installation",
@@ -9949,7 +10253,6 @@
     "/v1/projects/{project_id}/fleet/enrollment-tokens/": {
       "post": {
         "tags": [
-          "Projects",
           "Projects"
         ],
         "summary": "Create Enrollment Token",
@@ -17747,8 +18050,7 @@
             "type": "string",
             "format": "password",
             "title": "Token",
-            "description": "A bootstrap credential the Supervisor exchanges through OpAMP",
-            "writeOnly": true
+            "description": "A bootstrap credential the Supervisor exchanges through OpAMP"
           }
         },
         "type": "object",
@@ -19812,8 +20114,7 @@
             "type": "string",
             "format": "password",
             "title": "Telemetry Token",
-            "description": "Installation-owned Logfire ingest credential. Present only when issued with this runtime credential.",
-            "writeOnly": true
+            "description": "Installation-owned Logfire ingest credential. Present only when issued with this runtime credential."
           },
           "installation": {
             "$ref": "#/components/schemas/InstallationRead"
@@ -19824,8 +20125,7 @@
           "token": {
             "type": "string",
             "format": "password",
-            "title": "Token",
-            "writeOnly": true
+            "title": "Token"
           },
           "opamp_url": {
             "type": "string",
@@ -27452,7 +27752,7 @@
               "project:read_datasets": "Read datasets within a project",
               "project:write_datasets": "Create or modify datasets within a project",
               "project:read_variables": "Read managed variables and prompts within a project",
-              "project:write_variables": "Create or modify managed variables and prompts within a project",
+              "project:write_variables": "Create, modify, or delete managed variables and prompts within a project",
               "project:read_external_variables": "Read external managed variables within a project via OFREP",
               "project:gateway_proxy": "Proxy AI model requests through the project AI Gateway",
               "project:execute_agent_sandboxes": "Run code in this project's agent sandboxes",
