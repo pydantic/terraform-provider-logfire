@@ -37,6 +37,10 @@
       "category": "list_unused",
       "reason": "Provider addresses prebuilt guardrails directly by template_slug."
     },
+    "GET /v1/gateway/settings/": {
+      "category": "not_yet_implemented",
+      "reason": "Gateway settings read endpoint is newly deployed and will be wired into logfire_gateway_settings in a follow-up PR."
+    },
     "GET /v1/instance/usage-report/": {
       "category": "read_only_reporting",
       "reason": "Read-only self-hosted instance usage report, not declarative infrastructure."
@@ -97,6 +101,10 @@
       "category": "fleet_runtime",
       "reason": "Fleet collector runtime revocation API is not managed by Terraform."
     },
+    "GET /v1/projects/{project_id}/read-tokens/{token_id}/": {
+      "category": "not_yet_implemented",
+      "reason": "Direct read-token lookup is newly deployed and will replace list-and-scan in logfire_read_token in a follow-up PR."
+    },
     "PATCH /v1/projects/{project_id}/read-tokens/{token_id}/expire/": {
       "category": "runtime_action",
       "reason": "Imperative token expiration action; Terraform manages read tokens via create/delete."
@@ -124,6 +132,14 @@
     "PUT /v1/projects/{project_id}/variables/{name}/": {
       "category": "not_yet_implemented",
       "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "DELETE /v1/projects/{project_id}/variables/{name}/": {
+      "category": "not_yet_implemented",
+      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+    },
+    "GET /v1/projects/{project_id}/write-tokens/{token_id}/": {
+      "category": "not_yet_implemented",
+      "reason": "Direct write-token lookup is newly deployed and will replace list-and-scan in logfire_write_token in a follow-up PR."
     },
     "PATCH /v1/projects/{project_id}/write-tokens/{token_id}/expire/": {
       "category": "runtime_action",
