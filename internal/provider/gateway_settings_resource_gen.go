@@ -36,7 +36,7 @@ func (r *GatewaySettingsResource) Metadata(_ context.Context, req resource.Metad
 
 func (r *GatewaySettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages whether the AI Gateway is enabled for the organization. New Logfire organizations start with the AI Gateway disabled. Requires a Growth or Enterprise Cloud plan, or a self-hosted deployment (Logfire v2026-11-27.01 or newer), and a token with `organization:read` to read and `organization:write_gateway` (`organization:write` is also accepted) to write. Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting.",
+		MarkdownDescription: "Manages whether the AI Gateway is enabled for the organization. New Logfire organizations start with the AI Gateway disabled. Requires a Growth or Enterprise Cloud plan, or a self-hosted deployment (Logfire v2026-11-27.01 or newer), and a token with `organization:read_gateway` (`organization:read` is also accepted; older self-hosted deployments before v2026-12-09.01 fall back to `GET /api/v1/organization/` and require `organization:read`) to read and `organization:write_gateway` (`organization:write` is also accepted) to write. Works with both a direct organization API key and an `instance:admin` key through the provider `organization` setting.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -65,17 +65,32 @@ func (r *GatewaySettingsResource) Read(ctx context.Context, req resource.ReadReq
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	rawResp, err := r.client.OpenAPI().GetCurrentOrganizationV1OrganizationGet(ctx)
-	out, err := logclient.DecodeOpenAPIResponse[openapi.OrganizationReadV1](
+	rawResp, err := r.client.OpenAPI().GetGatewaySettingsV1GatewaySettingsGet(ctx)
+	out, err := logclient.DecodeOpenAPIResponse[openapi.GatewaySettingsReadV1](
 		ctx, http.MethodGet, "", rawResp, err, 200)
+	if err != nil && logclient.IsMethodNotAllowedError(err) {
+		rawResp, err := r.client.OpenAPI().GetCurrentOrganizationV1OrganizationGet(ctx)
+		out, err := logclient.DecodeOpenAPIResponse[openapi.OrganizationReadV1](
+			ctx, http.MethodGet, "", rawResp, err, 200)
+		if err != nil {
+			rv, _ := openapi.LookupRouteVersion(http.MethodPatch, "/api/v1/gateway/settings/")
+			err = logclient.UnavailableIfMissingRoute(err, http.MethodGet, "/api/v1/organization/", rv.MinimumRelease, rv.MinimumChart)
+			resp.Diagnostics.AddError("Read Gateway settings failed", err.Error())
+			return
+		}
+		state.ID = types.StringValue("organization")
+		state.Enabled = types.BoolValue(out.GatewayEnabled)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
 	if err != nil {
 		rv, _ := openapi.LookupRouteVersion(http.MethodPatch, "/api/v1/gateway/settings/")
-		err = logclient.UnavailableIfMissingRoute(err, http.MethodGet, "/api/v1/organization/", rv.MinimumRelease, rv.MinimumChart)
+		err = logclient.UnavailableIfMissingRoute(err, http.MethodGet, "/api/v1/gateway/settings/", rv.MinimumRelease, rv.MinimumChart)
 		resp.Diagnostics.AddError("Read Gateway settings failed", err.Error())
 		return
 	}
 	state.ID = types.StringValue("organization")
-	state.Enabled = types.BoolValue(out.GatewayEnabled)
+	state.Enabled = types.BoolValue(out.Enabled)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

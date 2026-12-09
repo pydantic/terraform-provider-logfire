@@ -1249,11 +1249,84 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	}
 	fmt.Fprintf(&b, "\trawResp, err := r.client.OpenAPI().%s(%s)\n", readMethodName, strings.Join(readArgs, ", "))
 	decodeRoute := readRoute
-	if cfg.ProjectScoped || cfg.Read.MissingRouteFallback != nil {
+	if cfg.ProjectScoped || cfg.Read.MissingRouteFallback != nil || cfg.Read.FallbackOn405 != nil {
 		decodeRoute = ""
 	}
 	fmt.Fprintf(&b, "\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\tctx, %s, %q, rawResp, err, %d)\n",
 		oapiGoName(readRespName), readHTTP, decodeRoute, readStatus)
+
+	if fb405 := cfg.Read.FallbackOn405; fb405 != nil {
+		fbOp, err := spec.lookupOperation(fb405.Method, fb405.Path)
+		if err != nil {
+			return nil, fmt.Errorf("fallback_on_405: %w", err)
+		}
+		fbStatus, fbRespName, fbRespSchema, err := spec.successResponseSchema(fbOp)
+		if err != nil {
+			return nil, fmt.Errorf("fallback_on_405: %w", err)
+		}
+		fbHTTP, err := httpMethodConst(fb405.Method)
+		if err != nil {
+			return nil, fmt.Errorf("fallback_on_405: %w", err)
+		}
+		fbRoute := "/api" + fb405.Path
+		knownAttrs := make(map[string]bool, len(bodyAttrs))
+		for _, a := range bodyAttrs {
+			knownAttrs[a.Name] = true
+		}
+		for k := range fb405.FieldMap {
+			if !knownAttrs[k] {
+				return nil, fmt.Errorf("fallback_on_405.field_map references unknown attribute %q", k)
+			}
+		}
+		b.WriteString("\tif err != nil && logclient.IsMethodNotAllowedError(err) {\n")
+		fbArgs, err := emitSingletonPathArgs(&b, fbOp, paramByName, "state")
+		if err != nil {
+			return nil, fmt.Errorf("fallback_on_405: %w", err)
+		}
+		fmt.Fprintf(&b, "\t\trawResp, err := r.client.OpenAPI().%s(%s)\n", oapiGoName(fbOp.OperationID), strings.Join(fbArgs, ", "))
+		fmt.Fprintf(&b, "\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](\n\t\t\tctx, %s, \"\", rawResp, err, %d)\n",
+			oapiGoName(fbRespName), fbHTTP, fbStatus)
+		if cfg.ProjectScoped {
+			fmt.Fprintf(&b, "\t\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, fbHTTP, fbRoute)
+			fmt.Fprintf(&b, "\t\tif logclient.IsNotFoundError(err) || projectMissing(ctx, r.client, %s, err) {\n\t\t\tresp.State.RemoveResource(ctx)\n\t\t\treturn\n\t\t}\n", projectVar)
+		}
+		b.WriteString("\t\tif err != nil {\n")
+		if fb := cfg.Read.MissingRouteFallback; fb != nil {
+			mrfHTTP, err := httpMethodConst(fb.Method)
+			if err != nil {
+				return nil, err
+			}
+			fmt.Fprintf(&b, "\t\t\trv, _ := openapi.LookupRouteVersion(%s, %q)\n", mrfHTTP, "/api"+fb.Path)
+			fmt.Fprintf(&b, "\t\t\terr = logclient.UnavailableIfMissingRoute(err, %s, %q, rv.MinimumRelease, rv.MinimumChart)\n", fbHTTP, fbRoute)
+		}
+		fmt.Fprintf(&b, "\t\t\tresp.Diagnostics.AddError(%q, err.Error())\n", "Read "+cfg.DisplayName+" failed")
+		b.WriteString("\t\t\treturn\n\t\t}\n")
+		if cfg.SingletonID != "" {
+			fmt.Fprintf(&b, "\t\tstate.ID = types.StringValue(%q)\n", cfg.SingletonID)
+		} else {
+			fmt.Fprintf(&b, "\t\tstate.ID = types.StringValue(%s)\n", oapiVarName(cfg.IDFromParam))
+		}
+		for _, a := range bodyAttrs {
+			fbField := a.ReadField
+			if mapped, ok := fb405.FieldMap[a.Name]; ok {
+				fbField = mapped
+			}
+			fbProp, ok := fbRespSchema.Properties[fbField]
+			if !ok {
+				return nil, fmt.Errorf("fallback_on_405: attribute %q (field %q) not found in response schema %q", a.Name, fbField, fbRespName)
+			}
+			fbResolved, err := spec.resolvePropertySchema(fbRespName, fbField, fbProp)
+			if err != nil {
+				return nil, fmt.Errorf("fallback_on_405: resolve property %q: %w", fbField, err)
+			}
+			fbExpr, err := readAssignExprWithSchema(fbResolved, fbField, a.Name, isRequired(fbRespSchema, fbField))
+			if err != nil {
+				return nil, fmt.Errorf("fallback_on_405: %w", err)
+			}
+			fmt.Fprintf(&b, "\t\tstate.%s = %s\n", a.GoField, fbExpr)
+		}
+		b.WriteString("\t\tresp.Diagnostics.Append(resp.State.Set(ctx, &state)...)\n\t\treturn\n\t}\n")
+	}
 
 	if cfg.ProjectScoped {
 		fmt.Fprintf(&b, "\terr = r.classify(ctx, %s, %s, %q, err)\n", projectVar, readHTTP, readRoute)
