@@ -49,6 +49,9 @@
     "minimum_release": "v2026-08-12.01",
     "minimum_chart": "logfire-0.13.40"
   },
+  "GET /api/v1/gateway/settings/": {
+    "minimum_release": "v2026-12-09.01"
+  },
   "PATCH /api/v1/gateway/settings/": {
     "minimum_release": "v2026-11-27.01"
   },
