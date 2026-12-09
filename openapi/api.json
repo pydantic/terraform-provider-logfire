@@ -27449,7 +27449,7 @@
             "description": "Optional JSON-serialized example value used as a template when authoring versions."
           },
           "rollout": {
-            "$ref": "#/components/schemas/VariableRolloutV1",
+            "$ref": "#/components/schemas/VariableRolloutPatchV1",
             "description": "Default rollout configuration."
           },
           "overrides": {
@@ -28078,6 +28078,36 @@
         ],
         "title": "VariableOverrideV1",
         "description": "Conditional targeting override rule evaluated in order."
+      },
+      "VariableRolloutPatchV1": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "description": "Traffic weight between 0.0 and 1.0."
+            },
+            "propertyNames": {
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Labels",
+            "description": "Mapping of label names to rollout weights; all weights together must sum to at most 1.0."
+          },
+          "latest_weight": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Latest Weight",
+            "description": "Traffic weight between 0.0 and 1.0 routed to the latest version."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VariableRolloutPatchV1",
+        "description": "RFC 7396 merge-patch payload for updating rollout weights."
       },
       "VariableRolloutReadV1": {
         "properties": {

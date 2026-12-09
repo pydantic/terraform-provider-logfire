@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -80,9 +82,16 @@ func expandJSONAny(v jsontypes.Normalized, attrName string, diags *diag.Diagnost
 	if v.IsNull() || v.IsUnknown() {
 		return nil, true
 	}
+	dec := json.NewDecoder(strings.NewReader(v.ValueString()))
+	dec.UseNumber()
 	var out any
-	if err := json.Unmarshal([]byte(v.ValueString()), &out); err != nil {
+	if err := dec.Decode(&out); err != nil {
 		diags.AddError("Invalid "+attrName+" JSON", fmt.Sprintf("Failed to parse %s as JSON: %v", attrName, err))
+		return nil, false
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		diags.AddError("Invalid "+attrName+" JSON", fmt.Sprintf("Unexpected trailing data in %s JSON", attrName))
 		return nil, false
 	}
 	return out, true

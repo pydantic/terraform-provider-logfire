@@ -591,9 +591,9 @@ func (r *VariableResource) runtime() *crudResource[VariableResourceModel, openap
 				if !ok {
 					return openapi.VariableDefinitionPatchV1{}, false
 				}
-				var rollout *openapi.VariableRolloutV1
+				var rollout *openapi.VariableRolloutPatchV1
 				if plan.Rollout != nil {
-					v, ok := expandVariableResourceRolloutModelToVariableRolloutV1(ctx, plan.Rollout, diags)
+					v, ok := expandVariableResourceRolloutModelToVariableRolloutPatchV1(ctx, plan.Rollout, diags)
 					if !ok {
 						return openapi.VariableDefinitionPatchV1{}, false
 					}
@@ -1014,6 +1014,20 @@ func expandVariableResourceRolloutModelToVariableRolloutV1(ctx context.Context, 
 		return openapi.VariableRolloutV1{}, false
 	}
 	return openapi.VariableRolloutV1{
+		Labels:       optionalMapPtr(labels, in.Labels.IsNull() || in.Labels.IsUnknown()),
+		LatestWeight: in.LatestWeight.ValueFloat64Pointer(),
+	}, true
+}
+
+func expandVariableResourceRolloutModelToVariableRolloutPatchV1(ctx context.Context, in *VariableResourceRolloutModel, diags *diag.Diagnostics) (openapi.VariableRolloutPatchV1, bool) {
+	if in == nil {
+		return openapi.VariableRolloutPatchV1{}, true
+	}
+	labels, ok := expandScalarMap[float64](ctx, in.Labels, diags)
+	if !ok {
+		return openapi.VariableRolloutPatchV1{}, false
+	}
+	return openapi.VariableRolloutPatchV1{
 		Labels:       optionalMapPtr(labels, in.Labels.IsNull() || in.Labels.IsUnknown()),
 		LatestWeight: in.LatestWeight.ValueFloat64Pointer(),
 	}, true

@@ -88,6 +88,18 @@ func TestStructuralJSONHelpersRoundTripAndErrors(t *testing.T) {
 	if _, ok := expandJSONAny(jsontypes.NewNormalizedValue(`{bad`), "value", &anyErrDiags); ok || !anyErrDiags.HasError() {
 		t.Fatalf("expected error on invalid JSON any, ok=%v diags=%v", ok, anyErrDiags)
 	}
+	var trailingDiags diag.Diagnostics
+	if _, ok := expandJSONAny(jsontypes.NewNormalizedValue(`123 456`), "value", &trailingDiags); ok || !trailingDiags.HasError() {
+		t.Fatalf("expected error on trailing JSON tokens, ok=%v diags=%v", ok, trailingDiags)
+	}
+	// Large 64-bit integers beyond float64 precision must round-trip losslessly via json.Number.
+	largeInt, ok := expandJSONAny(jsontypes.NewNormalizedValue(`9007199254740993`), "value", &diags)
+	if !ok {
+		t.Fatalf("expandJSONAny(largeInt) failed: %v", diags)
+	}
+	if flat := flattenJSONAny(largeInt, "value", &diags); flat.ValueString() != `9007199254740993` {
+		t.Fatalf("flattenJSONAny(largeInt) = %q, want %q", flat.ValueString(), `9007199254740993`)
+	}
 }
 
 func TestStructuralCollectionHelpersPreserveNullVsEmpty(t *testing.T) {

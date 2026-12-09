@@ -5181,7 +5181,7 @@ type VariableDefinitionPatchV1 struct {
 	Overrides *[]VariableOverrideV1 `json:"overrides,omitempty"`
 
 	// Rollout Default rollout configuration.
-	Rollout *VariableRolloutV1 `json:"rollout,omitempty"`
+	Rollout *VariableRolloutPatchV1 `json:"rollout,omitempty"`
 
 	// TemplateInputsSchema Optional JSON Schema describing template rendering inputs.
 	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
@@ -5325,6 +5325,15 @@ type VariableOverrideV1 struct {
 
 	// Rollout Rollout weight allocation applied when the override conditions match.
 	Rollout VariableRolloutV1 `json:"rollout"`
+}
+
+// VariableRolloutPatchV1 RFC 7396 merge-patch payload for updating rollout weights.
+type VariableRolloutPatchV1 struct {
+	// Labels Mapping of label names to rollout weights; all weights together must sum to at most 1.0.
+	Labels *map[string]float64 `json:"labels,omitempty"`
+
+	// LatestWeight Traffic weight between 0.0 and 1.0 routed to the latest version.
+	LatestWeight *float64 `json:"latest_weight,omitempty"`
 }
 
 // VariableRolloutReadV1 Canonical rollout weight allocation returned on reads.
