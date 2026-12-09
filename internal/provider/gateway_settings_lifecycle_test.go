@@ -32,11 +32,12 @@ const (
 
 type gatewaySettingsAPI struct {
 	sync.Mutex
-	enabled       bool
-	requests      map[string]int
-	authHeaders   []string
-	routesMissing bool
-	forbidden     bool
+	enabled           bool
+	requests          map[string]int
+	authHeaders       []string
+	routesMissing     bool
+	legacyReadOnlyOrg bool
+	forbidden         bool
 }
 
 func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI) {
@@ -55,6 +56,18 @@ func newGatewaySettingsAPI(t *testing.T) (*httptest.Server, *gatewaySettingsAPI)
 		api.requests[route]++
 		api.authHeaders = append(api.authHeaders, r.Header.Get("Authorization"))
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == gatewaySettingsURL:
+			if api.routesMissing {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
+				return
+			}
+			if api.legacyReadOnlyOrg {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				_, _ = w.Write([]byte(`{"detail":"Method Not Allowed"}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]bool{"enabled": api.enabled})
 		case r.Method == http.MethodGet && r.URL.Path == organizationURL:
 			if api.routesMissing {
 				w.WriteHeader(http.StatusNotFound)
@@ -146,6 +159,59 @@ func TestLifecycleGatewaySettings(t *testing.T) {
 	}
 	if got := api.requests["PATCH "+gatewaySettingsURL]; got != 5 {
 		t.Errorf("PATCH requests = %d, want 5 (create, drift fix, disable, re-enable, destroy)", got)
+	}
+	if got := api.requests["GET "+gatewaySettingsURL]; got == 0 {
+		t.Error("expected GET /api/v1/gateway/settings/ requests, got 0")
+	}
+	if got := api.requests["GET "+organizationURL]; got != 0 {
+		t.Errorf("GET /api/v1/organization/ requests = %d, want 0 on modern Logfire", got)
+	}
+}
+
+func TestLifecycleGatewaySettingsLegacy405Fallback(t *testing.T) {
+	t.Parallel()
+	server, api := newGatewaySettingsAPI(t)
+	api.legacyReadOnlyOrg = true
+	config := func(enabled bool) string {
+		return lifecycleConfig(server.URL, "gateway_settings", fmt.Sprintf("enabled = %t", enabled))
+	}
+	const resourceName = "logfire_gateway_settings.test"
+	runUnitTest(t,
+		resource.TestStep{
+			Config: config(true),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(resourceName, "id", "organization"),
+				resource.TestCheckResourceAttr(resourceName, "enabled", "true"),
+			),
+		},
+		resource.TestStep{
+			PreConfig: func() {
+				api.Lock()
+				defer api.Unlock()
+				api.enabled = false
+			},
+			Config:           config(true),
+			ConfigPlanChecks: expectAction(resourceName, plancheck.ResourceActionUpdate),
+			Check:            resource.TestCheckResourceAttr(resourceName, "enabled", "true"),
+		},
+		resource.TestStep{
+			Config:            config(true),
+			ResourceName:      resourceName,
+			ImportState:       true,
+			ImportStateId:     "organization",
+			ImportStateVerify: true,
+		},
+	)
+	api.Lock()
+	defer api.Unlock()
+	if api.enabled {
+		t.Fatal("destroy left AI Gateway enabled; want disabled")
+	}
+	if got := api.requests["GET "+gatewaySettingsURL]; got == 0 {
+		t.Error("expected primary GET /api/v1/gateway/settings/ probes before fallback")
+	}
+	if got := api.requests["GET "+organizationURL]; got == 0 {
+		t.Error("expected fallback GET /api/v1/organization/ requests after 405")
 	}
 }
 

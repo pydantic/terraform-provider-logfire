@@ -31,11 +31,30 @@ func NewWriteTokenResource() resource.Resource {
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
+			fallbackFrom405 := false
+			if !c.LegacyWriteTokenGet() {
+				rawResp, err := c.OpenAPI().GetWriteTokenV1ProjectsProjectIdWriteTokensTokenIdGet(ctx, projectID, tokenID)
+				t, err := logclient.DecodeOpenAPIResponse[openapi.WriteTokenRead](
+					ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
+				if err == nil {
+					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
+				}
+				if logclient.IsNotFoundError(err) {
+					return tokenModel{}, false, nil
+				}
+				if !logclient.IsMethodNotAllowedError(err) {
+					return tokenModel{}, false, err
+				}
+				fallbackFrom405 = true
+			}
 			rawResp, err := c.OpenAPI().ListWriteTokensV1ProjectsProjectIdWriteTokensGet(ctx, projectID)
 			items, err := logclient.DecodeOpenAPIResponse[[]openapi.WriteTokenRead](
 				ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, false, err
+			}
+			if fallbackFrom405 {
+				c.SetLegacyWriteTokenGet()
 			}
 			for _, t := range *items {
 				if t.Id == tokenID {

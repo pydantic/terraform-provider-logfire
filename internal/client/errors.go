@@ -63,6 +63,11 @@ func IsConflictError(err error) bool {
 	return hasStatus(err, http.StatusConflict)
 }
 
+// IsMethodNotAllowedError reports whether the error represents an HTTP 405.
+func IsMethodNotAllowedError(err error) bool {
+	return hasStatus(err, http.StatusMethodNotAllowed)
+}
+
 // apiErrorDetail extracts the string "detail" field from a FastAPI/RFC 9457
 // JSON error body, or returns "" when the body is not JSON or has no string
 // detail.
