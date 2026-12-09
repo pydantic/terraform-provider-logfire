@@ -30,23 +30,31 @@ type OperationRef struct {
 
 // AttributeConfig customizes a single Terraform attribute derived from OpenAPI.
 type AttributeConfig struct {
-	GoField     string `yaml:"go_field"`
-	ReadField   string `yaml:"read_field"`
-	WriteField  string `yaml:"write_field"`
-	Description string `yaml:"description"`
-	Validator   string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty"
-	Sensitive   bool   `yaml:"sensitive"`
-	ClearOnNull *bool  `yaml:"clear_on_null"`
+	GoField           string `yaml:"go_field"`
+	ReadField         string `yaml:"read_field"`
+	WriteField        string `yaml:"write_field"`
+	Description       string `yaml:"description"`
+	Validator         string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty", "optional_rfc3339"
+	Sensitive         bool   `yaml:"sensitive"`
+	ClearOnNull       *bool  `yaml:"clear_on_null"`
+	ImmutableComputed bool   `yaml:"immutable_computed"`
+	OneTimeSecret     bool   `yaml:"one_time_secret"`
 }
 
 // ImportConfig controls ResourceWithImportState generation.
 type ImportConfig struct {
-	ExampleResource string `yaml:"example_resource"`
-	ExampleID       string `yaml:"example_id"`
+	Disabled         bool   `yaml:"disabled"`
+	Noun             string `yaml:"noun"`
+	ExampleResource  string `yaml:"example_resource"`
+	ExampleID        string `yaml:"example_id"`
+	DuplicateWarning string `yaml:"duplicate_warning"`
 }
 
-// DeleteConfig controls singleton delete reset behavior.
+// DeleteConfig controls delete behavior: singleton reset payloads or CRUD
+// HTTP DELETE operations.
 type DeleteConfig struct {
+	Method       string         `yaml:"method"`
+	Path         string         `yaml:"path"`
 	ResetAllNull bool           `yaml:"reset_all_null"`
 	Reset        map[string]any `yaml:"reset"`
 }
@@ -66,24 +74,34 @@ type DataSourceConfig struct {
 
 // ResourceConfig describes a generated Terraform resource.
 type ResourceConfig struct {
-	Name          string                     `yaml:"name"`
-	Kind          string                     `yaml:"kind"` // "singleton"
-	TypeName      string                     `yaml:"type_name"`
-	ModelName     string                     `yaml:"model_name"`
-	Output        string                     `yaml:"output"`
-	DisplayName   string                     `yaml:"display_name"`
-	Description   string                     `yaml:"description"`
-	SingletonID   string                     `yaml:"singleton_id"`
-	IDFromParam   string                     `yaml:"id_from_param"`
-	IDDescription string                     `yaml:"id_description"`
-	ProjectScoped bool                       `yaml:"project_scoped"`
-	HooksVar      string                     `yaml:"hooks_var"`
-	Import        ImportConfig               `yaml:"import"`
-	Read          OperationRef               `yaml:"read"`
-	Update        *OperationRef              `yaml:"update"`
-	Delete        *DeleteConfig              `yaml:"delete"`
-	Attributes    map[string]AttributeConfig `yaml:"attributes"`
-	Order         []string                   `yaml:"attribute_order"`
+	Name                    string                     `yaml:"name"`
+	Kind                    string                     `yaml:"kind"` // "singleton" or "crud"
+	TypeName                string                     `yaml:"type_name"`
+	ModelName               string                     `yaml:"model_name"`
+	Constructor             string                     `yaml:"constructor"`
+	Output                  string                     `yaml:"output"`
+	DisplayName             string                     `yaml:"display_name"`
+	Description             string                     `yaml:"description"`
+	SingletonID             string                     `yaml:"singleton_id"`
+	IDFromParam             string                     `yaml:"id_from_param"`
+	IDParam                 string                     `yaml:"id_param"`
+	IDDescription           string                     `yaml:"id_description"`
+	ProjectScoped           bool                       `yaml:"project_scoped"`
+	HooksVar                string                     `yaml:"hooks_var"`
+	HasModifyPlan           bool                       `yaml:"has_modify_plan"`
+	FollowUpReadAfterCreate bool                       `yaml:"follow_up_read_after_create"`
+	FollowUpReadAfterUpdate bool                       `yaml:"follow_up_read_after_update"`
+	Import                  ImportConfig               `yaml:"import"`
+	Create                  *OperationRef              `yaml:"create"`
+	Read                    OperationRef               `yaml:"read"`
+	Update                  *OperationRef              `yaml:"update"`
+	Delete                  *DeleteConfig              `yaml:"delete"`
+	List                    *OperationRef              `yaml:"list"`
+	ListItemsField          string                     `yaml:"list_items_field"`
+	ListNameField           string                     `yaml:"list_name_field"`
+	OmitAttributes          []string                   `yaml:"omit_attributes"`
+	Attributes              map[string]AttributeConfig `yaml:"attributes"`
+	Order                   []string                   `yaml:"attribute_order"`
 }
 
 func loadManifest(path string) (*Manifest, error) {
@@ -143,20 +161,38 @@ func (m *Manifest) validate() error {
 		if err := validateOutputPath("resources["+r.Name+"]", r.Output); err != nil {
 			return err
 		}
-		if r.Kind != "singleton" {
-			return fmt.Errorf("resources[%q]: kind must be \"singleton\", got %q", r.Name, r.Kind)
-		}
-		if r.Read.Method == "" || r.Read.Path == "" {
-			return fmt.Errorf("resources[%q]: read.method and read.path are required", r.Name)
-		}
-		if r.Update == nil || r.Update.Method == "" || r.Update.Path == "" {
-			return fmt.Errorf("resources[%q]: singleton resource requires update.method and update.path", r.Name)
-		}
-		if r.SingletonID == "" && r.IDFromParam == "" {
-			return fmt.Errorf("resources[%q]: singleton resource requires singleton_id or id_from_param", r.Name)
-		}
-		if r.Delete == nil || (!r.Delete.ResetAllNull && len(r.Delete.Reset) == 0) {
-			return fmt.Errorf("resources[%q]: singleton resource requires delete.reset_all_null or non-empty delete.reset", r.Name)
+		switch r.Kind {
+		case "singleton":
+			if r.Read.Method == "" || r.Read.Path == "" {
+				return fmt.Errorf("resources[%q]: read.method and read.path are required", r.Name)
+			}
+			if r.Update == nil || r.Update.Method == "" || r.Update.Path == "" {
+				return fmt.Errorf("resources[%q]: singleton resource requires update.method and update.path", r.Name)
+			}
+			if r.SingletonID == "" && r.IDFromParam == "" {
+				return fmt.Errorf("resources[%q]: singleton resource requires singleton_id or id_from_param", r.Name)
+			}
+			if r.Delete == nil || (!r.Delete.ResetAllNull && len(r.Delete.Reset) == 0) {
+				return fmt.Errorf("resources[%q]: singleton resource requires delete.reset_all_null or non-empty delete.reset", r.Name)
+			}
+		case "crud":
+			if r.Create == nil || r.Create.Method == "" || r.Create.Path == "" {
+				return fmt.Errorf("resources[%q]: crud resource requires create.method and create.path", r.Name)
+			}
+			if r.Read.Method == "" || r.Read.Path == "" {
+				return fmt.Errorf("resources[%q]: crud resource requires read.method and read.path", r.Name)
+			}
+			if r.Update != nil && (r.Update.Method == "" || r.Update.Path == "") {
+				return fmt.Errorf("resources[%q]: crud update requires both method and path", r.Name)
+			}
+			if r.Delete == nil || r.Delete.Method == "" || r.Delete.Path == "" {
+				return fmt.Errorf("resources[%q]: crud resource requires delete.method and delete.path", r.Name)
+			}
+			if r.List != nil && (r.List.Method == "" || r.List.Path == "") {
+				return fmt.Errorf("resources[%q]: crud list requires both method and path", r.Name)
+			}
+		default:
+			return fmt.Errorf("resources[%q]: kind must be \"singleton\" or \"crud\", got %q", r.Name, r.Kind)
 		}
 		if err := validateAttrConfigs("resources["+r.Name+"]", r.Attributes); err != nil {
 			return err
@@ -202,9 +238,9 @@ func orderedKeys(explicit []string, attrs map[string]AttributeConfig, available 
 func validateAttrConfigs(owner string, attrs map[string]AttributeConfig) error {
 	for name, ac := range attrs {
 		switch ac.Validator {
-		case "", "lowercase_uuid", "non_empty":
+		case "", "lowercase_uuid", "non_empty", "optional_rfc3339":
 		default:
-			return fmt.Errorf("%s.attributes[%q]: unsupported validator %q (expected \"lowercase_uuid\" or \"non_empty\")", owner, name, ac.Validator)
+			return fmt.Errorf("%s.attributes[%q]: unsupported validator %q (expected \"lowercase_uuid\", \"non_empty\", or \"optional_rfc3339\")", owner, name, ac.Validator)
 		}
 	}
 	return nil

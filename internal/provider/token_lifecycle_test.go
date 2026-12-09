@@ -238,13 +238,14 @@ func TestProjectTokenLegacy405FallbackLatches(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r, ok := tc.build().(*tokenResource)
+			r := tc.build()
+			rc, ok := r.(fwresource.ResourceWithConfigure)
 			if !ok {
-				t.Fatalf("unexpected resource type %T", tc.build())
+				t.Fatalf("unexpected resource type %T", r)
 			}
-			r.client = c
+			rc.Configure(t.Context(), fwresource.ConfigureRequest{ProviderData: c}, &fwresource.ConfigureResponse{})
 
-			state := stateOf(t, r, tokenModel{
+			state := stateOf(t, r, ReadTokenResourceModel{
 				ID:        types.StringValue(api.tokenID),
 				ProjectID: types.StringValue(api.projectID),
 				Token:     types.StringValue("pylf_v1_test_secret_value"),
@@ -313,12 +314,13 @@ func TestProjectTokenReadRemovesStateWhenProjectDeletedReturns403(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			r, ok := tc.build().(*tokenResource)
+			r := tc.build()
+			rc, ok := r.(fwresource.ResourceWithConfigure)
 			if !ok {
-				t.Fatalf("unexpected resource type %T", tc.build())
+				t.Fatalf("unexpected resource type %T", r)
 			}
-			r.client = c
-			state := stateOf(t, r, tokenModel{
+			rc.Configure(t.Context(), fwresource.ConfigureRequest{ProviderData: c}, &fwresource.ConfigureResponse{})
+			state := stateOf(t, r, ReadTokenResourceModel{
 				ID:        types.StringValue(api.tokenID),
 				ProjectID: types.StringValue(api.projectID),
 				Token:     types.StringValue("pylf_v1_test_secret_value"),

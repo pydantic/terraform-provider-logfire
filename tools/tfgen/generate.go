@@ -38,6 +38,8 @@ func generateAll(spec *OpenAPISpec, manifest *Manifest) ([]GeneratedFile, error)
 		switch r.Kind {
 		case "singleton":
 			src, err = generateSingletonResource(spec, r)
+		case "crud":
+			src, err = generateCRUDResource(spec, r)
 		default:
 			err = fmt.Errorf("unsupported kind %q", r.Kind)
 		}
@@ -50,25 +52,35 @@ func generateAll(spec *OpenAPISpec, manifest *Manifest) ([]GeneratedFile, error)
 }
 
 type attrPlan struct {
-	Name         string
-	GoField      string
-	ReadField    string
-	WriteField   string
-	Schema       ResolvedSchema
-	ReadSchema   ResolvedSchema
-	HasRead      bool
-	ReadRequired bool
-	HasWrite     bool
-	Required     bool
-	Optional     bool
-	Computed     bool
-	Sensitive    bool
-	Immutable    bool
-	UseState     bool
-	ClearOnNull  *bool
-	ParamIn      string // "path", "query", or ""
-	Description  string
-	Validator    string
+	Name               string
+	GoField            string
+	ReadField          string
+	WriteField         string
+	Schema             ResolvedSchema
+	ReadSchema         ResolvedSchema
+	CreateRespSchema   ResolvedSchema
+	UpdateSchema       ResolvedSchema
+	UpdateRespSchema   ResolvedSchema
+	HasRead            bool
+	ReadRequired       bool
+	HasCreateResp      bool
+	CreateRespRequired bool
+	HasWrite           bool
+	HasUpdateWrite     bool
+	UpdateRequired     bool
+	HasUpdateResp      bool
+	UpdateRespRequired bool
+	OneTimeSecret      bool
+	Required           bool
+	Optional           bool
+	Computed           bool
+	Sensitive          bool
+	Immutable          bool
+	UseState           bool
+	ClearOnNull        *bool
+	ParamIn            string // "path", "query", or ""
+	Description        string
+	Validator          string
 }
 
 func looksLikeSecretAttr(name string) bool {
@@ -251,6 +263,7 @@ func buildValidators(a attrPlan) *validatorSpec {
 	case "string":
 		var exprs []string
 		needsRegexp := false
+		needsStringValidator := false
 		hasCustomMinLen := false
 		switch a.Validator {
 		case "lowercase_uuid":
@@ -259,9 +272,13 @@ func buildValidators(a attrPlan) *validatorSpec {
 				msg = "must be a lowercase project UUID"
 			}
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.RegexMatches(lowercaseUUIDPattern, %q)", msg))
+			needsStringValidator = true
 		case "non_empty":
 			exprs = append(exprs, "stringvalidator.LengthAtLeast(1)")
+			needsStringValidator = true
 			hasCustomMinLen = true
+		case "optional_rfc3339":
+			exprs = append(exprs, "newOptionalRFC3339Validator()")
 		}
 		if len(a.Schema.Enum) > 0 {
 			quoted := make([]string, len(a.Schema.Enum))
@@ -269,6 +286,7 @@ func buildValidators(a attrPlan) *validatorSpec {
 				quoted[i] = strconv.Quote(v)
 			}
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.OneOf(%s)", strings.Join(quoted, ", ")))
+			needsStringValidator = true
 		}
 		minLen := a.Schema.MinLength
 		if hasCustomMinLen && minLen != nil && *minLen <= 1 {
@@ -276,27 +294,34 @@ func buildValidators(a attrPlan) *validatorSpec {
 		}
 		if minLen != nil && a.Schema.MaxLength != nil {
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthBetween(%d, %d)", *minLen, *a.Schema.MaxLength))
+			needsStringValidator = true
 		} else if minLen != nil {
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtLeast(%d)", *minLen))
+			needsStringValidator = true
 		} else if a.Schema.MaxLength != nil {
 			exprs = append(exprs, fmt.Sprintf("stringvalidator.LengthAtMost(%d)", *a.Schema.MaxLength))
+			needsStringValidator = true
 		}
 		if a.Schema.Pattern != "" && a.Validator != "lowercase_uuid" {
 			if _, err := regexp.Compile(a.Schema.Pattern); err == nil {
 				needsRegexp = true
+				needsStringValidator = true
 				exprs = append(exprs, fmt.Sprintf("stringvalidator.RegexMatches(regexp.MustCompile(%q), %q)", a.Schema.Pattern, "must match pattern "+a.Schema.Pattern))
 			}
 		}
 		if len(exprs) == 0 {
 			return nil
 		}
-		return &validatorSpec{
-			ImportAlias: "stringvalidator",
-			ImportPath:  "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator",
+		spec := &validatorSpec{
 			NeedsRegexp: needsRegexp,
 			Iface:       "[]validator.String",
 			Exprs:       exprs,
 		}
+		if needsStringValidator {
+			spec.ImportAlias = "stringvalidator"
+			spec.ImportPath = "github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+		}
+		return spec
 	case "integer":
 		var minBound, maxBound *int64
 		if a.Schema.Minimum != nil {
@@ -451,6 +476,9 @@ func writeFieldExpr(modelVar string, a attrPlan, clearNulls bool, pointerIfOptio
 		}
 		switch a.Schema.Type {
 		case "string":
+			if a.Validator == "optional_rfc3339" {
+				return fmt.Sprintf("optionalTrimmedNullableString(%s)", fieldRef), nil
+			}
 			return fmt.Sprintf("optionalNullableString(%s)", fieldRef), nil
 		case "integer":
 			return fmt.Sprintf("optionalNullableInt64(%s)", fieldRef), nil
@@ -630,7 +658,6 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 
 	_, readClaimed := claimedWireFields(cfg.Attributes)
 	paramMap := map[string]Parameter{}
-	var pathParams []Parameter
 	var queryParams []Parameter
 	var available []string
 	for _, p := range op.Parameters {
@@ -639,10 +666,7 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 		}
 		paramMap[p.Name] = p
 		available = append(available, p.Name)
-		switch p.In {
-		case "path":
-			pathParams = append(pathParams, p)
-		case "query":
+		if p.In == "query" {
 			queryParams = append(queryParams, p)
 		}
 	}
@@ -739,7 +763,9 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 	for _, a := range attrs {
 		if vs := buildValidators(a); vs != nil {
 			hasValidators = true
-			addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			if vs.ImportPath != "" {
+				addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			}
 			if vs.NeedsRegexp {
 				addUnique(&stdlib, `"regexp"`)
 			}
@@ -888,7 +914,7 @@ func generateDataSource(spec *OpenAPISpec, cfg DataSourceConfig) ([]byte, error)
 	}
 
 	callArgs := []string{"ctx"}
-	for _, pp := range pathParams {
+	for _, pp := range orderedPathParams(cfg.Read.Path, op) {
 		a := attrByName[pp.Name]
 		pathAttr := a
 		pathAttr.Schema.Nullable = false
@@ -1105,7 +1131,9 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	for _, a := range allAttrs {
 		if vs := buildValidators(a); vs != nil {
 			hasValidators = true
-			addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			if vs.ImportPath != "" {
+				addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
+			}
 			if vs.NeedsRegexp {
 				addUnique(&stdlib, `"regexp"`)
 			}
@@ -1236,12 +1264,12 @@ func generateSingletonResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, e
 	}
 
 	var readPathBuf bytes.Buffer
-	readArgs, err := emitSingletonPathArgs(&readPathBuf, readOp, paramByName, "state")
+	readArgs, err := emitSingletonPathArgs(&readPathBuf, cfg.Read.Path, readOp, paramByName, "state")
 	if err != nil {
 		return nil, err
 	}
 	var updatePathBuf bytes.Buffer
-	updateArgs, err := emitSingletonPathArgs(&updatePathBuf, updateOp, paramByName, "model")
+	updateArgs, err := emitSingletonPathArgs(&updatePathBuf, cfg.Update.Path, updateOp, paramByName, "model")
 	if err != nil {
 		return nil, err
 	}
@@ -1427,24 +1455,54 @@ func addPlanModifierImport(thirdParty *[]string, apiType string) {
 }
 
 func emitRequiresReplaceModifier(b *bytes.Buffer, apiType string) {
+	emitPlanModifiers(b, apiType, true, false)
+}
+
+func emitPlanModifiers(b *bytes.Buffer, apiType string, requiresReplace, useState bool) {
+	if !requiresReplace && !useState {
+		return
+	}
+	var iface, pkg string
 	switch apiType {
 	case "string":
-		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},\n")
+		iface, pkg = "planmodifier.String", "stringplanmodifier"
 	case "boolean":
-		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},\n")
+		iface, pkg = "planmodifier.Bool", "boolplanmodifier"
 	case "integer":
-		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},\n")
+		iface, pkg = "planmodifier.Int64", "int64planmodifier"
 	case "number":
-		b.WriteString("\t\t\t\tPlanModifiers: []planmodifier.Float64{float64planmodifier.RequiresReplace()},\n")
+		iface, pkg = "planmodifier.Float64", "float64planmodifier"
+	default:
+		return
+	}
+	var mods []string
+	if requiresReplace {
+		mods = append(mods, pkg+".RequiresReplace()")
+	}
+	if useState {
+		mods = append(mods, pkg+".UseStateForUnknown()")
+	}
+	fmt.Fprintf(b, "\t\t\t\tPlanModifiers: []%s{%s},\n", iface, strings.Join(mods, ", "))
+}
+
+func nullValueExpr(apiType string) (string, error) {
+	switch apiType {
+	case "string":
+		return "types.StringNull()", nil
+	case "integer":
+		return "types.Int64Null()", nil
+	case "number":
+		return "types.Float64Null()", nil
+	case "boolean":
+		return "types.BoolNull()", nil
+	default:
+		return "", fmt.Errorf("unsupported OpenAPI scalar type %q", apiType)
 	}
 }
 
-func emitSingletonPathArgs(b *bytes.Buffer, op *Operation, paramByName map[string]attrPlan, modelVar string) ([]string, error) {
+func emitSingletonPathArgs(b *bytes.Buffer, apiPath string, op *Operation, paramByName map[string]attrPlan, modelVar string) ([]string, error) {
 	args := []string{"ctx"}
-	for _, p := range op.Parameters {
-		if p.In != "path" {
-			continue
-		}
+	for _, p := range orderedPathParams(apiPath, op) {
 		a, ok := paramByName[p.Name]
 		if !ok {
 			return nil, fmt.Errorf("operation %q path parameter %q not mapped to an attribute", op.OperationID, p.Name)

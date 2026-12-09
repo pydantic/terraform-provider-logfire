@@ -184,3 +184,138 @@ resources:
         description: >-
           The monthly limit in whole US dollars. A month starts on the 1st at
           00:00 UTC. Omit it to have no monthly limit.
+
+  - name: read_token
+    kind: crud
+    type_name: ReadTokenResource
+    model_name: ReadTokenResourceModel
+    constructor: NewReadTokenResource
+    output: internal/provider/read_token_resource_gen.go
+    display_name: read token
+    description: >-
+      Manages a Logfire read token. Equivalent to logfire_api_key with scopes
+      `["project:read_otlp"]`. Creating it requires the `project:read_token`
+      scope on a credential that can reach the project. Import is not supported:
+      the API returns the token value only at creation, so an imported token
+      could never reproduce its secret in state. Recreate a token with Terraform
+      to adopt it.
+    id_param: token_id
+    id_description: Read token identifier.
+    project_scoped: true
+    hooks_var: readTokenHooks
+    import:
+      disabled: true
+    create:
+      method: POST
+      path: /v1/projects/{project_id}/read-tokens/
+    read:
+      method: GET
+      path: /v1/projects/{project_id}/read-tokens/{token_id}/
+    delete:
+      method: DELETE
+      path: /v1/projects/{project_id}/read-tokens/{token_id}/
+    omit_attributes:
+      - active
+    attribute_order:
+      - project_id
+      - description
+      - token
+      - created_at
+      - expires_at
+      - project_name
+      - created_by_name
+      - token_prefix
+    attributes:
+      project_id:
+        go_field: ProjectID
+        validator: non_empty
+        description: UUID of the project that owns the token.
+      description:
+        immutable_computed: true
+        description: Description is fixed to "Created by Public API" for provider-managed tokens.
+      token:
+        one_time_secret: true
+        description: The generated read token. Only returned on creation.
+      created_at:
+        description: Timestamp when the token was created.
+      expires_at:
+        validator: optional_rfc3339
+        description: >-
+          Optional RFC3339 expiration timestamp for the token (for example
+          `2026-12-31T23:59:59Z`). If omitted, the token does not expire.
+      project_name:
+        immutable_computed: true
+        description: Name of the project that owns the token.
+      created_by_name:
+        description: Display name of the user that created the token.
+      token_prefix:
+        description: Prefix of the generated read token.
+
+  - name: write_token
+    kind: crud
+    type_name: WriteTokenResource
+    model_name: WriteTokenResourceModel
+    constructor: NewWriteTokenResource
+    output: internal/provider/write_token_resource_gen.go
+    display_name: write token
+    description: >-
+      Manages a Logfire write token. Equivalent to logfire_api_key with scopes
+      `["project:write_otlp"]`. Creating it requires the `project:write_token`
+      scope on a credential that can reach the project. Import is not supported:
+      the API returns the token value only at creation, so an imported token
+      could never reproduce its secret in state. Recreate a token with Terraform
+      to adopt it.
+    id_param: token_id
+    id_description: Write token identifier.
+    project_scoped: true
+    hooks_var: writeTokenHooks
+    import:
+      disabled: true
+    create:
+      method: POST
+      path: /v1/projects/{project_id}/write-tokens/
+    read:
+      method: GET
+      path: /v1/projects/{project_id}/write-tokens/{token_id}/
+    delete:
+      method: DELETE
+      path: /v1/projects/{project_id}/write-tokens/{token_id}/
+    omit_attributes:
+      - active
+      - frontend_application_id
+      - frontend_application_name
+      - frontend_application_deleted
+    attribute_order:
+      - project_id
+      - description
+      - token
+      - created_at
+      - expires_at
+      - project_name
+      - created_by_name
+      - token_prefix
+    attributes:
+      project_id:
+        go_field: ProjectID
+        validator: non_empty
+        description: UUID of the project that owns the token.
+      description:
+        immutable_computed: true
+        description: Description is fixed to "Created by Public API" for provider-managed tokens.
+      token:
+        one_time_secret: true
+        description: The generated write token. Only returned on creation.
+      created_at:
+        description: Timestamp when the token was created.
+      expires_at:
+        validator: optional_rfc3339
+        description: >-
+          Optional RFC3339 expiration timestamp for the token (for example
+          `2026-12-31T23:59:59Z`). If omitted, the token does not expire.
+      project_name:
+        immutable_computed: true
+        description: Name of the project that owns the token.
+      created_by_name:
+        description: Display name of the user that created the token.
+      token_prefix:
+        description: Prefix of the generated write token.

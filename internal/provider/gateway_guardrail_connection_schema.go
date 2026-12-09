@@ -29,9 +29,9 @@ import (
 var gatewayGuardrailBaseURLPattern = regexp.MustCompile(
 	`^https?://[^\x00-\x20\x7f/?#@]+(?:(?:/[^\x00-\x20\x7f/?#]*)*/[^\x00-\x20\x7f/?#;]+)?$`)
 
-// Schema defines the supported guardrail connection configuration.
-func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
+// gatewayGuardrailConnectionSchema defines the supported guardrail connection configuration.
+func gatewayGuardrailConnectionSchema() schema.Schema {
+	return schema.Schema{
 		MarkdownDescription: "Manages an AI Gateway connection to a Presidio service that `logfire_gateway_presidio_guardrail` resources use.\n\n" + gatewayGuardrailBetaNote + "\n\n" +
 			gatewayGuardrailScopesNote + " Creating or changing a connection also needs a plan with Presidio guardrails (Enterprise Cloud or self-hosted). Logfire tests an enabled connection before it saves it, so an apply fails while Presidio is unreachable. Import accepts the connection UUID or its organization-unique name.",
 		Attributes: map[string]schema.Attribute{
@@ -99,19 +99,6 @@ func (r *GatewayGuardrailConnectionResource) ValidateConfig(ctx context.Context,
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if !resp.Diagnostics.HasError() {
 		config.checkAuth(&resp.Diagnostics)
-	}
-}
-
-// ModifyPlan checks auth_type and bearer_token again. A value that was
-// unknown when Terraform validated the configuration can be known in the plan.
-func (r *GatewayGuardrailConnectionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.Plan.Raw.IsNull() {
-		return
-	}
-	var plan GatewayGuardrailConnectionModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if !resp.Diagnostics.HasError() {
-		plan.checkAuth(&resp.Diagnostics)
 	}
 }
 

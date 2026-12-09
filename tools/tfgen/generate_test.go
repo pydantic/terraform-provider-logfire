@@ -195,6 +195,23 @@ func TestGenerateRepoManifestDeterministic(t *testing.T) {
 				}
 			}
 		}
+		if first[i].RelPath == "internal/provider/read_token_resource_gen.go" || first[i].RelPath == "internal/provider/write_token_resource_gen.go" {
+			src := string(first[i].Content)
+			for _, want := range []string{
+				"crudResource[",
+				"newOptionalRFC3339Validator()",
+				"optionalTrimmedNullableString(plan.ExpiresAt)",
+				"Sensitive:",
+				"state.Token = prior.Token",
+			} {
+				if !strings.Contains(src, want) {
+					t.Errorf("%s missing %q:\n%s", first[i].RelPath, want, src)
+				}
+			}
+			if strings.Contains(src, "func (r *") && strings.Contains(src, ") ImportState(") {
+				t.Errorf("%s should omit ImportState when import.disabled is true", first[i].RelPath)
+			}
+		}
 	}
 	if err := run(
 		filepath.Join("..", "..", "openapi", "api.json"),
@@ -258,7 +275,7 @@ func TestManifestValidationRejectsUnknownFieldsBadOutputAndInvalidKind(t *testin
 		Resources: []ResourceConfig{
 			{
 				Name:        "r",
-				Kind:        "crud",
+				Kind:        "unknown",
 				TypeName:    "R",
 				ModelName:   "RM",
 				Output:      "internal/provider/r_gen.go",
@@ -269,7 +286,7 @@ func TestManifestValidationRejectsUnknownFieldsBadOutputAndInvalidKind(t *testin
 			},
 		},
 	}
-	if err := mBadKind.validate(); err == nil || !strings.Contains(err.Error(), `kind must be "singleton"`) {
+	if err := mBadKind.validate(); err == nil || !strings.Contains(err.Error(), `kind must be "singleton" or "crud"`) {
 		t.Fatalf("expected kind validation error, got %v", err)
 	}
 
@@ -378,6 +395,152 @@ func TestSingletonHooksVarWiringAndStrictYAML(t *testing.T) {
 	for _, want := range []string{"singletonResource[SettingsModel", "Hooks:", "settingsHooks", "GetSettingsV1SettingsGet"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("generated code missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestGenerateMutableCRUDResourceWithListAndSecret(t *testing.T) {
+	t.Parallel()
+	spec := &OpenAPISpec{}
+	spec.Paths = map[string]map[string]Operation{
+		"/v1/projects/{project_id}/widgets/": {
+			"post": {
+				OperationID: "create_widget_v1_projects__project_id__widgets__post",
+				Parameters:  []Parameter{{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+				RequestBody: &RequestBody{
+					Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetCreate"}}},
+				},
+				Responses: map[string]Response{
+					"201": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetCreateRead"}}}},
+				},
+			},
+			"get": {
+				OperationID: "list_widgets_v1_projects__project_id__widgets__get",
+				Parameters:  []Parameter{{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Type: "array", Items: &Schema{Ref: "#/components/schemas/WidgetRead"}}}}},
+				},
+			},
+		},
+		"/v1/projects/{project_id}/widgets/{widget_id}/": {
+			"get": {
+				OperationID: "get_widget_v1_projects__project_id__widgets__widget_id___get",
+				// Deliberately reversed parameter order vs URL path to verify orderedPathParams.
+				Parameters: []Parameter{
+					{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetRead"}}}},
+				},
+			},
+			"patch": {
+				OperationID: "update_widget_v1_projects__project_id__widgets__widget_id___patch",
+				Parameters: []Parameter{
+					{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				RequestBody: &RequestBody{
+					Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetPatch"}}},
+				},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/WidgetRead"}}}},
+				},
+			},
+			"delete": {
+				OperationID: "delete_widget_v1_projects__project_id__widgets__widget_id___delete",
+				Parameters: []Parameter{
+					{Name: "widget_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				Responses: map[string]Response{"204": {}},
+			},
+		},
+	}
+	spec.Components.Schemas = map[string]Schema{
+		"WidgetCreate": {
+			Type:     "object",
+			Required: []string{"name"},
+			Properties: map[string]Schema{
+				"name":        {Type: "string"},
+				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"region":      {Type: "string", Default: "us"},
+			},
+		},
+		"WidgetPatch": {
+			Type: "object",
+			Properties: map[string]Schema{
+				"name":        {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+			},
+		},
+		"WidgetCreateRead": {
+			Type:     "object",
+			Required: []string{"id", "project_id", "name", "region", "secret", "created_at"},
+			Properties: map[string]Schema{
+				"id":          {Type: "string"},
+				"project_id":  {Type: "string"},
+				"name":        {Type: "string"},
+				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"region":      {Type: "string"},
+				"secret":      {Type: "string", Format: "password"},
+				"created_at":  {Type: "string"},
+			},
+		},
+		"WidgetRead": {
+			Type:     "object",
+			Required: []string{"id", "project_id", "name", "region", "created_at", "updated_at"},
+			Properties: map[string]Schema{
+				"id":          {Type: "string"},
+				"project_id":  {Type: "string"},
+				"name":        {Type: "string"},
+				"description": {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"region":      {Type: "string"},
+				"created_at":  {Type: "string"},
+				"updated_at":  {Type: "string"},
+			},
+		},
+	}
+
+	cfg := ResourceConfig{
+		Name:          "widget",
+		Kind:          "crud",
+		TypeName:      "WidgetResource",
+		ModelName:     "WidgetModel",
+		Output:        "internal/provider/widget_resource_gen.go",
+		DisplayName:   "Widget",
+		ProjectScoped: true,
+		Create:        &OperationRef{Method: "POST", Path: "/v1/projects/{project_id}/widgets/"},
+		Read:          OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
+		Update:        &OperationRef{Method: "PATCH", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
+		Delete:        &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/widgets/{widget_id}/"},
+		List:          &OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/widgets/"},
+	}
+
+	src, err := generateCRUDResource(spec, cfg)
+	if err != nil {
+		t.Fatalf("generateCRUDResource: %v", err)
+	}
+	fset := token.NewFileSet()
+	if _, err := parser.ParseFile(fset, cfg.Output, src, parser.AllErrors); err != nil {
+		t.Fatalf("generated CRUD resource failed Go parse: %v\n%s", err, string(src))
+	}
+	text := string(src)
+	for _, want := range []string{
+		"func (r *WidgetResource) ImportState(",
+		"GetWidgetV1ProjectsProjectIdWidgetsWidgetIdGet(ctx, projectId, widgetId)",
+		"UpdateWidgetV1ProjectsProjectIdWidgetsWidgetIdPatch(ctx, projectId, widgetId, body)",
+		"DeleteWidgetV1ProjectsProjectIdWidgetsWidgetIdDelete(ctx, projectId, widgetId)",
+		"state.Secret = prior.Secret",
+		"model.Secret = prior.Secret",
+		"model.UpdatedAt = types.StringNull()",
+		"stringdefault.StaticString(\"us\")",
+		"stringplanmodifier.RequiresReplace()",
+		"clearedNullableString(plan.Description)",
+		"ListWidgetsV1ProjectsProjectIdWidgetsGet(ctx, projectID)",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("generated CRUD resource missing %q:\n%s", want, text)
 		}
 	}
 }

@@ -38,6 +38,11 @@ type SingletonHooks[Model any] struct {
 // CRUDHooks provides typed Go escape hatches for crudResource without adding
 // single-resource compatibility knobs to openapi/resources.yaml.
 type CRUDHooks[Model any] struct {
+	// ReadOverride runs before the primary Read call (for example, when an
+	// older self-hosted deployment has already latched into a legacy list
+	// endpoint). When handled is true, the runtime skips the primary Read and
+	// uses (found, err) identically to ReadFallback.
+	ReadOverride func(ctx context.Context, c *logclient.APIClient, state *Model) (handled bool, found bool, err error)
 	// ReadFallback runs when the primary Read returns an error (for example,
 	// HTTP 405 on an older self-hosted Logfire release). When handled is true:
 	//   - found=false, err=nil removes the resource from state
@@ -513,7 +518,19 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 
 	ctx = redactModelSecrets(ctx, r.spec.Redact, state, plan)
 	body, ok := r.spec.ExpandUpdate(ctx, plan, state, &resp.Diagnostics)
-	if !ok || resp.Diagnostics.HasError() {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !ok {
+		model := plan
+		if err := r.followUpRead(ctx, &model, state, &resp.Diagnostics); err != nil {
+			resp.Diagnostics.AddError("Update "+r.spec.DisplayName+" failed", err.Error())
+			return
+		}
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
 		return
 	}
 
@@ -633,11 +650,62 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	}
 
 	rawID := strings.TrimSpace(req.ID)
-	if rawID == "" {
-		resp.Diagnostics.AddError("Invalid import ID", "Expected a non-empty resource ID.")
+	noun := r.spec.ImportNoun
+	if noun == "" {
+		noun = r.spec.DisplayName
+	}
+	exampleID := r.spec.ImportExampleID
+	if exampleID == "" {
+		exampleID = "018f45c0-3cab-7b2f-a8f7-8a0b55a7ed00"
+	}
+	if r.spec.List != nil && r.spec.ListItemKeys != nil {
+		if rawID == "" {
+			resp.Diagnostics.AddError("Missing import ID",
+				fmt.Sprintf("Expected the %s UUID or its name. Example: terraform import logfire%s.%s %q",
+					noun, r.spec.TypeSuffix, exampleRes, exampleID))
+			return
+		}
+		if !uuidPattern.MatchString(rawID) {
+			items, err := r.spec.List(ctx, r.client, rawID)
+			if err != nil {
+				resp.Diagnostics.AddError("Import "+noun+" failed", err.Error())
+				return
+			}
+			var matched []string
+			for i := range items {
+				id, name := r.spec.ListItemKeys(&items[i])
+				if name == rawID {
+					matched = append(matched, id)
+				}
+			}
+			switch len(matched) {
+			case 0:
+				resp.Diagnostics.AddError("Import "+noun+" failed",
+					fmt.Sprintf("No %s named %q found.", noun, rawID))
+				return
+			case 1:
+				rawID = matched[0]
+			default:
+				msg := fmt.Sprintf("Multiple %s records are named %q; import by UUID instead.", noun, rawID)
+				if r.spec.ImportDuplicateWarning != "" {
+					msg = r.spec.ImportDuplicateWarning
+				}
+				resp.Diagnostics.AddError("Import "+noun+" failed", msg)
+				return
+			}
+		}
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), rawID)...)
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), rawID)...)
+
+	parts, err := splitImportParts(rawID, 1)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid import ID format",
+			fmt.Sprintf("Expected the %s UUID. Example: terraform import logfire%s.%s %q",
+				strings.ToLower(noun), r.spec.TypeSuffix, exampleRes, exampleID))
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[0])...)
 }
 
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -660,6 +728,19 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) readInto(ctx context.Context, state *Model, prior Model, diags *diag.Diagnostics) (bool, error) {
 	readMethod := defaultMethod(r.spec.ReadMethod, http.MethodGet)
 	readStatus := defaultStatusOK(r.spec.ReadStatus)
+	if r.spec.Hooks.ReadOverride != nil {
+		handled, found, ovErr := r.spec.Hooks.ReadOverride(ctx, r.client, state)
+		if handled {
+			if ovErr != nil {
+				ovErr = r.classifyAndWrap(ctx, *state, readMethod, r.spec.ReadRoute, ovErr)
+				if logclient.IsNotFoundError(ovErr) || (r.spec.ProjectScoped && projectMissing(ctx, r.client, r.projectID(*state), ovErr)) {
+					return false, nil
+				}
+				return true, ovErr
+			}
+			return found, nil
+		}
+	}
 	decodeRoute := r.spec.ReadRoute
 	if r.spec.ProjectScoped || r.spec.Hooks.ReadFallback != nil || r.spec.Hooks.WrapError != nil {
 		decodeRoute = ""

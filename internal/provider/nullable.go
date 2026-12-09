@@ -71,6 +71,20 @@ func optionalNonEmptyNullableString(v types.String) nullable.Nullable[string] {
 	return nullable.NewNullableWithValue(s)
 }
 
+func optionalTrimmedNullableString(v types.String) nullable.Nullable[string] {
+	if p := expiresAtPointer(v); p != nil {
+		return nullable.NewNullableWithValue(*p)
+	}
+	return nil
+}
+
+func stringOr(s string, fallback types.String) types.String {
+	if s == "" {
+		return fallback
+	}
+	return types.StringValue(s)
+}
+
 func clearedNullableString(v types.String) nullable.Nullable[string] {
 	if v.IsNull() || v.IsUnknown() {
 		return nullable.NewNullNullable[string]()
