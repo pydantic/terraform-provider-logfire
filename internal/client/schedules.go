@@ -4,9 +4,12 @@
 package client
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
@@ -109,4 +112,70 @@ func (c *APIClient) DeleteSchedule(ctx context.Context, id string) error {
 		return openapi.NewDeleteScheduleV1NotificationWindowsScheduleIdDeleteRequest(server, id)
 	}, nil, http.StatusNoContent)
 	return err
+}
+
+// WithLegacySchedulesFallback returns a derived client whose OpenAPI calls
+// transparently fall back from /api/v1/notification-windows/ to the deprecated
+// /api/v1/schedules/ route on FastAPI missing-route 404 responses, latching
+// once the legacy route answers.
+func (c *APIClient) WithLegacySchedulesFallback() *APIClient {
+	derived := *c
+	httpCopy := *c.HTTP
+	base := httpCopy.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	httpCopy.Transport = &legacySchedulesTransport{base: base, client: c}
+	derived.HTTP = &httpCopy
+	return &derived
+}
+
+type legacySchedulesTransport struct {
+	base   http.RoundTripper
+	client *APIClient
+}
+
+func (t *legacySchedulesTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !strings.HasPrefix(req.URL.Path, notificationWindowsPath) {
+		return t.base.RoundTrip(req)
+	}
+	var bodyBytes []byte
+	if req.Body != nil {
+		var err error
+		bodyBytes, err = io.ReadAll(req.Body)
+		_ = req.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		req.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	}
+	rewrite := func(src *http.Request) *http.Request {
+		cloned := src.Clone(src.Context())
+		cloned.URL.Path = legacySchedulesPath + strings.TrimPrefix(src.URL.Path, notificationWindowsPath)
+		cloned.URL.RawPath = ""
+		if bodyBytes != nil {
+			cloned.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			cloned.ContentLength = int64(len(bodyBytes))
+		}
+		return cloned
+	}
+	if t.client.shared.legacySchedules.Load() {
+		return t.base.RoundTrip(rewrite(req))
+	}
+	resp, err := t.base.RoundTrip(req)
+	if err != nil || resp.StatusCode != http.StatusNotFound {
+		return resp, err
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	detail := apiErrorDetail(raw)
+	if detail != "" && detail != "Not Found" {
+		resp.Body = io.NopCloser(bytes.NewReader(raw))
+		return resp, nil
+	}
+	fbResp, fbErr := t.base.RoundTrip(rewrite(req))
+	if fbErr == nil && fbResp.StatusCode < 400 {
+		t.client.shared.legacySchedules.Store(true)
+	}
+	return fbResp, fbErr
 }

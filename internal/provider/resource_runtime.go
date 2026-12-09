@@ -22,11 +22,21 @@ import (
 // SingletonHooks provides typed Go escape hatches for singletonResource without
 // adding single-resource compatibility knobs to openapi/resources.yaml.
 type SingletonHooks[Model any] struct {
+	// BeforeCreate runs before expanding/sending Create (for example, to refuse
+	// overwriting an existing instance-wide singleton document).
+	BeforeCreate func(ctx context.Context, c *logclient.APIClient, plan Model, diags *diag.Diagnostics)
 	// ReadFallback runs when the primary Read returns an error (for example,
 	// HTTP 405 on an older self-hosted Logfire release). When handled is true,
 	// the runtime skips primary error reporting and either reports err (if
 	// non-nil) or persists the updated state.
 	ReadFallback func(ctx context.Context, c *logclient.APIClient, state *Model, primaryErr error) (handled bool, err error)
+	// AfterRead runs after FlattenRead succeeds (for example, to emit warnings
+	// or adjust computed status fields).
+	AfterRead func(ctx context.Context, state *Model, diags *diag.Diagnostics)
+	// AfterUpdate runs after FlattenUpdate succeeds on Create/Update.
+	AfterUpdate func(ctx context.Context, model *Model, diags *diag.Diagnostics)
+	// AfterDelete runs after Delete decodes the reset response (when non-nil).
+	AfterDelete func(ctx context.Context, state Model, diags *diag.Diagnostics)
 	// ValidatePlan runs before expanding Create/Update plans.
 	ValidatePlan func(ctx context.Context, plan Model, diags *diag.Diagnostics)
 	// ModifyPlan allows custom plan modification when wired on the resource.
@@ -38,6 +48,9 @@ type SingletonHooks[Model any] struct {
 // CRUDHooks provides typed Go escape hatches for crudResource without adding
 // single-resource compatibility knobs to openapi/resources.yaml.
 type CRUDHooks[Model any] struct {
+	// WrapClient optionally derives a specialized client for this resource (for
+	// example, a legacy route prefix fallback).
+	WrapClient func(c *logclient.APIClient) *logclient.APIClient
 	// ReadOverride runs before the primary Read call (for example, when an
 	// older self-hosted deployment has already latched into a legacy list
 	// endpoint). When handled is true, the runtime skips the primary Read and
@@ -49,12 +62,29 @@ type CRUDHooks[Model any] struct {
 	//   - found=true, err=nil persists the updated state
 	//   - err!=nil reports the error (subject to projectMissing/WrapError)
 	ReadFallback func(ctx context.Context, c *logclient.APIClient, state *Model, primaryErr error) (handled bool, found bool, err error)
+	// AfterFlatten runs after FlattenCreate, FlattenRead, and FlattenUpdate
+	// succeed (for example, to preserve user-preferred timestamp formatting).
+	AfterFlatten func(ctx context.Context, model *Model, prior Model, diags *diag.Diagnostics)
+	// ImportVerify optionally verifies or resolves a single-ID import against
+	// the remote API (for example, when no list route exists).
+	ImportVerify func(ctx context.Context, c *logclient.APIClient, id string) (string, error)
 	// ValidatePlan runs before expanding Create/Update plans.
 	ValidatePlan func(ctx context.Context, plan Model, diags *diag.Diagnostics)
 	// ModifyPlan allows custom plan modification when wired on the resource.
 	ModifyPlan func(ctx context.Context, c *logclient.APIClient, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse)
 	// WrapError transforms API errors after standard missing-route classification.
 	WrapError func(method, route string, err error) error
+}
+
+type tfConfigKey struct{}
+
+func withTFConfig(ctx context.Context, cfg tfsdk.Config) context.Context {
+	return context.WithValue(ctx, tfConfigKey{}, cfg)
+}
+
+func tfConfigFromContext(ctx context.Context) (tfsdk.Config, bool) {
+	cfg, ok := ctx.Value(tfConfigKey{}).(tfsdk.Config)
+	return cfg, ok
 }
 
 // singletonSpec describes a declarative singleton resource executed by
@@ -108,6 +138,17 @@ func (r *singletonResource[Model, UpdateReq, UpdateResp, ReadResp]) Schema(_ con
 }
 
 func (r *singletonResource[Model, UpdateReq, UpdateResp, ReadResp]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	if r.spec.Hooks.BeforeCreate != nil {
+		var plan Model
+		resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		r.spec.Hooks.BeforeCreate(ctx, r.client, plan, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics, "Create")
 }
 
@@ -165,6 +206,12 @@ func (r *singletonResource[Model, UpdateReq, UpdateResp, ReadResp]) Read(ctx con
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if r.spec.Hooks.AfterRead != nil {
+		r.spec.Hooks.AfterRead(ctx, &state, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -197,6 +244,23 @@ func (r *singletonResource[Model, UpdateReq, UpdateResp, ReadResp]) Delete(ctx c
 		decodeRoute = ""
 	}
 	rawResp, err := r.spec.Update(ctx, r.client, state, resetBody)
+	if r.spec.Hooks.AfterDelete != nil {
+		out, decErr := logclient.DecodeOpenAPIResponse[UpdateResp](ctx, updateMethod, decodeRoute, rawResp, err, updateStatus)
+		if decErr != nil {
+			decErr = r.classifyAndWrap(ctx, state, updateMethod, r.spec.UpdateRoute, decErr)
+			if r.spec.ProjectScoped && (logclient.IsNotFoundError(decErr) || projectMissing(ctx, r.client, r.projectID(state), decErr)) {
+				return
+			}
+			resp.Diagnostics.AddError("Delete "+r.spec.DisplayName+" failed", decErr.Error())
+			return
+		}
+		var after Model
+		r.spec.FlattenUpdate(ctx, out, &after, &resp.Diagnostics)
+		if !resp.Diagnostics.HasError() {
+			r.spec.Hooks.AfterDelete(ctx, after, &resp.Diagnostics)
+		}
+		return
+	}
 	err = logclient.CheckOpenAPIResponse(ctx, updateMethod, decodeRoute, rawResp, err, updateStatus)
 	if err != nil {
 		err = r.classifyAndWrap(ctx, state, updateMethod, r.spec.UpdateRoute, err)
@@ -288,6 +352,12 @@ func (r *singletonResource[Model, UpdateReq, UpdateResp, ReadResp]) apply(ctx co
 	r.spec.FlattenUpdate(ctx, out, &model, diags)
 	if diags.HasError() {
 		return
+	}
+	if r.spec.Hooks.AfterUpdate != nil {
+		r.spec.Hooks.AfterUpdate(ctx, &model, diags)
+		if diags.HasError() {
+			return
+		}
 	}
 	diags.Append(state.Set(ctx, &model)...)
 }
@@ -406,7 +476,15 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	resp.Schema = r.spec.Schema()
 }
 
+func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) apiClient() *logclient.APIClient {
+	if r.spec.Hooks.WrapClient != nil {
+		return r.spec.Hooks.WrapClient(r.client)
+	}
+	return r.client
+}
+
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	ctx = withTFConfig(ctx, req.Config)
 	var plan Model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -434,7 +512,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	if r.spec.ProjectScoped || r.spec.Hooks.WrapError != nil {
 		decodeRoute = ""
 	}
-	rawResp, err := r.spec.Create(ctx, r.client, plan, body)
+	rawResp, err := r.spec.Create(ctx, r.apiClient(), plan, body)
 	out, err := logclient.DecodeOpenAPIResponse[CreateResp](ctx, createMethod, decodeRoute, rawResp, err, createStatuses...)
 	if err != nil {
 		err = r.classifyAndWrap(ctx, plan, createMethod, r.spec.CreateRoute, err)
@@ -446,6 +524,12 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	r.spec.FlattenCreate(ctx, out, &model, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if r.spec.Hooks.AfterFlatten != nil {
+		r.spec.Hooks.AfterFlatten(ctx, &model, plan, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 	// Persist known IDs and create-only secrets before any follow-up GET so a
 	// transient read error never orphans the newly created remote resource.
@@ -494,6 +578,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 }
 
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	ctx = withTFConfig(ctx, req.Config)
 	if r.spec.Update == nil {
 		resp.Diagnostics.AddError("Update not supported",
 			r.spec.DisplayName+" cannot be updated in place; recreate the resource instead.")
@@ -540,7 +625,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	if r.spec.ProjectScoped || r.spec.Hooks.WrapError != nil {
 		decodeRoute = ""
 	}
-	rawResp, err := r.spec.Update(ctx, r.client, plan, state, body)
+	rawResp, err := r.spec.Update(ctx, r.apiClient(), plan, state, body)
 	out, err := logclient.DecodeOpenAPIResponse[UpdateResp](ctx, updateMethod, decodeRoute, rawResp, err, updateStatus)
 	if err != nil {
 		err = r.classifyAndWrap(ctx, state, updateMethod, r.spec.UpdateRoute, err)
@@ -552,6 +637,12 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	r.spec.FlattenUpdate(ctx, out, &model, state, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if r.spec.Hooks.AfterFlatten != nil {
+		r.spec.Hooks.AfterFlatten(ctx, &model, plan, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
 	if resp.Diagnostics.HasError() || !r.spec.FollowUpReadAfterUpdate {
@@ -583,7 +674,7 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	if r.spec.ProjectScoped || r.spec.Hooks.WrapError != nil {
 		decodeRoute = ""
 	}
-	rawResp, err := r.spec.Delete(ctx, r.client, state)
+	rawResp, err := r.spec.Delete(ctx, r.apiClient(), state)
 	err = logclient.CheckOpenAPIResponse(ctx, deleteMethod, decodeRoute, rawResp, err, deleteStatuses...)
 	if err != nil {
 		if logclient.IsNotFoundError(err) {
@@ -705,7 +796,16 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 				strings.ToLower(noun), r.spec.TypeSuffix, exampleRes, exampleID))
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[0])...)
+	id := parts[0]
+	if r.spec.Hooks.ImportVerify != nil {
+		verified, err := r.spec.Hooks.ImportVerify(ctx, r.apiClient(), id)
+		if err != nil {
+			resp.Diagnostics.AddError("Import "+strings.ToLower(noun)+" failed", err.Error())
+			return
+		}
+		id = verified
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -728,12 +828,13 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadResp, ListItem]) readInto(ctx context.Context, state *Model, prior Model, diags *diag.Diagnostics) (bool, error) {
 	readMethod := defaultMethod(r.spec.ReadMethod, http.MethodGet)
 	readStatus := defaultStatusOK(r.spec.ReadStatus)
+	client := r.apiClient()
 	if r.spec.Hooks.ReadOverride != nil {
-		handled, found, ovErr := r.spec.Hooks.ReadOverride(ctx, r.client, state)
+		handled, found, ovErr := r.spec.Hooks.ReadOverride(ctx, client, state)
 		if handled {
 			if ovErr != nil {
 				ovErr = r.classifyAndWrap(ctx, *state, readMethod, r.spec.ReadRoute, ovErr)
-				if logclient.IsNotFoundError(ovErr) || (r.spec.ProjectScoped && projectMissing(ctx, r.client, r.projectID(*state), ovErr)) {
+				if logclient.IsNotFoundError(ovErr) || (r.spec.ProjectScoped && projectMissing(ctx, client, r.projectID(*state), ovErr)) {
 					return false, nil
 				}
 				return true, ovErr
@@ -745,14 +846,14 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 	if r.spec.ProjectScoped || r.spec.Hooks.ReadFallback != nil || r.spec.Hooks.WrapError != nil {
 		decodeRoute = ""
 	}
-	rawResp, err := r.spec.Read(ctx, r.client, *state)
+	rawResp, err := r.spec.Read(ctx, client, *state)
 	out, err := logclient.DecodeOpenAPIResponse[ReadResp](ctx, readMethod, decodeRoute, rawResp, err, readStatus)
 	if err != nil && r.spec.Hooks.ReadFallback != nil {
-		handled, found, fbErr := r.spec.Hooks.ReadFallback(ctx, r.client, state, err)
+		handled, found, fbErr := r.spec.Hooks.ReadFallback(ctx, client, state, err)
 		if handled {
 			if fbErr != nil {
 				fbErr = r.classifyAndWrap(ctx, *state, readMethod, r.spec.ReadRoute, fbErr)
-				if logclient.IsNotFoundError(fbErr) || (r.spec.ProjectScoped && projectMissing(ctx, r.client, r.projectID(*state), fbErr)) {
+				if logclient.IsNotFoundError(fbErr) || (r.spec.ProjectScoped && projectMissing(ctx, client, r.projectID(*state), fbErr)) {
 					return false, nil
 				}
 				return true, fbErr
@@ -765,12 +866,15 @@ func (r *crudResource[Model, CreateReq, CreateResp, UpdateReq, UpdateResp, ReadR
 		if logclient.IsNotFoundError(err) {
 			return false, nil
 		}
-		if r.spec.ProjectScoped && projectMissing(ctx, r.client, r.projectID(*state), err) {
+		if r.spec.ProjectScoped && projectMissing(ctx, client, r.projectID(*state), err) {
 			return false, nil
 		}
 		return true, err
 	}
 	r.spec.FlattenRead(ctx, out, state, prior, diags)
+	if !diags.HasError() && r.spec.Hooks.AfterFlatten != nil {
+		r.spec.Hooks.AfterFlatten(ctx, state, prior, diags)
+	}
 	return true, nil
 }
 

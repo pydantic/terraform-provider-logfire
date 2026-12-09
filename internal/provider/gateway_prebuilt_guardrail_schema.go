@@ -14,8 +14,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
 
-// Schema defines the supported prebuilt guardrail configuration.
-func (r *GatewayPrebuiltGuardrailResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+// gatewayPrebuiltGuardrailSchema defines the supported prebuilt guardrail configuration.
+func gatewayPrebuiltGuardrailSchema() schema.Schema {
 	templateComputed := func(description string) schema.StringAttribute {
 		return schema.StringAttribute{
 			Computed:            true,
@@ -23,7 +23,7 @@ func (r *GatewayPrebuiltGuardrailResource) Schema(ctx context.Context, req resou
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		}
 	}
-	resp.Schema = schema.Schema{
+	return schema.Schema{
 		MarkdownDescription: "Manages the targets of an AI Gateway prebuilt guardrail, which applies a Logfire guardrail template such as a PII detector.\n\n" + gatewayGuardrailBetaNote + "\n\n" +
 			gatewayGuardrailScopesNote + " The organization has one configuration per template. Create adopts a configuration that already exists and replaces its targets. Import accepts the template slug.",
 		Attributes: map[string]schema.Attribute{

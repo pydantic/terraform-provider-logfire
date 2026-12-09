@@ -319,3 +319,333 @@ resources:
         description: Display name of the user that created the token.
       token_prefix:
         description: Prefix of the generated write token.
+
+  - name: group_mappings
+    kind: singleton
+    type_name: GroupMappingsResource
+    model_name: GroupMappingsModel
+    output: internal/provider/group_mappings_resource_gen.go
+    display_name: group mappings
+    description: >-
+      Manages the identity-provider group mapping of a self-hosted Logfire
+      instance. The mapping assigns organization and project roles to the
+      members of identity-provider groups at their next sign-in. The instance
+      has one mapping, so declare this resource once. It conflicts with the
+      Helm value `groupOrganizationMapping`, which overrides the mapping that
+      the API stores. The provider credential must be an API key from the admin
+      organization with the `instance:admin` scope (`organization:admin` is
+      equivalent).
+    singleton_id: instance
+    id_description: Always `instance`.
+    hooks_var: groupMappingsHooks
+    import:
+      example_resource: this
+    read:
+      method: GET
+      path: /v1/instance/group-mappings/
+    update:
+      method: PUT
+      path: /v1/instance/group-mappings/
+    delete:
+      reset:
+        mapping: []
+    attribute_order:
+      - api_mapping_status
+      - mapping
+    attributes:
+      api_mapping_status:
+        go_field: APIMappingStatus
+        description: >-
+          `active` when sign-in uses the stored mapping.
+          `overridden_by_environment` when the Helm value
+          `groupOrganizationMapping` is set, which makes the stored mapping
+          unused.
+      mapping:
+        write_field: group_organization_mapping
+        read_field: group_organization_mapping
+        model_name: groupMappingModel
+        custom_validator: uniqueGroupIDs{}
+        description: >-
+          The complete mapping, in the order that the instance stores it. An
+          empty list stores no mapping.
+        attribute_order:
+          - group_id
+          - organization_roles
+        attributes:
+          group_id:
+            go_field: GroupID
+            validator: non_empty
+            description: The identity-provider group ID. Each group ID appears once.
+          organization_roles:
+            model_name: groupMappingOrganizationRoleModel
+            description: The roles that members of the group get in organizations.
+            attribute_order:
+              - organization
+              - role
+              - project_roles
+            attributes:
+              organization:
+                write_field: organization_name
+                read_field: organization_name
+                validator: non_empty
+                description: The organization name. The organization must exist.
+              role:
+                validator: non_empty
+                description: >-
+                  The built-in or custom organization role name. The API does
+                  not check it, so a wrong name gives no error and sign-in
+                  skips the role.
+              project_roles:
+                model_name: groupMappingProjectRoleModel
+                description: >-
+                  The roles that members of the group get in projects of this
+                  organization. Only listed projects are managed. Omit it or
+                  use an empty list for none.
+                attribute_order:
+                  - project
+                  - role
+                attributes:
+                  project:
+                    write_field: project_name
+                    read_field: project_name
+                    validator: non_empty
+                    description: The project name. The project must exist in the organization.
+                  role:
+                    validator: non_empty
+                    description: >-
+                      The built-in or custom project role name. The API does
+                      not check it, so a wrong name gives no error and sign-in
+                      skips the role.
+
+  - name: schedule
+    kind: crud
+    type_name: ScheduleResource
+    model_name: ScheduleModel
+    output: internal/provider/schedule_resource_gen.go
+    display_name: schedule
+    description: >-
+      Manages an organization-level Logfire delivery schedule. A channel
+      assignment with a `schedule_id` notifies its channel only inside the
+      schedule's windows. Use it in `channel_assignments` on `logfire_alert`
+      and in `alerts.<tier>.channel_assignments` on `logfire_slo`. Deleting a
+      schedule makes the channel assignments that use it notify at all times.
+      The provider credential needs `organization:read_channel` and
+      `organization:write_channel`. The schedules API needs Logfire
+      v2026-09-23.01 or newer.
+    id_param: schedule_id
+    id_description: Schedule ID.
+    hooks_var: scheduleHooks
+    import:
+      noun: schedule
+      example_resource: office_hours
+      example_id: "9f9b2f9e-aaaa-bbbb-cccc-ddddeeeeffff"
+    create:
+      method: POST
+      path: /v1/notification-windows/
+    read:
+      method: GET
+      path: /v1/notification-windows/{schedule_id}/
+    update:
+      method: PUT
+      path: /v1/notification-windows/{schedule_id}/
+    delete:
+      method: DELETE
+      path: /v1/notification-windows/{schedule_id}/
+    omit_attributes:
+      - organization_id
+      - created_at
+      - updated_at
+    attribute_order:
+      - label
+      - timezone
+      - windows
+    attributes:
+      label:
+        validator: non_empty
+        description: Schedule name.
+      timezone:
+        validator: non_empty
+        description: IANA time zone of the windows, for example `Europe/London`.
+      windows:
+        model_name: scheduleWindowModel
+        description: Time windows in which the schedule delivers. At least one.
+        attribute_order:
+          - days
+          - start_time
+          - end_time
+        attributes:
+          days:
+            unique_values: true
+            description: "ISO weekday numbers: `1` is Monday and `7` is Sunday."
+          start_time:
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+            pattern_message: must be a 24-hour time in HH:MM or HH:MM:SS format
+            description: >-
+              Start of the window, as 24-hour `HH:MM` or `HH:MM:SS` in
+              `timezone`. A read keeps your spelling when it denotes the same
+              time, and shows seconds only when they are not zero.
+          end_time:
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+            pattern_message: must be a 24-hour time in HH:MM or HH:MM:SS format
+            description: >-
+              End of the window, as 24-hour `HH:MM` or `HH:MM:SS` in
+              `timezone`. A read keeps your spelling when it denotes the same
+              time, and shows seconds only when they are not zero.
+
+  - name: gateway_optimization_rule
+    kind: crud
+    type_name: GatewayOptimizationRuleResource
+    model_name: GatewayOptimizationRuleModel
+    output: internal/provider/gateway_optimization_rule_resource_gen.go
+    display_name: Gateway optimization rule
+    description: |
+      Manages an AI Gateway optimization rule and the endpoints it applies to.
+
+      ~> **Beta:** this resource is backed by a Logfire API in Beta. Its schema and behavior may change in backwards-incompatible ways before general availability.
+
+      Requires Growth, Enterprise Cloud, or self-hosted and a token with organization:read_gateway and organization:write_gateway scopes (organization:read and organization:write are also accepted). The resource manages user rules and rules installed from the Logfire catalog. On a catalog rule (`source` is `builtin`), only `enabled` and `targets` can change. Keep every other argument equal to the value that Logfire stores. Import accepts the rule UUID or its organization-unique name.
+    id_param: rule_id
+    id_description: Rule UUID.
+    hooks_var: gatewayOptimizationRuleHooks
+    has_modify_plan: true
+    import:
+      noun: Gateway optimization rule
+      example_resource: concise
+      example_id: Concise answers
+    create:
+      method: POST
+      path: /v1/gateway/optimization-rules/
+    read:
+      method: GET
+      path: /v1/gateway/optimization-rules/{rule_id}/
+    update:
+      method: PUT
+      path: /v1/gateway/optimization-rules/{rule_id}/
+    delete:
+      method: DELETE
+      path: /v1/gateway/optimization-rules/{rule_id}/
+    list:
+      method: GET
+      path: /v1/gateway/optimization-rules/
+    list_items_field: rules
+    list_name_query_param: true
+    omit_attributes:
+      - updated_at
+    attribute_order:
+      - name
+      - description
+      - category
+      - instruction
+      - message_role
+      - trigger_pattern
+      - priority
+      - failure_mode
+      - action
+      - enabled
+      - targets
+      - source
+      - template_slug
+      - created_at
+    attributes:
+      name:
+        min_length: 1
+        max_length: 2048
+        description: Organization-unique rule name, at most 2,048 bytes in UTF-8.
+      description:
+        clear_on_null: true
+        description: Rule description.
+      category:
+        description: >-
+          Catalog category of the rule. One of `prompt_hygiene`, `tool_use`,
+          `verbosity`, `quality`, or `style`.
+      instruction:
+        validator: non_empty
+        description: >-
+          Text that a `transform` rule appends to the message that
+          `message_role` selects.
+      message_role:
+        default: system
+        description: >-
+          Message that the instruction is appended to. `system` appends to the
+          system prompt and creates one if the request has none. `user` appends
+          to the final user turn, and the Gateway skips the rule for a request
+          without one. Defaults to `system`.
+      trigger_pattern:
+        validator: non_empty
+        clear_on_null: true
+        description: >-
+          Regular expression that the request must match for the rule to apply.
+          Omit it to apply the rule to every matching request. Logfire checks
+          that the Gateway can run the pattern.
+      priority:
+        default: 100
+        description: >-
+          When targets are equally specific, the Gateway applies rules with a
+          higher priority first. Defaults to 100.
+      failure_mode:
+        default: fail_open
+        description: >-
+          What the Gateway does when it cannot evaluate the rule. `fail_open`
+          skips the rule and serves the request. `fail_closed` refuses the
+          request. Defaults to `fail_open`.
+      action:
+        default: transform
+        description: >-
+          `transform` appends the instruction to the request. `observe` records
+          that the rule matched and leaves the request unchanged. Defaults to
+          `transform`.
+      enabled:
+        default: true
+        description: Whether the Gateway applies the rule. Defaults to `true`.
+      targets:
+        collection_kind: set
+        default: []
+        model_name: GatewayOptimizationTargetModel
+        description: >-
+          Complete set of request selectors that the rule applies to, at most
+          100. A change replaces the whole set. A rule without targets applies
+          to no request. Defaults to an empty set. If an endpoint is deleted,
+          Logfire deletes its targets, and the next plan shows the change.
+        attribute_order:
+          - endpoint_slug
+          - model_pattern
+          - agent_name
+          - system_prompt_pattern
+        attributes:
+          endpoint_slug:
+            min_length: 1
+            max_length: 64
+            pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+            pattern_message: must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens
+            description: >-
+              Slug of a Gateway endpoint in the same organization, for example
+              `logfire_gateway_endpoint.default.slug`.
+          model_pattern:
+            validator: non_empty
+            clear_on_null: true
+            description: >-
+              Model name that the requested model must equal. A `*` matches any
+              run of characters, so `gpt-5*` matches `gpt-5` and `gpt-5-mini`.
+              It is not a regular expression. Omit it to match every model.
+          agent_name:
+            validator: non_empty
+            clear_on_null: true
+            description: >-
+              Agent name that the request must carry. Omit it to match every
+              agent.
+          system_prompt_pattern:
+            validator: non_empty
+            clear_on_null: true
+            description: >-
+              Regular expression that the system prompt must match. Omit it to
+              match every system prompt.
+      source:
+        immutable_computed: true
+        description: >-
+          `user` for a rule created through Terraform, the API, or the editor.
+          `builtin` for a rule installed from the Logfire catalog.
+      template_slug:
+        immutable_computed: true
+        description: Catalog template of a `builtin` rule. Null for a `user` rule.
+      created_at:
+        description: Timestamp when the rule was created.

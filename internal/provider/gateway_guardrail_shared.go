@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -15,7 +14,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -23,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
+	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
 )
 
 // gatewayGuardrailBetaNote follows the first sentence of every guardrail resource description.
@@ -104,26 +103,52 @@ func gatewayGuardrailSampleMessagesAttribute(maxMessages, maxContent int) schema
 	}
 }
 
-func gatewayGuardrailTargetsToAPI(targets []GatewayGuardrailTargetModel) []logclient.GatewayGuardrailTarget {
-	out := make([]logclient.GatewayGuardrailTarget, 0, len(targets))
+func gatewayGuardrailTargetsToOpenAPI(targets []GatewayGuardrailTargetModel, diags *diag.Diagnostics) ([]openapi.GuardrailTargetBinding, bool) {
+	out := make([]openapi.GuardrailTargetBinding, 0, len(targets))
 	for _, target := range targets {
-		scope := logclient.GatewayGuardrailTargetScope{Type: "all"}
-		if !target.EndpointSlug.IsNull() {
-			scope = logclient.GatewayGuardrailTargetScope{Type: "endpoint", EndpointSlug: target.EndpointSlug.ValueString()}
+		var scope openapi.GuardrailTargetBinding_Target
+		var err error
+		if target.EndpointSlug.IsNull() {
+			err = scope.FromGuardrailTargetAll(openapi.GuardrailTargetAll{Type: openapi.GuardrailTargetAllType("all")})
+		} else {
+			err = scope.FromGuardrailTargetEndpoint(openapi.GuardrailTargetEndpoint{
+				Type:         openapi.GuardrailTargetEndpointType("endpoint"),
+				EndpointSlug: target.EndpointSlug.ValueString(),
+			})
 		}
-		out = append(out, logclient.GatewayGuardrailTarget{Target: scope, Action: target.Action.ValueString()})
+		if err != nil {
+			diags.AddError("Encode guardrail targets failed", err.Error())
+			return nil, false
+		}
+		out = append(out, openapi.GuardrailTargetBinding{
+			Target: scope,
+			Action: openapi.GatewayGuardrailAction(target.Action.ValueString()),
+		})
 	}
-	return out
+	return out, true
 }
 
-func gatewayGuardrailTargetsFromAPI(targets []logclient.GatewayGuardrailTarget) []GatewayGuardrailTargetModel {
+func gatewayGuardrailTargetsFromOpenAPI(targets []openapi.GuardrailTargetBinding, diags *diag.Diagnostics) []GatewayGuardrailTargetModel {
 	out := make([]GatewayGuardrailTargetModel, 0, len(targets))
 	for _, target := range targets {
-		slug := types.StringNull()
-		if target.Target.Type == "endpoint" {
-			slug = types.StringValue(target.Target.EndpointSlug)
+		disc, err := target.Target.Discriminator()
+		if err != nil {
+			diags.AddError("Decode guardrail targets failed", err.Error())
+			return out
 		}
-		out = append(out, GatewayGuardrailTargetModel{EndpointSlug: slug, Action: types.StringValue(target.Action)})
+		slug := types.StringNull()
+		if disc == "endpoint" {
+			ep, err := target.Target.AsGuardrailTargetEndpoint()
+			if err != nil {
+				diags.AddError("Decode guardrail targets failed", err.Error())
+				return out
+			}
+			slug = types.StringValue(ep.EndpointSlug)
+		}
+		out = append(out, GatewayGuardrailTargetModel{
+			EndpointSlug: slug,
+			Action:       types.StringValue(string(target.Action)),
+		})
 	}
 	return out
 }
@@ -224,23 +249,4 @@ func gatewayGuardrailSampleTextsFromAPI(ctx context.Context, samples []string, d
 	list, d := types.ListValueFrom(ctx, types.StringType, samples)
 	diags.Append(d...)
 	return list
-}
-
-// importGatewayGuardrailByIDOrName imports by UUID, or looks up the
-// organization-unique name through the list route and imports its UUID.
-func importGatewayGuardrailByIDOrName(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, noun, example string, find func(context.Context, string) (string, error)) {
-	id := strings.TrimSpace(req.ID)
-	if id == "" {
-		resp.Diagnostics.AddError("Missing import ID", "Expected the "+noun+" UUID or its name. Example: "+example)
-		return
-	}
-	if !uuidPattern.MatchString(id) {
-		found, err := find(ctx, id)
-		if err != nil {
-			resp.Diagnostics.AddError("Import "+noun+" failed", err.Error())
-			return
-		}
-		id = found
-	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }

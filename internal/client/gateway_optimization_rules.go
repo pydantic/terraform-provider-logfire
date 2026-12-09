@@ -4,8 +4,10 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -132,4 +134,74 @@ func (c *APIClient) DeleteGatewayOptimizationRule(ctx context.Context, id string
 	return c.execOpenAPI(ctx, func(server string) (*http.Request, error) {
 		return openapi.NewDeleteGatewayOptimizationRuleV1GatewayOptimizationRulesRuleIdDeleteRequest(server, id)
 	})
+}
+
+// WithGatewayPatternRetryPolicy returns a derived client whose PUT requests
+// skip generic 503 retries for Gateway pattern-check-unavailable responses and
+// perform bounded retries on 409 responses carrying a Retry-After header.
+func (c *APIClient) WithGatewayPatternRetryPolicy() *APIClient {
+	derived := *c
+	httpCopy := *c.HTTP
+	base := httpCopy.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	httpCopy.Transport = &gatewayPatternTransport{base: base}
+	derived.HTTP = &httpCopy
+	return &derived
+}
+
+type gatewayPatternTransport struct {
+	base http.RoundTripper
+}
+
+func (t *gatewayPatternTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method != http.MethodPut {
+		return t.base.RoundTrip(req)
+	}
+	var bodyBytes []byte
+	if req.Body != nil {
+		var err error
+		bodyBytes, err = io.ReadAll(req.Body)
+		_ = req.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	for attempt := 1; ; attempt++ {
+		cloned := req.Clone(withRetrySkip(req.Context(), isGatewayPatternCheckResponse))
+		if bodyBytes != nil {
+			cloned.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			cloned.ContentLength = int64(len(bodyBytes))
+		}
+		resp, err := t.base.RoundTrip(cloned)
+		if err != nil || resp.StatusCode != http.StatusConflict || attempt >= replaceBusyAttempts {
+			return resp, err
+		}
+		seconds, ok := parseRetryAfterSeconds(resp)
+		if !ok {
+			return resp, nil
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		var delay time.Duration
+		if seconds >= int64(maxBusyRetryWait/time.Second) {
+			delay = maxBusyRetryWait
+		} else {
+			delay = time.Duration(seconds) * time.Second
+		}
+		select {
+		case <-req.Context().Done():
+			return nil, req.Context().Err()
+		case <-time.After(delay):
+		}
+	}
+}
+
+func parseRetryAfterSeconds(resp *http.Response) (int64, bool) {
+	seconds, err := strconv.ParseInt(strings.TrimSpace(resp.Header.Get("Retry-After")), 10, 64)
+	if err != nil || seconds < 0 {
+		return 0, false
+	}
+	return seconds, true
 }

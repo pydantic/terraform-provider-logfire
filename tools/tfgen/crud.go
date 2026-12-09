@@ -175,6 +175,19 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	available = append(available, bodyKeys...)
 	order := orderedKeys(cfg.Order, cfg.Attributes, available)
 
+	stdlib := []string{`"context"`, `"net/http"`}
+	thirdParty := []string{
+		`"github.com/hashicorp/terraform-plugin-framework/diag"`,
+		`"github.com/hashicorp/terraform-plugin-framework/resource"`,
+		`"github.com/hashicorp/terraform-plugin-framework/resource/schema"`,
+		`"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"`,
+		`"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"`,
+		`"github.com/hashicorp/terraform-plugin-framework/types"`,
+		`logclient "github.com/pydantic/terraform-provider-logfire/internal/client"`,
+		`"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"`,
+	}
+	reg := newStructRegistry(cfg.TypeName, &stdlib, &thirdParty)
+
 	var paramAttrs []attrPlan
 	var bodyAttrs []attrPlan
 	for _, name := range order {
@@ -248,6 +261,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		var (
 			ap           attrPlan
 			primaryFound bool
+			rSub, cSub   *ResolvedSchema
+			uSub, urSub  *ResolvedSchema
 		)
 		ap.Name = name
 		ap.GoField = goField
@@ -275,6 +290,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				ap.HasUpdateWrite = true
 				ap.UpdateSchema = rs
 				ap.UpdateRequired = isRequired(updateReqSchema, writeField) && !rs.Nullable
+				uSub = &ap.UpdateSchema
 				if !primaryFound {
 					ap.Schema = rs
 					primaryFound = true
@@ -289,6 +305,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			ap.HasCreateResp = true
 			ap.CreateRespSchema = rs
 			ap.CreateRespRequired = isRequired(createRespSchema, readField)
+			cSub = &ap.CreateRespSchema
 			if !primaryFound {
 				ap.Schema = rs
 				primaryFound = true
@@ -302,6 +319,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			ap.HasRead = true
 			ap.ReadSchema = rs
 			ap.ReadRequired = isRequired(readRespSchema, readField)
+			rSub = &ap.ReadSchema
 			if !primaryFound {
 				ap.Schema = rs
 				primaryFound = true
@@ -316,6 +334,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				ap.HasUpdateResp = true
 				ap.UpdateRespSchema = rs
 				ap.UpdateRespRequired = isRequired(updateRespSchema, readField)
+				urSub = &ap.UpdateRespSchema
 				if !primaryFound {
 					ap.Schema = rs
 					primaryFound = true
@@ -325,6 +344,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		if !primaryFound {
 			return nil, fmt.Errorf("attribute %q not found in create/read/update schemas", name)
 		}
+
+		applyAttrConfigOverrides(&ap.Schema, ac)
 		if ap.Description == "" {
 			ap.Description = ap.Schema.Description
 		}
@@ -354,6 +375,10 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 				name == "token_prefix" ||
 				name == "created_by_name"
 		}
+
+		if err := populateStructuralPlan(reg, cfg.TypeName, &ap, ac, rSub, cSub, uSub, urSub); err != nil {
+			return nil, err
+		}
 		bodyAttrs = append(bodyAttrs, ap)
 	}
 
@@ -362,18 +387,6 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		paramByName[a.Name] = a
 	}
 	allAttrs := append(append([]attrPlan{}, paramAttrs...), bodyAttrs...)
-
-	stdlib := []string{`"context"`, `"net/http"`}
-	thirdParty := []string{
-		`"github.com/hashicorp/terraform-plugin-framework/diag"`,
-		`"github.com/hashicorp/terraform-plugin-framework/resource"`,
-		`"github.com/hashicorp/terraform-plugin-framework/resource/schema"`,
-		`"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"`,
-		`"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"`,
-		`"github.com/hashicorp/terraform-plugin-framework/types"`,
-		`logclient "github.com/pydantic/terraform-provider-logfire/internal/client"`,
-		`"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"`,
-	}
 
 	hasRequiredBool := false
 	for _, a := range bodyAttrs {
@@ -389,29 +402,8 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	if hasRequiredBool {
 		addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/path"`)
 	}
-
-	hasValidators := false
-	for _, a := range allAttrs {
-		if vs := buildValidators(a); vs != nil {
-			hasValidators = true
-			if vs.ImportPath != "" {
-				addUnique(&thirdParty, fmt.Sprintf("%s %q", vs.ImportAlias, vs.ImportPath))
-			}
-			if vs.NeedsRegexp {
-				addUnique(&stdlib, `"regexp"`)
-			}
-		}
-		if ds, err := buildResourceDefault(a); err != nil {
-			return nil, err
-		} else if ds != nil {
-			addUnique(&thirdParty, fmt.Sprintf("%q", ds.ImportPath))
-		}
-		if a.Immutable || a.UseState {
-			addPlanModifierImport(&thirdParty, a.Schema.Type)
-		}
-	}
-	if hasValidators {
-		addUnique(&thirdParty, `"github.com/hashicorp/terraform-plugin-framework/schema/validator"`)
+	if err := collectStructuralImports(reg, allAttrs); err != nil {
+		return nil, err
 	}
 
 	createHTTP, err := httpMethodConst(cfg.Create.Method)
@@ -446,8 +438,6 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	}
 
 	var b bytes.Buffer
-	writeHeader(&b)
-	writeImports(&b, stdlib, thirdParty)
 
 	fmt.Fprintf(&b, "// %s manages %s.\n", cfg.TypeName, cfg.DisplayName)
 	fmt.Fprintf(&b, "type %s struct{ configured }\n\n", cfg.TypeName)
@@ -460,13 +450,14 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	fmt.Fprintf(&b, "type %s struct {\n", cfg.ModelName)
 	b.WriteString("\tID types.String `tfsdk:\"id\"`\n")
 	for _, a := range allAttrs {
-		tfT, err := tfTypeName(a.Schema.Type)
+		goT, err := attrGoType(a)
 		if err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&b, "\t%s %s `tfsdk:%q`\n", a.GoField, tfT, a.Name)
+		fmt.Fprintf(&b, "\t%s %s `tfsdk:%q`\n", a.GoField, goT, a.Name)
 	}
 	b.WriteString("}\n\n")
+	emitGeneratedModels(&b, reg)
 
 	fmt.Fprintf(&b, "func (r *%s) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {\n", cfg.TypeName)
 	b.WriteString("\tr.runtime().Metadata(ctx, req, resp)\n}\n\n")
@@ -498,39 +489,49 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	// Emit reusable read flattener so typed Go hooks (such as legacy list fallbacks)
 	// can map OpenAPI read DTOs into the generated model without duplicating logic.
 	flattenReadFunc := "flatten" + cfg.TypeName + "Read"
-	fmt.Fprintf(&b, "func %s(_ context.Context, out *openapi.%s, state *%s, prior %s, _ *diag.Diagnostics) {\n",
-		flattenReadFunc, oapiGoName(readRespName), cfg.ModelName, cfg.ModelName)
+	var frBody bytes.Buffer
 	if idExpr, err := crudIDAssignExpr(spec, readRespName, readRespSchema); err != nil {
 		return nil, err
 	} else {
-		fmt.Fprintf(&b, "\tstate.ID = %s\n", idExpr)
+		fmt.Fprintf(&frBody, "\tstate.ID = %s\n", idExpr)
 	}
 	for _, a := range paramAttrs {
 		if a.HasRead {
 			if a.ReadSchema.Type == "string" && !a.ReadSchema.Nullable && a.ReadRequired {
-				fmt.Fprintf(&b, "\tstate.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
+				fmt.Fprintf(&frBody, "\tstate.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
 			} else {
-				expr, err := readAssignExprWithSchema(a.ReadSchema, a.ReadField, a.Name, a.ReadRequired)
+				expr, err := emitFlattenExpr(reg, "out."+oapiGoName(a.ReadField), a, a.ReadSchema, a.ReadRequired)
 				if err != nil {
 					return nil, err
 				}
-				fmt.Fprintf(&b, "\tstate.%s = %s\n", a.GoField, expr)
+				fmt.Fprintf(&frBody, "\tstate.%s = %s\n", a.GoField, expr)
 			}
 		} else {
-			fmt.Fprintf(&b, "\tstate.%s = prior.%s\n", a.GoField, a.GoField)
+			fmt.Fprintf(&frBody, "\tstate.%s = prior.%s\n", a.GoField, a.GoField)
 		}
 	}
 	for _, a := range bodyAttrs {
 		if a.OneTimeSecret || !a.HasRead {
-			fmt.Fprintf(&b, "\tstate.%s = prior.%s\n", a.GoField, a.GoField)
+			fmt.Fprintf(&frBody, "\tstate.%s = prior.%s\n", a.GoField, a.GoField)
 			continue
 		}
-		expr, err := readAssignExprWithSchema(a.ReadSchema, a.ReadField, a.Name, a.ReadRequired)
+		expr, err := emitFlattenExpr(reg, "out."+oapiGoName(a.ReadField), a, a.ReadSchema, a.ReadRequired)
 		if err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&b, "\tstate.%s = %s\n", a.GoField, expr)
+		fmt.Fprintf(&frBody, "\tstate.%s = %s\n", a.GoField, expr)
 	}
+	frCtx := "_ context.Context"
+	if strings.Contains(frBody.String(), "ctx") {
+		frCtx = "ctx context.Context"
+	}
+	frDiags := "_ *diag.Diagnostics"
+	if strings.Contains(frBody.String(), "diags") {
+		frDiags = "diags *diag.Diagnostics"
+	}
+	fmt.Fprintf(&b, "func %s(%s, out *openapi.%s, state *%s, prior %s, %s) {\n",
+		flattenReadFunc, frCtx, oapiGoName(readRespName), cfg.ModelName, cfg.ModelName, frDiags)
+	b.Write(frBody.Bytes())
 	b.WriteString("}\n\n")
 
 	idDesc := cfg.IDDescription
@@ -538,29 +539,32 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		idDesc = cfg.DisplayName + " identifier."
 	}
 
+	var createPrep bytes.Buffer
 	var createFields []string
+	createFail := fmt.Sprintf("openapi.%s{}, false", oapiGoName(createReqName))
 	for _, a := range bodyAttrs {
 		if !a.HasWrite {
 			continue
 		}
-		expr, err := writeFieldExpr("plan", a, false, true)
+		reqd := isRequired(createReqSchema, a.WriteField) && !a.Schema.Nullable
+		clearNulls := shouldClearNulls(a) && a.ClearOnNull != nil && *a.ClearOnNull
+		expr, err := emitExpandField(reg, &createPrep, "\t\t\t\t", "plan", a, a.Schema, reqd, clearNulls, createFail)
 		if err != nil {
 			return nil, err
 		}
 		createFields = append(createFields, fmt.Sprintf("%s: %s", oapiGoName(a.WriteField), expr))
 	}
 
+	var updatePrep bytes.Buffer
 	var updateFields []string
 	if updateOp != nil {
+		updateFail := fmt.Sprintf("openapi.%s{}, false", oapiGoName(updateReqName))
 		for _, a := range bodyAttrs {
 			if !a.HasUpdateWrite {
 				continue
 			}
-			upAttr := a
-			upAttr.Schema = a.UpdateSchema
-			upAttr.Required = a.UpdateRequired
-			clearNulls := shouldClearNulls(upAttr)
-			expr, err := writeFieldExpr("plan", upAttr, clearNulls, true)
+			clearNulls := shouldClearNulls(a)
+			expr, err := emitExpandField(reg, &updatePrep, "\t\t\t\t", "plan", a, a.UpdateSchema, a.UpdateRequired, clearNulls, updateFail)
 			if err != nil {
 				return nil, err
 			}
@@ -669,38 +673,17 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	b.WriteString("\t\t\t\t\t\t\tPlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},\n")
 	b.WriteString("\t\t\t\t\t\t},\n")
 	for _, a := range allAttrs {
-		attrT, err := schemaAttrType(a.Schema.Type)
-		if err != nil {
+		if err := emitResourceSchemaAttr(&b, reg, "\t\t\t\t\t\t", a); err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(&b, "\t\t\t\t\t\t%q: %s{\n", a.Name, attrT)
-		if a.Required {
-			b.WriteString("\t\t\t\t\t\t\tRequired: true,\n")
-		}
-		if a.Optional {
-			b.WriteString("\t\t\t\t\t\t\tOptional: true,\n")
-		}
-		if a.Computed {
-			b.WriteString("\t\t\t\t\t\t\tComputed: true,\n")
-		}
-		if a.Sensitive {
-			b.WriteString("\t\t\t\t\t\t\tSensitive: true,\n")
-		}
-		fmt.Fprintf(&b, "\t\t\t\t\t\t\tMarkdownDescription: %q,\n", a.Description)
-		if ds, err := buildResourceDefault(a); err != nil {
-			return nil, err
-		} else if ds != nil {
-			fmt.Fprintf(&b, "\t\t\t\t\t\t\tDefault: %s,\n", ds.Expr)
-		}
-		if vs := buildValidators(a); vs != nil {
-			fmt.Fprintf(&b, "\t\t\t\t\t\t\tValidators: %s{%s},\n", vs.Iface, strings.Join(vs.Exprs, ", "))
-		}
-		emitPlanModifiers(&b, a.Schema.Type, a.Immutable, a.UseState)
-		b.WriteString("\t\t\t\t\t\t},\n")
 	}
 	b.WriteString("\t\t\t\t\t},\n\t\t\t\t}\n\t\t\t},\n")
 
-	fmt.Fprintf(&b, "\t\t\tExpandCreate: func(_ context.Context, plan %s, diags *diag.Diagnostics) (openapi.%s, bool) {\n", cfg.ModelName, oapiGoName(createReqName))
+	ecCtx := "_ context.Context"
+	if strings.Contains(createPrep.String(), "ctx") {
+		ecCtx = "ctx context.Context"
+	}
+	fmt.Fprintf(&b, "\t\t\tExpandCreate: func(%s, plan %s, diags *diag.Diagnostics) (openapi.%s, bool) {\n", ecCtx, cfg.ModelName, oapiGoName(createReqName))
 	var createBoolAttrs []attrPlan
 	for _, a := range bodyAttrs {
 		if a.HasWrite {
@@ -708,6 +691,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		}
 	}
 	emitRequiredBoolGuardsReturn(&b, "plan", "diags", oapiGoName(createReqName), createBoolAttrs)
+	b.Write(createPrep.Bytes())
 	if len(createFields) == 0 {
 		fmt.Fprintf(&b, "\t\t\t\treturn openapi.%s{}, true\n\t\t\t},\n", oapiGoName(createReqName))
 	} else {
@@ -720,34 +704,44 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	b.Write(createPathBuf.Bytes())
 	fmt.Fprintf(&b, "\t\t\t\treturn c.OpenAPI().%s(%s)\n\t\t\t},\n", oapiGoName(createOp.OperationID), strings.Join(createArgs, ", "))
 
-	fmt.Fprintf(&b, "\t\t\tFlattenCreate: func(_ context.Context, out *openapi.%s, model *%s, prior %s, _ *diag.Diagnostics) {\n",
-		oapiGoName(createRespName), cfg.ModelName, cfg.ModelName)
+	var fcBody bytes.Buffer
 	if idExpr, err := crudIDAssignExpr(spec, createRespName, createRespSchema); err != nil {
 		return nil, err
 	} else {
-		fmt.Fprintf(&b, "\t\t\t\tmodel.ID = %s\n", idExpr)
+		fmt.Fprintf(&fcBody, "\t\t\t\tmodel.ID = %s\n", idExpr)
 	}
 	for _, a := range paramAttrs {
 		if a.HasCreateResp && a.CreateRespSchema.Type == "string" && !a.CreateRespSchema.Nullable && a.CreateRespRequired {
-			fmt.Fprintf(&b, "\t\t\t\tmodel.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
+			fmt.Fprintf(&fcBody, "\t\t\t\tmodel.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
 		}
 	}
 	for _, a := range bodyAttrs {
 		switch {
 		case a.HasCreateResp:
-			expr, err := readAssignExprWithSchema(a.CreateRespSchema, a.ReadField, a.Name, a.CreateRespRequired)
+			expr, err := emitFlattenExpr(reg, "out."+oapiGoName(a.ReadField), a, a.CreateRespSchema, a.CreateRespRequired)
 			if err != nil {
 				return nil, err
 			}
-			fmt.Fprintf(&b, "\t\t\t\tmodel.%s = %s\n", a.GoField, expr)
+			fmt.Fprintf(&fcBody, "\t\t\t\tmodel.%s = %s\n", a.GoField, expr)
 		case a.Computed && !a.HasWrite && !a.HasUpdateWrite:
-			nullExpr, err := nullValueExpr(a.Schema.Type)
+			nullExpr, err := nullValueExprForAttr(a)
 			if err != nil {
 				return nil, err
 			}
-			fmt.Fprintf(&b, "\t\t\t\tmodel.%s = %s\n", a.GoField, nullExpr)
+			fmt.Fprintf(&fcBody, "\t\t\t\tmodel.%s = %s\n", a.GoField, nullExpr)
 		}
 	}
+	fcCtx := "_ context.Context"
+	if strings.Contains(fcBody.String(), "ctx") {
+		fcCtx = "ctx context.Context"
+	}
+	fcDiags := "_ *diag.Diagnostics"
+	if strings.Contains(fcBody.String(), "diags") {
+		fcDiags = "diags *diag.Diagnostics"
+	}
+	fmt.Fprintf(&b, "\t\t\tFlattenCreate: func(%s, out *openapi.%s, model *%s, prior %s, %s) {\n",
+		fcCtx, oapiGoName(createRespName), cfg.ModelName, cfg.ModelName, fcDiags)
+	b.Write(fcBody.Bytes())
 	b.WriteString("\t\t\t},\n")
 
 	fmt.Fprintf(&b, "\t\t\tRead: func(ctx context.Context, c *logclient.APIClient, state %s) (*http.Response, error) {\n", cfg.ModelName)
@@ -757,8 +751,12 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 	fmt.Fprintf(&b, "\t\t\tFlattenRead: %s,\n", flattenReadFunc)
 
 	if updateOp != nil {
-		fmt.Fprintf(&b, "\t\t\tExpandUpdate: func(_ context.Context, plan, _ %s, diags *diag.Diagnostics) (openapi.%s, bool) {\n",
-			cfg.ModelName, oapiGoName(updateReqName))
+		euCtx := "_ context.Context"
+		if strings.Contains(updatePrep.String(), "ctx") {
+			euCtx = "ctx context.Context"
+		}
+		fmt.Fprintf(&b, "\t\t\tExpandUpdate: func(%s, plan, _ %s, diags *diag.Diagnostics) (openapi.%s, bool) {\n",
+			euCtx, cfg.ModelName, oapiGoName(updateReqName))
 		var updateBoolAttrs []attrPlan
 		for _, a := range bodyAttrs {
 			if a.HasUpdateWrite {
@@ -769,6 +767,7 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			}
 		}
 		emitRequiredBoolGuardsReturn(&b, "plan", "diags", oapiGoName(updateReqName), updateBoolAttrs)
+		b.Write(updatePrep.Bytes())
 		if len(updateFields) == 0 {
 			fmt.Fprintf(&b, "\t\t\t\treturn openapi.%s{}, true\n\t\t\t},\n", oapiGoName(updateReqName))
 		} else {
@@ -781,38 +780,48 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		b.Write(updatePathBuf.Bytes())
 		fmt.Fprintf(&b, "\t\t\t\treturn c.OpenAPI().%s(%s)\n\t\t\t},\n", oapiGoName(updateOp.OperationID), strings.Join(updateArgs, ", "))
 
-		fmt.Fprintf(&b, "\t\t\tFlattenUpdate: func(_ context.Context, out *openapi.%s, model *%s, prior %s, _ *diag.Diagnostics) {\n",
-			oapiGoName(updateRespName), cfg.ModelName, cfg.ModelName)
+		var fuBody bytes.Buffer
 		if _, ok := updateRespSchema.Properties["id"]; ok {
 			idExpr, err := crudIDAssignExpr(spec, updateRespName, updateRespSchema)
 			if err != nil {
 				return nil, err
 			}
-			fmt.Fprintf(&b, "\t\t\t\tmodel.ID = %s\n", idExpr)
+			fmt.Fprintf(&fuBody, "\t\t\t\tmodel.ID = %s\n", idExpr)
 		} else {
-			b.WriteString("\t\t\t\tmodel.ID = prior.ID\n")
+			fuBody.WriteString("\t\t\t\tmodel.ID = prior.ID\n")
 		}
 		for _, a := range paramAttrs {
 			if a.HasUpdateResp && a.UpdateRespSchema.Type == "string" && !a.UpdateRespSchema.Nullable && a.UpdateRespRequired {
-				fmt.Fprintf(&b, "\t\t\t\tmodel.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
+				fmt.Fprintf(&fuBody, "\t\t\t\tmodel.%s = stringOr(out.%s, prior.%s)\n", a.GoField, oapiGoName(a.ReadField), a.GoField)
 			} else {
-				fmt.Fprintf(&b, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
+				fmt.Fprintf(&fuBody, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
 			}
 		}
 		for _, a := range bodyAttrs {
 			switch {
 			case a.OneTimeSecret:
-				fmt.Fprintf(&b, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
+				fmt.Fprintf(&fuBody, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
 			case a.HasUpdateResp:
-				expr, err := readAssignExprWithSchema(a.UpdateRespSchema, a.ReadField, a.Name, a.UpdateRespRequired)
+				expr, err := emitFlattenExpr(reg, "out."+oapiGoName(a.ReadField), a, a.UpdateRespSchema, a.UpdateRespRequired)
 				if err != nil {
 					return nil, err
 				}
-				fmt.Fprintf(&b, "\t\t\t\tmodel.%s = %s\n", a.GoField, expr)
+				fmt.Fprintf(&fuBody, "\t\t\t\tmodel.%s = %s\n", a.GoField, expr)
 			case a.Computed && !a.HasWrite && !a.HasUpdateWrite:
-				fmt.Fprintf(&b, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
+				fmt.Fprintf(&fuBody, "\t\t\t\tmodel.%s = prior.%s\n", a.GoField, a.GoField)
 			}
 		}
+		fuCtx := "_ context.Context"
+		if strings.Contains(fuBody.String(), "ctx") {
+			fuCtx = "ctx context.Context"
+		}
+		fuDiags := "_ *diag.Diagnostics"
+		if strings.Contains(fuBody.String(), "diags") {
+			fuDiags = "diags *diag.Diagnostics"
+		}
+		fmt.Fprintf(&b, "\t\t\tFlattenUpdate: func(%s, out *openapi.%s, model *%s, prior %s, %s) {\n",
+			fuCtx, oapiGoName(updateRespName), cfg.ModelName, cfg.ModelName, fuDiags)
+		b.Write(fuBody.Bytes())
 		b.WriteString("\t\t\t},\n")
 	}
 
@@ -825,18 +834,31 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 		if err != nil {
 			return nil, err
 		}
+		listMethodName := oapiGoName(listOp.OperationID)
 		listCallArgs := []string{"ctx"}
 		if cfg.ProjectScoped {
 			listCallArgs = append(listCallArgs, "projectID")
 		}
 		if listHasQuery {
-			listCallArgs = append(listCallArgs, "nil")
+			if cfg.ListNameQueryParam && !cfg.ProjectScoped {
+				listCallArgs = append(listCallArgs, "params")
+			} else {
+				listCallArgs = append(listCallArgs, "nil")
+			}
 		}
-		fmt.Fprintf(&b, "\t\t\tList: func(ctx context.Context, c *logclient.APIClient, projectID string) ([]%s, error) {\n", listItemType)
+		paramName := "projectID"
 		if !cfg.ProjectScoped {
-			b.WriteString("\t\t\t\t_ = projectID\n")
+			paramName = "name"
 		}
-		fmt.Fprintf(&b, "\t\t\t\trawResp, err := c.OpenAPI().%s(%s)\n", oapiGoName(listOp.OperationID), strings.Join(listCallArgs, ", "))
+		fmt.Fprintf(&b, "\t\t\tList: func(ctx context.Context, c *logclient.APIClient, %s string) ([]%s, error) {\n", paramName, listItemType)
+		if !cfg.ProjectScoped && (!listHasQuery || !cfg.ListNameQueryParam) {
+			b.WriteString("\t\t\t\t_ = name\n")
+		}
+		if listHasQuery && cfg.ListNameQueryParam && !cfg.ProjectScoped {
+			b.WriteString("\t\t\t\tlimit := int64(1)\n")
+			fmt.Fprintf(&b, "\t\t\t\tparams := &openapi.%sParams{Name: &name, Limit: &limit}\n", listMethodName)
+		}
+		fmt.Fprintf(&b, "\t\t\t\trawResp, err := c.OpenAPI().%s(%s)\n", listMethodName, strings.Join(listCallArgs, ", "))
 		if listWrapperName != "" {
 			fmt.Fprintf(&b, "\t\t\t\tout, err := logclient.DecodeOpenAPIResponse[openapi.%s](ctx, %s, %q, rawResp, err, %d)\n",
 				oapiGoName(listWrapperName), listHTTP, "/api"+cfg.List.Path, listStatus)
@@ -856,9 +878,15 @@ func generateCRUDResource(spec *OpenAPISpec, cfg ResourceConfig) ([]byte, error)
 			listItemType, oapiGoName(nameField))
 	}
 
-	b.WriteString("\t\t},\n\t}\n}\n")
+	b.WriteString("\t\t},\n\t}\n}\n\n")
+	emitGeneratedHelpers(&b, reg)
 
-	return formatGoFile(b.Bytes())
+	var out bytes.Buffer
+	writeHeader(&out)
+	writeImports(&out, stdlib, thirdParty)
+	out.Write(b.Bytes())
+
+	return formatGoFile(out.Bytes())
 }
 
 func resolveCRUDIDParam(explicit string, createOp, readOp *Operation) (string, error) {

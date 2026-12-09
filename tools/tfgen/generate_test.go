@@ -544,3 +544,200 @@ func TestGenerateMutableCRUDResourceWithListAndSecret(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateStructuralNestedUnionAndJSONMappers(t *testing.T) {
+	t.Parallel()
+	spec := &OpenAPISpec{}
+	spec.Paths = map[string]map[string]Operation{
+		"/v1/projects/{project_id}/rules/": {
+			"post": {
+				OperationID: "create_rule_v1_projects__project_id__rules__post",
+				Parameters:  []Parameter{{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+				RequestBody: &RequestBody{
+					Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RuleCreate"}}},
+				},
+				Responses: map[string]Response{
+					"201": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RuleRead"}}}},
+				},
+			},
+			"get": {
+				OperationID: "list_rules_v1_projects__project_id__rules__get",
+				Parameters:  []Parameter{{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}}},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RulesPage"}}}},
+				},
+			},
+		},
+		"/v1/projects/{project_id}/rules/{rule_id}/": {
+			"get": {
+				OperationID: "get_rule_v1_projects__project_id__rules__rule_id___get",
+				Parameters: []Parameter{
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "rule_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RuleRead"}}}},
+				},
+			},
+			"patch": {
+				OperationID: "patch_rule_v1_projects__project_id__rules__rule_id___patch",
+				Parameters: []Parameter{
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "rule_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				RequestBody: &RequestBody{
+					Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RulePatch"}}},
+				},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/RuleRead"}}}},
+				},
+			},
+			"delete": {
+				OperationID: "delete_rule_v1_projects__project_id__rules__rule_id___delete",
+				Parameters: []Parameter{
+					{Name: "project_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+					{Name: "rule_id", In: "path", Required: true, Schema: Schema{Type: "string"}},
+				},
+				Responses: map[string]Response{"204": {}},
+			},
+		},
+	}
+	spec.Components.Schemas = map[string]Schema{
+		"ValueEquals": {
+			Type:     "object",
+			Required: []string{"kind", "key", "value"},
+			Properties: map[string]Schema{
+				"kind":  {Type: "string", Const: "value_equals"},
+				"key":   {Type: "string"},
+				"value": {Type: "string"},
+			},
+		},
+		"KeyIsPresent": {
+			Type:     "object",
+			Required: []string{"kind", "key"},
+			Properties: map[string]Schema{
+				"kind": {Type: "string", Const: "key_is_present"},
+				"key":  {Type: "string"},
+			},
+		},
+		"RuleCondition": {
+			OneOf: []Schema{
+				{Ref: "#/components/schemas/ValueEquals"},
+				{Ref: "#/components/schemas/KeyIsPresent"},
+			},
+			Discriminator: &Discriminator{
+				PropertyName: "kind",
+				Mapping: map[string]string{
+					"value_equals":   "#/components/schemas/ValueEquals",
+					"key_is_present": "#/components/schemas/KeyIsPresent",
+				},
+			},
+		},
+		"Rollout": {
+			Type:     "object",
+			Required: []string{"labels", "latest_weight"},
+			Properties: map[string]Schema{
+				"labels":        {Type: "object", AdditionalProperties: map[string]any{"type": "number"}},
+				"latest_weight": {Type: "number"},
+			},
+		},
+		"Override": {
+			Type:     "object",
+			Required: []string{"conditions", "rollout"},
+			Properties: map[string]Schema{
+				"name":       {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"conditions": {Type: "array", Items: &Schema{Ref: "#/components/schemas/RuleCondition"}},
+				"rollout":    {Ref: "#/components/schemas/Rollout"},
+			},
+		},
+		"RuleCreate": {
+			Type:     "object",
+			Required: []string{"name"},
+			Properties: map[string]Schema{
+				"name":        {Type: "string"},
+				"json_schema": {AnyOf: []Schema{{Type: "object", AdditionalProperties: true}, {Type: "null"}}},
+				"aliases":     {AnyOf: []Schema{{Type: "array", Items: &Schema{Type: "string"}}, {Type: "null"}}},
+				"rollout":     {Ref: "#/components/schemas/Rollout"},
+				"overrides":   {Type: "array", Default: []any{}, Items: &Schema{Ref: "#/components/schemas/Override"}},
+			},
+		},
+		"RulePatch": {
+			Type: "object",
+			Properties: map[string]Schema{
+				"name":        {AnyOf: []Schema{{Type: "string"}, {Type: "null"}}},
+				"json_schema": {AnyOf: []Schema{{Type: "object", AdditionalProperties: true}, {Type: "null"}}},
+				"aliases":     {AnyOf: []Schema{{Type: "array", Items: &Schema{Type: "string"}}, {Type: "null"}}},
+				"rollout":     {Ref: "#/components/schemas/Rollout"},
+				"overrides":   {Type: "array", Items: &Schema{Ref: "#/components/schemas/Override"}},
+			},
+		},
+		"RuleRead": {
+			Type:     "object",
+			Required: []string{"id", "project_id", "name", "json_schema", "aliases", "rollout", "overrides"},
+			Properties: map[string]Schema{
+				"id":          {Type: "string"},
+				"project_id":  {Type: "string"},
+				"name":        {Type: "string"},
+				"json_schema": {AnyOf: []Schema{{Type: "object", AdditionalProperties: true}, {Type: "null"}}},
+				"aliases":     {AnyOf: []Schema{{Type: "array", Items: &Schema{Type: "string"}}, {Type: "null"}}},
+				"rollout":     {Ref: "#/components/schemas/Rollout"},
+				"overrides":   {Type: "array", Items: &Schema{Ref: "#/components/schemas/Override"}},
+			},
+		},
+		"RulesPage": {
+			Type:     "object",
+			Required: []string{"rules"},
+			Properties: map[string]Schema{
+				"rules": {Type: "array", Items: &Schema{Ref: "#/components/schemas/RuleRead"}},
+			},
+		},
+	}
+
+	cfg := ResourceConfig{
+		Name:           "rule",
+		Kind:           "crud",
+		TypeName:       "RuleResource",
+		ModelName:      "RuleModel",
+		Output:         "internal/provider/rule_resource_gen.go",
+		DisplayName:    "Rule",
+		ProjectScoped:  true,
+		Create:         &OperationRef{Method: "POST", Path: "/v1/projects/{project_id}/rules/"},
+		Read:           OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/rules/{rule_id}/"},
+		Update:         &OperationRef{Method: "PATCH", Path: "/v1/projects/{project_id}/rules/{rule_id}/"},
+		Delete:         &DeleteConfig{Method: "DELETE", Path: "/v1/projects/{project_id}/rules/{rule_id}/"},
+		List:           &OperationRef{Method: "GET", Path: "/v1/projects/{project_id}/rules/"},
+		ListItemsField: "rules",
+	}
+
+	src, err := generateCRUDResource(spec, cfg)
+	if err != nil {
+		t.Fatalf("generateCRUDResource(structural): %v", err)
+	}
+	fset := token.NewFileSet()
+	if _, err := parser.ParseFile(fset, cfg.Output, src, parser.AllErrors); err != nil {
+		t.Fatalf("generated structural CRUD resource failed Go parse: %v\n%s", err, string(src))
+	}
+	text := string(src)
+	for _, want := range []string{
+		"jsontypes.Normalized",
+		"jsontypes.NormalizedType{}",
+		"optionalNullableJSONObject(plan.JsonSchema",
+		"clearedNullableJSONObject(plan.JsonSchema",
+		"flattenNullableJSONObject(out.JsonSchema",
+		"schema.MapAttribute",
+		"expandScalarMap[float64]",
+		"flattenScalarMap(ctx, types.Float64Type",
+		"objectvalidator.ExactlyOneOf(",
+		"FromValueEquals(openapi.ValueEquals{",
+		"FromKeyIsPresent(openapi.KeyIsPresent{",
+		"in.Discriminator()",
+		"in.AsValueEquals()",
+		"in.AsKeyIsPresent()",
+		"listdefault.StaticValue(types.ListValueMust(",
+		"out.Rules, nil",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("generated structural CRUD resource missing %q:\n%s", want, text)
+		}
+	}
+}

@@ -56,51 +56,84 @@ type MediaType struct {
 	Schema Schema `json:"schema"`
 }
 
+// Discriminator represents an OpenAPI 3.1 discriminator object.
+type Discriminator struct {
+	PropertyName string            `json:"propertyName"`
+	Mapping      map[string]string `json:"mapping"`
+}
+
 // Schema represents a JSON Schema / OpenAPI 3.1 schema object.
 type Schema struct {
-	Ref              string            `json:"$ref"`
-	Type             any               `json:"type"`
-	Format           string            `json:"format"`
-	Title            string            `json:"title"`
-	Description      string            `json:"description"`
-	Default          any               `json:"default"`
-	WriteOnly        bool              `json:"writeOnly"`
-	ReadOnly         bool              `json:"readOnly"`
-	Const            any               `json:"const"`
-	Enum             []any             `json:"enum"`
-	MinLength        *int              `json:"minLength"`
-	MaxLength        *int              `json:"maxLength"`
-	Minimum          *float64          `json:"minimum"`
-	Maximum          *float64          `json:"maximum"`
-	ExclusiveMinimum *float64          `json:"exclusiveMinimum"`
-	ExclusiveMaximum *float64          `json:"exclusiveMaximum"`
-	Pattern          string            `json:"pattern"`
-	Properties       map[string]Schema `json:"properties"`
-	Required         []string          `json:"required"`
-	AnyOf            []Schema          `json:"anyOf"`
-	Items            *Schema           `json:"items"`
+	Ref                  string            `json:"$ref"`
+	Type                 any               `json:"type"`
+	Format               string            `json:"format"`
+	Title                string            `json:"title"`
+	Description          string            `json:"description"`
+	Default              any               `json:"default"`
+	WriteOnly            bool              `json:"writeOnly"`
+	ReadOnly             bool              `json:"readOnly"`
+	Const                any               `json:"const"`
+	Enum                 []any             `json:"enum"`
+	MinLength            *int              `json:"minLength"`
+	MaxLength            *int              `json:"maxLength"`
+	Minimum              *float64          `json:"minimum"`
+	Maximum              *float64          `json:"maximum"`
+	ExclusiveMinimum     *float64          `json:"exclusiveMinimum"`
+	ExclusiveMaximum     *float64          `json:"exclusiveMaximum"`
+	Pattern              string            `json:"pattern"`
+	MinItems             *int              `json:"minItems"`
+	MaxItems             *int              `json:"maxItems"`
+	UniqueItems          bool              `json:"uniqueItems"`
+	Properties           map[string]Schema `json:"properties"`
+	Required             []string          `json:"required"`
+	AdditionalProperties any               `json:"additionalProperties"`
+	AnyOf                []Schema          `json:"anyOf"`
+	OneOf                []Schema          `json:"oneOf"`
+	Discriminator        *Discriminator    `json:"discriminator"`
+	Items                *Schema           `json:"items"`
+}
+
+// UnionVariant represents one branch of an OpenAPI discriminated union.
+type UnionVariant struct {
+	Key        string
+	RefName    string
+	ConstField string
+	Schema     ResolvedSchema
 }
 
 // ResolvedSchema is an OpenAPI 3.1 schema unwrapped from $ref and anyOf-with-null.
 type ResolvedSchema struct {
-	Type             string
-	Format           string
-	Nullable         bool
-	WriteOnly        bool
-	ReadOnly         bool
-	RefName          string
-	InlineEnumGoType string
-	Enum             []string
-	Default          any
-	HasDefault       bool
-	MinLength        *int
-	MaxLength        *int
-	Minimum          *float64
-	Maximum          *float64
-	ExclusiveMinimum *float64
-	ExclusiveMaximum *float64
-	Pattern          string
-	Description      string
+	// Kind is one of: "scalar", "scalar_list", "scalar_map", "object",
+	// "object_list", "discriminated_union", "json".
+	Kind              string
+	Type              string
+	Format            string
+	Nullable          bool
+	WriteOnly         bool
+	ReadOnly          bool
+	RefName           string
+	InlineEnumGoType  string
+	Enum              []string
+	Default           any
+	HasDefault        bool
+	MinLength         *int
+	MaxLength         *int
+	Minimum           *float64
+	Maximum           *float64
+	ExclusiveMinimum  *float64
+	ExclusiveMaximum  *float64
+	Pattern           string
+	MinItems          *int
+	MaxItems          *int
+	UniqueItems       bool
+	Description       string
+	Items             *ResolvedSchema
+	MapValue          *ResolvedSchema
+	ObjectProps       map[string]ResolvedSchema
+	ObjectRequired    []string
+	ObjectPropOrder   []string
+	DiscriminatorProp string
+	UnionVariants     []UnionVariant
 }
 
 func loadOpenAPISpec(path string) (*OpenAPISpec, error) {
@@ -241,6 +274,15 @@ func mergeOuterConstraints(inner *ResolvedSchema, outer ResolvedSchema) {
 	if outer.Pattern != "" {
 		inner.Pattern = outer.Pattern
 	}
+	if outer.MinItems != nil {
+		inner.MinItems = outer.MinItems
+	}
+	if outer.MaxItems != nil {
+		inner.MaxItems = outer.MaxItems
+	}
+	if outer.UniqueItems {
+		inner.UniqueItems = true
+	}
 }
 
 func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (ResolvedSchema, error) {
@@ -257,7 +299,86 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 		ExclusiveMinimum: sc.ExclusiveMinimum,
 		ExclusiveMaximum: sc.ExclusiveMaximum,
 		Pattern:          sc.Pattern,
+		MinItems:         sc.MinItems,
+		MaxItems:         sc.MaxItems,
+		UniqueItems:      sc.UniqueItems,
 		Format:           sc.Format,
+	}
+
+	// Discriminated union via oneOf (or anyOf) + discriminator.
+	unionBranches := sc.OneOf
+	if len(unionBranches) == 0 && sc.Discriminator != nil {
+		unionBranches = sc.AnyOf
+	}
+	if sc.Discriminator != nil && len(unionBranches) > 0 {
+		var nonNull []Schema
+		for _, branch := range unionBranches {
+			if schemaTypeString(branch.Type) == "null" {
+				out.Nullable = true
+			} else {
+				nonNull = append(nonNull, branch)
+			}
+		}
+		out.Kind = "discriminated_union"
+		out.Type = "object"
+		out.DiscriminatorProp = sc.Discriminator.PropertyName
+		if len(sc.Discriminator.Mapping) > 0 {
+			keys := make([]string, 0, len(sc.Discriminator.Mapping))
+			for k := range sc.Discriminator.Mapping {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			for _, k := range keys {
+				ref := sc.Discriminator.Mapping[k]
+				refName, target, err := s.lookupSchema(ref)
+				if err != nil {
+					return ResolvedSchema{}, err
+				}
+				resolved, err := s.resolveSchemaVisited(*target, visited)
+				if err != nil {
+					return ResolvedSchema{}, err
+				}
+				resolved.RefName = refName
+				out.UnionVariants = append(out.UnionVariants, UnionVariant{
+					Key:        k,
+					RefName:    refName,
+					ConstField: sc.Discriminator.PropertyName,
+					Schema:     resolved,
+				})
+			}
+		} else {
+			for _, branch := range nonNull {
+				if branch.Ref == "" {
+					continue
+				}
+				refName, target, err := s.lookupSchema(branch.Ref)
+				if err != nil {
+					return ResolvedSchema{}, err
+				}
+				resolved, err := s.resolveSchemaVisited(*target, visited)
+				if err != nil {
+					return ResolvedSchema{}, err
+				}
+				resolved.RefName = refName
+				key := refName
+				if prop, ok := target.Properties[sc.Discriminator.PropertyName]; ok {
+					if str, ok := prop.Const.(string); ok {
+						key = str
+					} else if len(prop.Enum) == 1 {
+						if str, ok := prop.Enum[0].(string); ok {
+							key = str
+						}
+					}
+				}
+				out.UnionVariants = append(out.UnionVariants, UnionVariant{
+					Key:        key,
+					RefName:    refName,
+					ConstField: sc.Discriminator.PropertyName,
+					Schema:     resolved,
+				})
+			}
+		}
+		return out, nil
 	}
 
 	// OpenAPI 3.1 nullable pattern: anyOf: [<inner>, {"type": "null"}]
@@ -328,6 +449,68 @@ func (s *OpenAPISpec) resolveSchemaVisited(sc Schema, visited map[string]bool) (
 		if out.Type == "" {
 			out.Type = "string"
 		}
+	}
+
+	switch out.Type {
+	case "array":
+		if sc.Items != nil {
+			itemResolved, err := s.resolveSchemaVisited(*sc.Items, visited)
+			if err != nil {
+				return ResolvedSchema{}, err
+			}
+			out.Items = &itemResolved
+			switch itemResolved.Kind {
+			case "scalar":
+				out.Kind = "scalar_list"
+			case "object", "discriminated_union":
+				out.Kind = "object_list"
+			default:
+				out.Kind = "scalar_list"
+			}
+		}
+	case "object":
+		if len(sc.Properties) > 0 {
+			out.Kind = "object"
+			out.ObjectProps = make(map[string]ResolvedSchema, len(sc.Properties))
+			out.ObjectRequired = append([]string(nil), sc.Required...)
+			keys := make([]string, 0, len(sc.Properties))
+			for k := range sc.Properties {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			out.ObjectPropOrder = keys
+			for _, k := range keys {
+				propResolved, err := s.resolveSchemaVisited(sc.Properties[k], visited)
+				if err != nil {
+					return ResolvedSchema{}, fmt.Errorf("property %q: %w", k, err)
+				}
+				out.ObjectProps[k] = propResolved
+			}
+		} else if apMap, ok := sc.AdditionalProperties.(map[string]any); ok && len(apMap) > 0 {
+			raw, err := json.Marshal(apMap)
+			if err != nil {
+				return ResolvedSchema{}, err
+			}
+			var valSchema Schema
+			if err := json.Unmarshal(raw, &valSchema); err != nil {
+				return ResolvedSchema{}, err
+			}
+			valResolved, err := s.resolveSchemaVisited(valSchema, visited)
+			if err != nil {
+				return ResolvedSchema{}, err
+			}
+			if valResolved.Kind == "scalar" {
+				out.Kind = "scalar_map"
+				out.MapValue = &valResolved
+			} else {
+				out.Kind = "json"
+			}
+		} else {
+			// Free-form JSON object (additionalProperties: true / {} / omitted with no properties).
+			out.Kind = "json"
+		}
+	default:
+		out.Kind = "scalar"
 	}
 
 	return out, nil

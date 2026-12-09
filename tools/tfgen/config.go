@@ -30,15 +30,26 @@ type OperationRef struct {
 
 // AttributeConfig customizes a single Terraform attribute derived from OpenAPI.
 type AttributeConfig struct {
-	GoField           string `yaml:"go_field"`
-	ReadField         string `yaml:"read_field"`
-	WriteField        string `yaml:"write_field"`
-	Description       string `yaml:"description"`
-	Validator         string `yaml:"validator"` // optional: "lowercase_uuid", "non_empty", "optional_rfc3339"
-	Sensitive         bool   `yaml:"sensitive"`
-	ClearOnNull       *bool  `yaml:"clear_on_null"`
-	ImmutableComputed bool   `yaml:"immutable_computed"`
-	OneTimeSecret     bool   `yaml:"one_time_secret"`
+	GoField           string                     `yaml:"go_field"`
+	ReadField         string                     `yaml:"read_field"`
+	WriteField        string                     `yaml:"write_field"`
+	Description       string                     `yaml:"description"`
+	Validator         string                     `yaml:"validator"`        // optional: "lowercase_uuid", "non_empty", "optional_rfc3339"
+	CustomValidator   string                     `yaml:"custom_validator"` // optional Go expression in package provider
+	Sensitive         bool                       `yaml:"sensitive"`
+	ClearOnNull       *bool                      `yaml:"clear_on_null"`
+	ImmutableComputed bool                       `yaml:"immutable_computed"`
+	OneTimeSecret     bool                       `yaml:"one_time_secret"`
+	CollectionKind    string                     `yaml:"collection_kind"` // optional: "list" or "set"
+	UniqueValues      bool                       `yaml:"unique_values"`
+	Default           any                        `yaml:"default"`
+	MinLength         *int                       `yaml:"min_length"`
+	MaxLength         *int                       `yaml:"max_length"`
+	Pattern           string                     `yaml:"pattern"`
+	PatternMessage    string                     `yaml:"pattern_message"`
+	ModelName         string                     `yaml:"model_name"`
+	Attributes        map[string]AttributeConfig `yaml:"attributes"`
+	Order             []string                   `yaml:"attribute_order"`
 }
 
 // ImportConfig controls ResourceWithImportState generation.
@@ -99,6 +110,7 @@ type ResourceConfig struct {
 	List                    *OperationRef              `yaml:"list"`
 	ListItemsField          string                     `yaml:"list_items_field"`
 	ListNameField           string                     `yaml:"list_name_field"`
+	ListNameQueryParam      bool                       `yaml:"list_name_query_param"`
 	OmitAttributes          []string                   `yaml:"omit_attributes"`
 	Attributes              map[string]AttributeConfig `yaml:"attributes"`
 	Order                   []string                   `yaml:"attribute_order"`
@@ -241,6 +253,14 @@ func validateAttrConfigs(owner string, attrs map[string]AttributeConfig) error {
 		case "", "lowercase_uuid", "non_empty", "optional_rfc3339":
 		default:
 			return fmt.Errorf("%s.attributes[%q]: unsupported validator %q (expected \"lowercase_uuid\", \"non_empty\", or \"optional_rfc3339\")", owner, name, ac.Validator)
+		}
+		switch ac.CollectionKind {
+		case "", "list", "set":
+		default:
+			return fmt.Errorf("%s.attributes[%q]: unsupported collection_kind %q (expected \"list\" or \"set\")", owner, name, ac.CollectionKind)
+		}
+		if err := validateAttrConfigs(owner+".attributes["+name+"]", ac.Attributes); err != nil {
+			return err
 		}
 	}
 	return nil

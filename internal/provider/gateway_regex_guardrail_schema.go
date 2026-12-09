@@ -16,9 +16,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
 
-// Schema defines the supported regex guardrail configuration.
-func (r *GatewayRegexGuardrailResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
+// gatewayRegexGuardrailSchema defines the supported regex guardrail configuration.
+func gatewayRegexGuardrailSchema() schema.Schema {
+	return schema.Schema{
 		MarkdownDescription: "Manages an AI Gateway guardrail that matches a custom regular expression.\n\n" +
 			gatewayGuardrailBetaNote + "\n\n" + gatewayGuardrailScopesNote +
 			" Regex, Presidio, and prebuilt guardrails share one organization-unique name space. Import accepts the guardrail UUID or its name.",

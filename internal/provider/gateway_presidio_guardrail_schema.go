@@ -20,9 +20,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-// Schema defines the supported Presidio guardrail configuration.
-func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
+// gatewayPresidioGuardrailSchema defines the supported Presidio guardrail configuration.
+func gatewayPresidioGuardrailSchema() schema.Schema {
+	return schema.Schema{
 		MarkdownDescription: "Manages an AI Gateway guardrail that detects one entity type through a Presidio `logfire_gateway_guardrail_connection`.\n\n" + gatewayGuardrailBetaNote + "\n\n" +
 			gatewayGuardrailScopesNote + " Creating or changing the guardrail also needs a plan with Presidio guardrails (Enterprise Cloud or self-hosted). Regex, Presidio, and prebuilt guardrails share one organization-unique name space. Import accepts the guardrail UUID or its name.",
 		Attributes: map[string]schema.Attribute{
