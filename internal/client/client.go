@@ -68,6 +68,13 @@ type clientShared struct {
 	// reads fall back directly to ListAPIKeys.
 	legacyAPIKeyGet atomic.Bool
 
+	// legacyReadTokenGet and legacyWriteTokenGet are set once item GET on
+	// /api/v1/projects/{project_id}/{read,write}-tokens/{token_id}/ returns 405
+	// Method Not Allowed (Logfire releases before v2026-12-09.01), so later
+	// reads fall back directly to listing project tokens.
+	legacyReadTokenGet  atomic.Bool
+	legacyWriteTokenGet atomic.Bool
+
 	// baseExchangeScopes is set once the token endpoint has refused the
 	// project-bound delegation scopes (Logfire releases before v2026-11-27.01),
 	// so later exchanges skip straight to organizationContextScopes and do not
@@ -87,6 +94,28 @@ func (c *APIClient) ForOrganization(name string) *APIClient {
 
 func (c *APIClient) Organization() string {
 	return c.organization
+}
+
+// LegacyReadTokenGet reports whether this instance returned 405 for item GET on
+// project read tokens and should fall back directly to listing tokens.
+func (c *APIClient) LegacyReadTokenGet() bool {
+	return c.shared.legacyReadTokenGet.Load()
+}
+
+// SetLegacyReadTokenGet latches legacy list fallback for project read tokens.
+func (c *APIClient) SetLegacyReadTokenGet() {
+	c.shared.legacyReadTokenGet.Store(true)
+}
+
+// LegacyWriteTokenGet reports whether this instance returned 405 for item GET on
+// project write tokens and should fall back directly to listing tokens.
+func (c *APIClient) LegacyWriteTokenGet() bool {
+	return c.shared.legacyWriteTokenGet.Load()
+}
+
+// SetLegacyWriteTokenGet latches legacy list fallback for project write tokens.
+func (c *APIClient) SetLegacyWriteTokenGet() {
+	c.shared.legacyWriteTokenGet.Store(true)
 }
 
 type Option func(*APIClient)

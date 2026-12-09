@@ -64,11 +64,30 @@ func NewReadTokenResource() resource.Resource {
 		},
 		find: func(ctx context.Context, c *logclient.APIClient,
 			projectID, tokenID string, prior tokenModel) (tokenModel, bool, error) {
+			fallbackFrom405 := false
+			if !c.LegacyReadTokenGet() {
+				rawResp, err := c.OpenAPI().GetReadTokenV1ProjectsProjectIdReadTokensTokenIdGet(ctx, projectID, tokenID)
+				t, err := logclient.DecodeOpenAPIResponse[openapi.ReadTokenRead](
+					ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
+				if err == nil {
+					return listedTokenToModel(t.Id, t.ProjectId, t.CreatedAt, t.ProjectName, t.TokenPrefix, t.Description, t.ExpiresAt, t.CreatedByName, prior), true, nil
+				}
+				if logclient.IsNotFoundError(err) {
+					return tokenModel{}, false, nil
+				}
+				if !logclient.IsMethodNotAllowedError(err) {
+					return tokenModel{}, false, err
+				}
+				fallbackFrom405 = true
+			}
 			rawResp, err := c.OpenAPI().ListReadTokensV1ProjectsProjectIdReadTokensGet(ctx, projectID)
 			items, err := logclient.DecodeOpenAPIResponse[[]openapi.ReadTokenRead](
 				ctx, http.MethodGet, "", rawResp, err, http.StatusOK)
 			if err != nil {
 				return tokenModel{}, false, err
+			}
+			if fallbackFrom405 {
+				c.SetLegacyReadTokenGet()
 			}
 			for _, t := range *items {
 				if t.Id == tokenID {
@@ -235,7 +254,7 @@ func (r *tokenResource) Read(ctx context.Context, req resource.ReadRequest, resp
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("List "+r.kind+" tokens failed", err.Error())
+		resp.Diagnostics.AddError("Read "+r.kind+" token failed", err.Error())
 		return
 	}
 	if !found {

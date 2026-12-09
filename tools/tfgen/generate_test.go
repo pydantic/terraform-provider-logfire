@@ -317,3 +317,80 @@ func TestOrderedKeysDeterministic(t *testing.T) {
 		t.Fatalf("orderedKeys = %v, want [alpha mid zeta]", first)
 	}
 }
+
+func TestFallbackOn405ValidationAndCodegen(t *testing.T) {
+	t.Parallel()
+	spec := &OpenAPISpec{}
+	spec.Paths = map[string]map[string]Operation{
+		"/v1/settings/": {
+			"get": {
+				OperationID: "get_settings_v1_settings__get",
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/SettingsRead"}}}},
+				},
+			},
+			"patch": {
+				OperationID: "update_settings_v1_settings__patch",
+				RequestBody: &RequestBody{
+					Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/SettingsPatch"}}},
+				},
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/SettingsRead"}}}},
+				},
+			},
+		},
+		"/v1/org/": {
+			"get": {
+				OperationID: "get_org_v1_org__get",
+				Responses: map[string]Response{
+					"200": {Content: map[string]MediaType{"application/json": {Schema: Schema{Ref: "#/components/schemas/OrgRead"}}}},
+				},
+			},
+		},
+	}
+	spec.Components.Schemas = map[string]Schema{
+		"SettingsRead":  {Type: "object", Required: []string{"enabled"}, Properties: map[string]Schema{"enabled": {Type: "boolean"}}},
+		"SettingsPatch": {Type: "object", Required: []string{"enabled"}, Properties: map[string]Schema{"enabled": {Type: "boolean"}}},
+		"OrgRead":       {Type: "object", Required: []string{"settings_enabled"}, Properties: map[string]Schema{"settings_enabled": {Type: "boolean"}}},
+	}
+
+	baseCfg := ResourceConfig{
+		Name:        "settings",
+		Kind:        "singleton",
+		TypeName:    "SettingsResource",
+		ModelName:   "SettingsModel",
+		Output:      "internal/provider/settings_gen.go",
+		DisplayName: "Settings",
+		SingletonID: "organization",
+		Read: OperationRef{
+			Method: "GET",
+			Path:   "/v1/settings/",
+			FallbackOn405: &ReadFallbackConfig{
+				Method:   "GET",
+				Path:     "/v1/org/",
+				FieldMap: map[string]string{"enabled": "settings_enabled"},
+			},
+		},
+		Update: &OperationRef{Method: "PATCH", Path: "/v1/settings/"},
+		Delete: &DeleteConfig{Reset: map[string]any{"enabled": false}},
+	}
+
+	src, err := generateSingletonResource(spec, baseCfg)
+	if err != nil {
+		t.Fatalf("generateSingletonResource with valid fallback_on_405: %v", err)
+	}
+	text := string(src)
+	if !strings.Contains(text, "logclient.IsMethodNotAllowedError(err)") || !strings.Contains(text, "GetOrgV1OrgGet") || !strings.Contains(text, "out.SettingsEnabled") {
+		t.Fatalf("generated code missing expected 405 fallback:\n%s", text)
+	}
+
+	badAttr := baseCfg
+	badAttr.Read.FallbackOn405 = &ReadFallbackConfig{
+		Method:   "GET",
+		Path:     "/v1/org/",
+		FieldMap: map[string]string{"nonexistent": "settings_enabled"},
+	}
+	if _, err := generateSingletonResource(spec, badAttr); err == nil || !strings.Contains(err.Error(), "unknown attribute") {
+		t.Fatalf("expected unknown attribute error, got %v", err)
+	}
+}
