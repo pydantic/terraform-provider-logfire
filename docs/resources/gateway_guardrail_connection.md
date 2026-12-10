@@ -100,7 +100,7 @@ Terraform deletes them first.
 ### Optional
 
 - `auth_type` (String) Authentication that Logfire sends to Presidio: `none` or `bearer`. Defaults to `none`.
-- `bearer_token` (String, Sensitive) Bearer token for Presidio. Required when `auth_type` is `bearer`, and not allowed otherwise. Changing it rotates the token in place. Logfire never returns this value; Terraform retains it in state. External token changes cannot be detected. After import, the next apply sets the configured token.
+- `bearer_token` (String, Sensitive) Bearer token for Presidio. Required when `auth_type` is `bearer`, and not allowed otherwise. Changing it rotates the token in place. Logfire never returns this value; the provider retains it in state. External token changes cannot be detected. After import, the next apply sets the configured token.
 - `enabled` (Boolean) Whether the Gateway uses the connection. Defaults to true.
 - `timeout_ms` (Number) Timeout of one Presidio request, in milliseconds, from 100 to 10000. Defaults to 2000.
 

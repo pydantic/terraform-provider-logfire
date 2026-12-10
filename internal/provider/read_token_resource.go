@@ -154,7 +154,7 @@ func (r *tokenResource) Metadata(ctx context.Context, req resource.MetadataReque
 func (r *tokenResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	useState := []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
 	resp.Schema = rschema.Schema{
-		MarkdownDescription: fmt.Sprintf("Manages a Logfire %[1]s token. Equivalent to logfire_api_key with scopes `[\"project:%[1]s_otlp\"]`. Creating it requires the `project:%[1]s_token` scope on a credential that can reach the project. Import is not supported: the API returns the token value only at creation, so an imported token could never reproduce its secret in state. Recreate a token with Terraform to adopt it.", r.kind),
+		MarkdownDescription: fmt.Sprintf("Manages a Logfire %[1]s token. Equivalent to logfire_api_key with scopes `[\"project:%[1]s_otlp\"]`. Creating it requires the `project:%[1]s_token` scope on a credential that can reach the project. Import is not supported: the API returns the token value only at creation, so an imported token could never reproduce its secret in state. Recreate a token with the provider to adopt it.", r.kind),
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:            true,

@@ -113,7 +113,7 @@ Gateway Endpoint routing or memberships.
 
 ### Required
 
-- `api_key` (String, Sensitive) Upstream API key. For google-vertex, the service account key JSON. Changing it rotates the credential in place. Logfire never returns this value; Terraform retains it in state. External credential changes cannot be detected. After import, the next apply sets the configured key.
+- `api_key` (String, Sensitive) Upstream API key. For google-vertex, the service account key JSON. Changing it rotates the credential in place. Logfire never returns this value; the provider retains it in state. External credential changes cannot be detected. After import, the next apply sets the configured key.
 - `slug` (String) Organization-unique provider slug. Changing it replaces the provider.
 - `vendor` (String) Upstream vendor: openai, anthropic, azure, bedrock, doubleword, google-vertex, groq, huggingface, or mistral. Changing it replaces the provider.
 

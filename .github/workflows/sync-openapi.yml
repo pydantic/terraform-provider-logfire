@@ -138,9 +138,7 @@ jobs:
           set +e
           {
             go build ./... &&
-            go test -v ./internal/provider -run '^TestSchemaConventions$' &&
-            go test -v ./internal/provider -run '^TestOpenAPIResourceFieldCoverage$' &&
-            go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$'
+            go test -v ./internal/provider -run '^(TestSchemaConventions|TestOpenAPIResourceFieldCoverage|TestProviderSchemaCompatibility)$'
           } > /tmp/openapi-schema-test.log 2>&1
           STATUS=$?
           cat /tmp/openapi-schema-test.log
@@ -211,10 +209,62 @@ jobs:
             CHECK_SUMMARY="✅ \`make generate-openapi\`, \`TestOpenAPI*\`, \`TestOpenAPIResourceFieldCoverage\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, and \`go build ./...\` passed against the updated schema."
           fi
 
+          extract_go_failures() {
+            python3 - "$1" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+          out = []
+          pending_blanks = []
+          in_block = False
+          for line in lines:
+              if re.match(r"^\s+[a-zA-Z0-9_]+_test\.go:\d+:", line) or re.match(r"^(?:# |\S+\.go:\d+:)", line):
+                  pending_blanks.clear()
+                  in_block = True
+                  out.append(line)
+              elif in_block:
+                  if line.strip() == "":
+                      pending_blanks.append("")
+                  elif re.match(r"^(?:\s{8,}|\t)\S", line) and not line.lstrip().startswith(("--- ", "=== ")):
+                      out.extend(pending_blanks)
+                      pending_blanks.clear()
+                      out.append(line)
+                  else:
+                      pending_blanks.clear()
+                      in_block = False
+                      if line.lstrip().startswith("--- FAIL:"):
+                          out.append(line)
+              elif line.lstrip().startswith("--- FAIL:"):
+                  out.append(line)
+          if len(out) > 60:
+              out = out[:60] + [f"... ({len(out) - 60} more lines truncated)"]
+          print("\n".join(out))
+          PY
+          }
+
+          FAILURE_DETAILS=""
+          if [[ "$VERIFY_SCHEMA_STATUS" != "0" && -f /tmp/openapi-schema-test.log ]]; then
+            SCHEMA_LINES="$(extract_go_failures /tmp/openapi-schema-test.log || true)"
+            if [[ -n "$SCHEMA_LINES" ]]; then
+              FAILURE_DETAILS+=$'\n\n### Schema / Field Coverage Failures\n````text\n'"${SCHEMA_LINES}"$'\n````'
+            fi
+          fi
+          if [[ "$VERIFY_OPENAPI_STATUS" != "0" && -f /tmp/openapi-test.log ]]; then
+            OPENAPI_LINES="$(extract_go_failures /tmp/openapi-test.log || true)"
+            if [[ -n "$OPENAPI_LINES" ]]; then
+              FAILURE_DETAILS+=$'\n\n### OpenAPI Contract / Route Coverage Failures\n````text\n'"${OPENAPI_LINES}"$'\n````'
+            fi
+          fi
+          if [[ -n "$FAILURE_DETAILS" ]]; then
+            FAILURE_DETAILS+=$'\n\nTo draft or update a resource against this sync branch, comment `/draft-resource logfire_<name> /v1/<path-prefix>` on this PR.'
+          fi
+
           {
             echo "Automated sync of \`openapi/api.json\` from production Logfire release \`${RELEASE_TAG}\` (triggered by \`${GITHUB_EVENT_NAME}\`)."
             echo ""
             echo "${CHECK_SUMMARY}"
+            if [[ -n "$FAILURE_DETAILS" ]]; then
+              printf '%s\n' "$FAILURE_DETAILS"
+            fi
             echo ""
             cat "$DIFF_MD"
           } > "$PR_BODY"

@@ -124,6 +124,8 @@ def build_brief(
     prefix = path_prefix.strip()
     if not prefix.startswith("/"):
         prefix = "/" + prefix
+    if prefix.startswith("/api/"):
+        prefix = prefix[len("/api") :]
 
     matched = [
         entry

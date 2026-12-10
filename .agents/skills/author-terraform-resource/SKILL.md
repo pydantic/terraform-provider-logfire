@@ -28,7 +28,11 @@ Check:
 
 Follow `CONTRIBUTING.md` ("API Changes & Adding a New Resource"). Reference clean examples: `gateway_settings_resource.go`, `gateway_spending_limits_resource.go`, `read_token_resource.go`, `pagerduty_service_data_source.go`.
 
-1. **Direct OpenAPI client calls:** Embed `configured` and call `r.client.OpenAPI()` directly from `internal/provider/` using `logclient.DecodeOpenAPIResponse`, `logclient.CheckOpenAPIResponse`, and `logclient.WithRedactedSecrets(ctx, ...)`. Do **not** add thin CRUD wrappers in `internal/client/` unless a resource needs non-trivial pagination, custom media types, or complex union conversion.
+1. **Direct OpenAPI client calls:** Embed `configured` and call `r.client.OpenAPI()` directly from `internal/provider/` using `logclient.DecodeOpenAPIResponse`, `logclient.CheckOpenAPIResponse`, and `logclient.WithRedactedSecrets(ctx, ...)`.
+   - **Missing-route `404` classification (`route_versions.json`):** For **org/instance-scoped** collection or singleton routes recorded in `internal/client/openapi/route_versions.json`, pass the OpenAPI `routePath` template constant (e.g. `"/api/v1/..."`, never `""`) to `DecodeOpenAPIResponse` / `CheckOpenAPIResponse` so an unrouted `404` on an older self-hosted instance surfaces a clear minimum-version error instead of silently removing state.
+   - **Project-scoped `404` ordering:** For **project-scoped** resources, pass `""` to `DecodeOpenAPIResponse` / `CheckOpenAPIResponse`, check `projectMissing(ctx, r.client, projectID, err)` first, and then call `logclient.UnavailableIfMissingRoute(err, method, routePath, "", "")` (see `gateway_project_spending_limits_resource.go`). Passing `routePath` directly converts an unrouted `404` into `*EndpointUnavailableError` before `projectMissing` can inspect it.
+   - **Collection vs. parameterized item routes:** `scripts/sync-openapi.sh` automatically records collection/singleton routes in `route_versions.json` and skips parameterized `/{id}/` item routes. Only add an item `GET` route to `route_versions.json` (or pass an explicit `minimumRelease` to `UnavailableIfMissingRoute` on item `Read`) after verifying the backend's domain item-not-found response returns a specific `detail` message rather than FastAPI's generic `{"detail": "Not Found"}` — otherwise Phase 6 out-of-band `404` state removal will error instead of calling `RemoveResource`.
+   - Do **not** add thin CRUD wrappers in `internal/client/` unless a resource needs non-trivial pagination, custom media types, or complex union conversion.
 2. **Schema invariants (`TestSchemaConventions`):**
    - Use `Attributes` only — **never** add `Blocks`.
    - `id`: `Computed: true` with `stringplanmodifier.UseStateForUnknown()`.
@@ -62,7 +66,7 @@ Follow `CONTRIBUTING.md` ("API Changes & Adding a New Resource"). Reference clea
 
 Add `internal/provider/<name>_lifecycle_test.go` backed by `openapitest.NewServer(t, handler)` (every mocked request and response is automatically validated against `openapi/api.json` with OpenAPI 3.1 / JSON Schema 2020-12 checks).
 
-Cover all 7 standard lifecycle phases:
+Cover all 8 standard lifecycle phases:
 1. Create
 2. No-op plan (idempotency)
 3. Update (and/or ForceNew replacement for immutable attributes)
@@ -70,6 +74,7 @@ Cover all 7 standard lifecycle phases:
 5. Import (`ImportStateVerify: true`, ignoring write-only secrets if any)
 6. Out-of-band `404` Read → state removal (plus `projectMissing` if project-scoped)
 7. Delete (including `404` Delete succeeds)
+8. Older self-hosted instance (`TestLifecycle<Name>OnOlderLogfire`) when `route_versions.json` records a minimum release: verify an unrouted `404` returns a clear minimum-version error instead of removing state.
 
 Register the resource in `internal/provider/provider.go` and `internal/provider/openapi_field_coverage_test.go` so auto-discovered suites (`TestSchemaConventions`, `TestOpenAPIResourceFieldCoverage`, `TestEmptyIDMakesNoRequests`, `TestDeleteNotFoundSucceeds`) cover it automatically.
 

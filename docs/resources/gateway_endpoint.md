@@ -189,7 +189,7 @@ conflict error. Manage those in the Logfire UI.
 ### Optional
 
 - `description` (String) Endpoint description.
-- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. Needs Logfire v2026-12-01.01 or newer. Currently in Early Access on Logfire Cloud (disabled on self-hosted instances). (see [below for nested schema](#nestedatt--routing))
+- `routing` (Attributes) Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. An omitted `routing` removes a policy that was made in the Logfire UI. To leave routing to the UI, configure your lifecycle settings to ignore changes to `routing`. Needs Logfire v2026-12-01.01 or newer. Currently in Early Access on Logfire Cloud (disabled on self-hosted instances). (see [below for nested schema](#nestedatt--routing))
 
 ### Read-Only
 
@@ -215,7 +215,7 @@ Optional:
 
 Required:
 
-- `groups` (Attributes Map) Target groups by group ID. A group ID starts with a lowercase letter and has at most 64 lowercase letters, digits, underscores, or hyphens. A changed policy has at most 16 groups. A policy that an older Logfire editor saved can read as more groups, and Terraform keeps it while `routing` stays unchanged. (see [below for nested schema](#nestedatt--routing--groups))
+- `groups` (Attributes Map) Target groups by group ID. A group ID starts with a lowercase letter and has at most 64 lowercase letters, digits, underscores, or hyphens. A changed policy has at most 16 groups. A policy that an older Logfire editor saved can read as more groups, and the provider keeps it while `routing` stays unchanged. (see [below for nested schema](#nestedatt--routing--groups))
 - `strategy` (String) Routing strategy. The only value is `smart`, which routes by CEL rules.
 
 Optional:

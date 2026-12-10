@@ -64,7 +64,7 @@ func (r *GatewayGuardrailConnectionResource) Schema(ctx context.Context, req res
 			"bearer_token": schema.StringAttribute{
 				Optional:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Bearer token for Presidio. Required when `auth_type` is `bearer`, and not allowed otherwise. Changing it rotates the token in place. Logfire never returns this value; Terraform retains it in state. External token changes cannot be detected. After import, the next apply sets the configured token.",
+				MarkdownDescription: "Bearer token for Presidio. Required when `auth_type` is `bearer`, and not allowed otherwise. Changing it rotates the token in place. Logfire never returns this value; the provider retains it in state. External token changes cannot be detected. After import, the next apply sets the configured token.",
 				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"timeout_ms": schema.Int64Attribute{

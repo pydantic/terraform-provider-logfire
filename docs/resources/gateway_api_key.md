@@ -32,7 +32,7 @@ Manages a project-scoped AI Gateway API key (`project:gateway_proxy` scope). Do 
 
 ### Read-Only
 
-- `active` (Boolean) False once the key is disabled. Disable/enable is managed outside Terraform; deleting the resource revokes the key.
+- `active` (Boolean) False once the key is disabled. Disable/enable is managed outside the provider; deleting the resource revokes the key.
 - `created_at` (String) Timestamp when the key was created.
 - `id` (String) Gateway API key identifier. Use this identifier to import an existing key.
 - `project_name` (String) Name of the project the key proxies for.

@@ -83,7 +83,7 @@ func gatewayGuardrailSampleMessagesAttribute(maxMessages, maxContent int) schema
 	return schema.ListNestedAttribute{
 		Optional: true,
 		Computed: true,
-		MarkdownDescription: "Sample messages that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, Terraform keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. " +
+		MarkdownDescription: "Sample messages that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, the provider keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. " +
 			fmt.Sprintf("At most %d messages.", maxMessages),
 		Validators:    []validator.List{listvalidator.SizeAtMost(maxMessages)},
 		PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},

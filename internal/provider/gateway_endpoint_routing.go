@@ -141,7 +141,7 @@ func gatewayRoutingAttribute() schema.SingleNestedAttribute {
 		Optional: true,
 		MarkdownDescription: "Routing policy of the endpoint. Omit it for weighted routing by provider `priority` and `weight`. " +
 			"An omitted `routing` removes a policy that was made in the Logfire UI. " +
-			"To leave routing to the UI, add `routing` to `lifecycle.ignore_changes`. " +
+			"To leave routing to the UI, configure your lifecycle settings to ignore changes to `routing`. " +
 			"Needs Logfire " + logclient.GatewayEndpointRoutingMinimumRelease + " or newer. " +
 			"Currently in Early Access on Logfire Cloud (disabled on self-hosted instances).",
 		Attributes: map[string]schema.Attribute{
@@ -155,7 +155,7 @@ func gatewayRoutingAttribute() schema.SingleNestedAttribute {
 				MarkdownDescription: "Target groups by group ID. A group ID starts with a lowercase letter " +
 					"and has at most 64 lowercase letters, digits, underscores, or hyphens. " +
 					"A changed policy has at most 16 groups. A policy that an older Logfire editor saved can " +
-					"read as more groups, and Terraform keeps it while `routing` stays unchanged.",
+					"read as more groups, and the provider keeps it while `routing` stays unchanged.",
 				Validators: []validator.Map{
 					mapvalidator.SizeAtLeast(1),
 					mapvalidator.KeysAre(stringvalidator.RegexMatches(

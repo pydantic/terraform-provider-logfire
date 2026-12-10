@@ -108,7 +108,7 @@ func (r *GatewayAPIKeyResource) Schema(ctx context.Context, req resource.SchemaR
 			},
 			"active": rschema.BoolAttribute{
 				Computed:            true,
-				MarkdownDescription: "False once the key is disabled. Disable/enable is managed outside Terraform; deleting the resource revokes the key.",
+				MarkdownDescription: "False once the key is disabled. Disable/enable is managed outside the provider; deleting the resource revokes the key.",
 			},
 			"created_at": rschema.StringAttribute{
 				Computed:            true,

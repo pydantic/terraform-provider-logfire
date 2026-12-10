@@ -143,6 +143,18 @@ class OpenAPIResourceBriefTests(unittest.TestCase):
         self.assertIn("### `VariableValue`", brief)
         self.assertIn("non-GA stability", brief)
 
+    def test_build_brief_normalizes_api_prefix(self) -> None:
+        brief = MOD.build_brief(
+            spec=SAMPLE_SPEC,
+            coverage=SAMPLE_COVERAGE,
+            route_versions=SAMPLE_ROUTE_VERSIONS,
+            client_gen=Path("/nonexistent"),
+            path_prefix="/api/v1/projects/{project_id}/variables/",
+            resource_name="logfire_project_variable",
+        )
+        self.assertIn("/v1/projects/{project_id}/variables/", brief)
+        self.assertIn("### `VariableCreate`", brief)
+
     def test_build_brief_errors_on_unknown_prefix(self) -> None:
         with self.assertRaises(ValueError):
             MOD.build_brief(

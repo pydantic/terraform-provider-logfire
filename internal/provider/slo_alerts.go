@@ -94,7 +94,7 @@ func sloAlertsAttribute() rschema.SingleNestedAttribute {
 	return rschema.SingleNestedAttribute{
 		Optional:            true,
 		Computed:            true,
-		MarkdownDescription: "The SLO's burn-rate alerts, one per tier: `fast` and `medium` (severity `page`) and `slow` (severity `ticket`). Each alert exists as long as the SLO does. Configure `channel_assignments` on the tiers whose delivery Terraform should manage. A tier that is not configured is not sent and not managed: the provider reports its current channels and never changes them. Setting `channel_assignments` needs " + sloDeliveryRelease + ". An older release does not apply them, so the provider fails the apply with an error. `alerts` is null when the Logfire release does not return the SLO's alerts.",
+		MarkdownDescription: "The SLO's burn-rate alerts, one per tier: `fast` and `medium` (severity `page`) and `slow` (severity `ticket`). Each alert exists as long as the SLO does. Configure `channel_assignments` on the tiers whose delivery the provider should manage. A tier that is not configured is not sent and not managed: the provider reports its current channels and never changes them. Setting `channel_assignments` needs " + sloDeliveryRelease + ". An older release does not apply them, so the provider fails the apply with an error. `alerts` is null when the Logfire release does not return the SLO's alerts.",
 		Attributes: map[string]rschema.Attribute{
 			"fast":   tierAttribute("fast", "page"),
 			"medium": tierAttribute("medium", "page"),

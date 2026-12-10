@@ -131,7 +131,7 @@ space, so a conflict can come from a guardrail of another kind.
 
 - `description` (String) Guardrail description.
 - `operator` (Attributes) How Presidio anonymizes a detected entity when the action is `redact`. If you omit it, Presidio replaces the entity with its type name. (see [below for nested schema](#nestedatt--operator))
-- `sample_texts` (List of String) Sample texts that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, Terraform keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 20 texts of at most 4000 characters each.
+- `sample_texts` (List of String) Sample texts that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, the provider keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 20 texts of at most 4000 characters each.
 - `score_threshold` (Number) Minimum Presidio confidence score, from 0 to 1, for a detection to count.
 
 ### Read-Only
@@ -139,7 +139,7 @@ space, so a conflict can come from a guardrail of another kind.
 - `created_at` (String) Timestamp when the guardrail was created.
 - `id` (String) Presidio guardrail UUID.
 - `inactive_reason` (String) Why the guardrail is not active, or null when it is active.
-- `status` (String) Whether the Gateway runs the guardrail: `active`, `inactive`, or `error`. It can change outside Terraform, for example when the connection is disabled.
+- `status` (String) Whether the Gateway runs the guardrail: `active`, `inactive`, or `error`. It can change outside the provider, for example when the connection is disabled.
 
 <a id="nestedatt--targets"></a>
 ### Nested Schema for `targets`

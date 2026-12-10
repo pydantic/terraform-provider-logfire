@@ -53,7 +53,7 @@ func (r *GatewayProviderResource) Schema(ctx context.Context, req resource.Schem
 			"api_key": schema.StringAttribute{
 				Required:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Upstream API key. For google-vertex, the service account key JSON. Changing it rotates the credential in place. Logfire never returns this value; Terraform retains it in state. External credential changes cannot be detected. After import, the next apply sets the configured key.",
+				MarkdownDescription: "Upstream API key. For google-vertex, the service account key JSON. Changing it rotates the credential in place. Logfire never returns this value; the provider retains it in state. External credential changes cannot be detected. After import, the next apply sets the configured key.",
 				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"require_pricing": schema.BoolAttribute{

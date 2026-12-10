@@ -29,7 +29,7 @@ Manages a Logfire API key. Write tokens (`project:write_otlp`), read tokens (`pr
 
 ### Read-Only
 
-- `active` (Boolean) False once the key is disabled. Disable/enable is managed outside Terraform; deleting the resource revokes the key.
+- `active` (Boolean) False once the key is disabled. Disable/enable is managed outside the provider; deleting the resource revokes the key.
 - `all_projects` (Boolean) True for org-wide keys with no project scope.
 - `created_at` (String) Timestamp when the key was created.
 - `created_by_name` (String) Display name of the user that created the key, when known.
