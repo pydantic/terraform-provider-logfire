@@ -130,6 +130,11 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           if [[ "$EVENT_NAME" == "issue_comment" ]]; then
+            IS_FORK="$(gh pr view "$PR_NUMBER" --json isCrossRepository --jq '.isCrossRepository')"
+            if [[ "$IS_FORK" == "true" ]]; then
+              echo "::error::Refusing to run /draft-resource on a cross-repository fork PR."
+              exit 1
+            fi
             BASE_BRANCH="$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')"
             gh pr checkout "$PR_NUMBER"
             echo "base_branch=${BASE_BRANCH}" >> "$GITHUB_OUTPUT"
@@ -232,6 +237,7 @@ jobs:
 
           EXISTING_PR="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --base "${BASE_BRANCH}"
             PR_URL="$(gh pr view "$EXISTING_PR" --json url --jq '.url')"
             echo "Updated existing draft PR #${EXISTING_PR}: ${PR_URL}"
           else

@@ -211,15 +211,40 @@ jobs:
             CHECK_SUMMARY="✅ \`make generate-openapi\`, \`TestOpenAPI*\`, \`TestOpenAPIResourceFieldCoverage\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, and \`go build ./...\` passed against the updated schema."
           fi
 
+          extract_go_failures() {
+            python3 - "$1" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+          out = []
+          in_block = False
+          for line in lines:
+              if re.match(r"^\s+[a-zA-Z0-9_]+_test\.go:\d+:", line):
+                  in_block = True
+                  out.append(line)
+              elif in_block:
+                  if re.match(r"^\s{8,}\S", line) and not line.lstrip().startswith("--- "):
+                      out.append(line)
+                  else:
+                      in_block = False
+                      if line.lstrip().startswith("--- FAIL:"):
+                          out.append(line)
+              elif line.lstrip().startswith("--- FAIL:"):
+                  out.append(line)
+          if len(out) > 60:
+              out = out[:60] + [f"... ({len(out) - 60} more lines truncated)"]
+          print("\n".join(out))
+          PY
+          }
+
           FAILURE_DETAILS=""
           if [[ "$VERIFY_SCHEMA_STATUS" != "0" && -f /tmp/openapi-schema-test.log ]]; then
-            SCHEMA_LINES="$(grep -E '(openapi_field_coverage_test\.go:|schema_compat_test\.go:|schema_conventions_test\.go:|BREAKING|--- FAIL:)' /tmp/openapi-schema-test.log | head -n 40 || true)"
+            SCHEMA_LINES="$(extract_go_failures /tmp/openapi-schema-test.log || true)"
             if [[ -n "$SCHEMA_LINES" ]]; then
               FAILURE_DETAILS+=$'\n\n### Schema / Field Coverage Failures\n```text\n'"${SCHEMA_LINES}"$'\n```'
             fi
           fi
           if [[ "$VERIFY_OPENAPI_STATUS" != "0" && -f /tmp/openapi-test.log ]]; then
-            OPENAPI_LINES="$(grep -E '(openapi_contract_test\.go:|--- FAIL:|not covered|stale ignored)' /tmp/openapi-test.log | head -n 40 || true)"
+            OPENAPI_LINES="$(extract_go_failures /tmp/openapi-test.log || true)"
             if [[ -n "$OPENAPI_LINES" ]]; then
               FAILURE_DETAILS+=$'\n\n### OpenAPI Contract / Route Coverage Failures\n```text\n'"${OPENAPI_LINES}"$'\n```'
             fi
