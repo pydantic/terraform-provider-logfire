@@ -11,9 +11,8 @@ project {
     "examples/**",
     "docs/**",
 
-    # Generated OpenAPI client and tfgen resources
+    # Generated OpenAPI client
     "internal/client/openapi/client.gen.go",
-    "internal/provider/*_gen.go",
 
     # Repo/CI tooling
     ".github/**",
