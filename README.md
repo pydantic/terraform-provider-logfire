@@ -13,7 +13,7 @@ terraform {
   required_providers {
     logfire = {
       source  = "registry.terraform.io/pydantic/logfire"
-      version = ">= 0.2.1, < 0.3.0"
+      version = ">= 0.4.0, < 0.5.0"
     }
   }
 }
@@ -140,18 +140,44 @@ carrying the `organization:admin` scope.
 returns the token value only at creation, so an imported token could never
 reproduce its secret in state. Recreate a token with Terraform to adopt it.
 
-## Resources
-- `logfire_organization` — manage organizations (self-hosted only; requires an API key from the admin organization with the `organization:admin` scope) with default-on deletion protection.
-- `logfire_project` — manage Logfire projects.
-- `logfire_channel` — configure webhook or Opsgenie notification channels.
-- `logfire_alert` — define alerting rules tied to channels.
-- `logfire_dashboard` — provision dashboards from exported definitions.
-- `logfire_api_key` — issue unified API keys with any scopes (multi-scope, org-wide, or management keys).
-- `logfire_write_token` — issue write tokens for ingesting data (single-scope `project:write_otlp` convenience over `logfire_api_key`).
-- `logfire_read_token` — issue read tokens for querying projects (single-scope `project:read_otlp` convenience over `logfire_api_key`).
-- `logfire_gateway_api_key` — issue project-scoped gateway keys with spend caps and cache settings.
+## Resources & Data Sources
 
-Generated documentation for each resource lives in `docs/` and publishes to the Terraform Registry.
+### Organization & Projects
+- `logfire_organization` — manage organizations (self-hosted only; requires an API key from the admin organization with the `organization:admin` scope) with default-on deletion protection.
+- `logfire_group_mappings` — manage identity-provider group-to-organization role mappings on a self-hosted instance.
+- `logfire_project` — manage Logfire projects (including cross-organization provisioning via `organization`).
+
+### Alerting, SLOs & Dashboards
+- `logfire_channel` — configure webhook, Opsgenie, PagerDuty, or email notification channels.
+- `logfire_alert` — define alerting rules tied to channels and schedules.
+- `logfire_schedule` — manage notification windows and quiet-hour schedules.
+- `logfire_slo` — define service-level objectives and burn-rate alert routing.
+- `logfire_dashboard` — provision dashboards from exported JSON definitions.
+- `data.logfire_pagerduty_service` — look up a connected PagerDuty service for channel configuration.
+
+### Access & Tokens
+- `logfire_api_key` — issue unified API keys with any scopes (multi-scope, org-wide, or management keys).
+- `logfire_write_token` — issue project write tokens for ingesting data (single-scope `project:write_otlp`).
+- `logfire_read_token` — issue project read tokens for querying data (single-scope `project:read_otlp`).
+
+### Frontend Monitoring
+- `logfire_frontend_application` — manage browser/frontend monitoring applications.
+- `logfire_frontend_application_token` — issue and rotate browser ingest tokens for a frontend application.
+
+### AI Gateway
+- `logfire_gateway_settings` — enable or disable the AI Gateway for an organization.
+- `logfire_gateway_provider` — configure upstream LLM providers (OpenAI, Anthropic, Bedrock, Azure, Google Vertex, etc.).
+- `logfire_gateway_endpoint` — configure AI Gateway endpoints, provider pools, and Smart routing policies.
+- `logfire_gateway_api_key` — issue project-scoped gateway keys with spend caps and cache settings.
+- `logfire_gateway_spending_limits` — manage organization-wide AI Gateway spending limits.
+- `logfire_gateway_project_spending_limits` — manage project-level AI Gateway spending limits.
+- `logfire_gateway_optimization_rule` — manage AI Gateway prompt/request optimization rules.
+- `logfire_gateway_guardrail_connection` — configure external Presidio guardrail connections.
+- `logfire_gateway_prebuilt_guardrail` — manage targets for built-in guardrail templates.
+- `logfire_gateway_regex_guardrail` — manage custom regex guardrails and targets.
+- `logfire_gateway_presidio_guardrail` — manage Presidio entity-detection guardrails and targets.
+
+Generated documentation for every resource and data source lives in `docs/` and publishes to the Terraform Registry.
 
 ## Developing
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full local workflow, generated
