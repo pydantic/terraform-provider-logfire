@@ -53,6 +53,7 @@ type attrLockEntry struct {
 	Optional        bool                     `json:"optional,omitempty"`
 	Computed        bool                     `json:"computed,omitempty"`
 	Sensitive       bool                     `json:"sensitive,omitempty"`
+	WriteOnly       bool                     `json:"write_only,omitempty"`
 	RequiresReplace bool                     `json:"requires_replace,omitempty"`
 	DefaultDesc     string                   `json:"default_desc,omitempty"`
 	Attributes      map[string]attrLockEntry `json:"attributes,omitempty"`
@@ -178,14 +179,39 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 					"secret":   {Kind: "string", Optional: true, Sensitive: false},                   // Sensitive true -> false
 					"count":    {Kind: "string", Optional: true, DefaultDesc: "value defaults to 1"}, // type change + default added on existing Optional
 					"new_req":  {Kind: "string", Required: true},                                     // new Required attribute
+					"new_wo":   {Kind: "string", Optional: true, WriteOnly: true},                    // new WriteOnly attribute (requires Terraform 1.11+)
 				},
 			},
 		},
 		DataSources: map[string]schemaLockEntry{},
 	}
 	breaking, _ = diffProviderSchemaLock(base, broken)
-	if len(breaking) < 9 {
-		t.Fatalf("expected >=9 breaking findings, got %d: %v", len(breaking), breaking)
+	if len(breaking) < 10 {
+		t.Fatalf("expected >=10 breaking findings, got %d: %v", len(breaking), breaking)
+	}
+
+	// Toggling WriteOnly on an existing attribute must also be breaking.
+	woChanged := providerSchemaLock{
+		Version: 1,
+		Resources: map[string]schemaLockEntry{
+			"logfire_example": {
+				Attributes: map[string]attrLockEntry{
+					"id":       {Kind: "string", Computed: true},
+					"name":     {Kind: "string", Optional: true, WriteOnly: true},
+					"req_only": {Kind: "string", Required: true},
+					"plain":    {Kind: "string", Optional: true},
+					"mutable":  {Kind: "string", Optional: true},
+					"dur":      {Kind: "string", Optional: true, CustomType: "provider.alertDurationType"},
+					"secret":   {Kind: "string", Optional: true, Sensitive: true},
+					"count":    {Kind: "int64", Optional: true},
+				},
+			},
+		},
+		DataSources: map[string]schemaLockEntry{},
+	}
+	woBreaking, _ := diffProviderSchemaLock(base, woChanged)
+	if len(woBreaking) != 1 || !strings.Contains(woBreaking[0], "write_only changed") {
+		t.Fatalf("woChanged: breaking=%v, want 1 write_only changed error", woBreaking)
 	}
 }
 
@@ -335,6 +361,7 @@ func captureResourceAttrs(t *testing.T, ctx context.Context, attrs map[string]rs
 			Optional:  a.IsOptional(),
 			Computed:  a.IsComputed(),
 			Sensitive: a.IsSensitive(),
+			WriteOnly: a.IsWriteOnly(),
 		}
 		switch v := a.(type) {
 		case rschema.StringAttribute:
@@ -385,28 +412,34 @@ func captureResourceAttrs(t *testing.T, ctx context.Context, attrs map[string]rs
 			entry.ElementType = v.GetType().String()
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, objectplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.DynamicAttribute:
 			entry.Kind = "dynamic"
 			entry.CustomType = customTypeName(v.CustomType)
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 		case rschema.SingleNestedAttribute:
 			entry.Kind = "single_nested"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, objectplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 			entry.Attributes = captureResourceAttrs(t, ctx, v.Attributes)
 		case rschema.ListNestedAttribute:
 			entry.Kind = "list_nested"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, listplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		case rschema.SetNestedAttribute:
 			entry.Kind = "set_nested"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, setplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		case rschema.MapNestedAttribute:
 			entry.Kind = "map_nested"
 			entry.CustomType = customTypeName(v.CustomType)
 			entry.RequiresReplace = hasRequiresReplace(ctx, v.PlanModifiers, mapplanmodifier.RequiresReplace().Description(ctx))
+			entry.DefaultDesc = defaultDesc(ctx, v.Default)
 			entry.Attributes = captureResourceAttrs(t, ctx, v.NestedObject.Attributes)
 		default:
 			t.Fatalf("unsupported resource attribute %q type %T", name, a)
@@ -458,6 +491,7 @@ func captureDataSourceAttrs(t *testing.T, attrs map[string]dsschema.Attribute) m
 			Optional:  a.IsOptional(),
 			Computed:  a.IsComputed(),
 			Sensitive: a.IsSensitive(),
+			WriteOnly: a.IsWriteOnly(),
 		}
 		switch v := a.(type) {
 		case dsschema.StringAttribute:
@@ -611,6 +645,8 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 		if !inWant && inGot {
 			if g.Required {
 				*breaking = append(*breaking, fmt.Sprintf("%s added as Required", full))
+			} else if g.WriteOnly {
+				*breaking = append(*breaking, fmt.Sprintf("%s added as WriteOnly (requires Terraform 1.11+; CI tests Terraform 1.8.*)", full))
 			} else {
 				*additive = append(*additive, fmt.Sprintf("%s added", full))
 			}
@@ -643,6 +679,9 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 			*breaking = append(*breaking, fmt.Sprintf("%s dropped Sensitive", full))
 		} else if !w.Sensitive && g.Sensitive {
 			*breaking = append(*breaking, fmt.Sprintf("%s marked Sensitive (breaks Upjet CRDs and non-sensitive outputs)", full))
+		}
+		if w.WriteOnly != g.WriteOnly {
+			*breaking = append(*breaking, fmt.Sprintf("%s write_only changed %t -> %t", full, w.WriteOnly, g.WriteOnly))
 		}
 		if !w.RequiresReplace && g.RequiresReplace {
 			*breaking = append(*breaking, fmt.Sprintf("%s added RequiresReplace", full))

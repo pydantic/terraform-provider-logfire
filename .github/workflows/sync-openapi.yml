@@ -130,27 +130,16 @@ jobs:
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           exit "$STATUS"
 
-      - name: Regenerate OpenAPI-driven resources
-        id: gen_resources
-        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0'
-        continue-on-error: true
-        run: |
-          set +e
-          make generate-resources > /tmp/openapi-resources-generate.log 2>&1
-          STATUS=$?
-          cat /tmp/openapi-resources-generate.log
-          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
-          exit "$STATUS"
-
-      - name: Run schema compatibility, docs, and build checks
+      - name: Run schema compatibility, field coverage, docs, and build checks
         id: verify_schema
-        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0' && steps.gen_resources.outputs.status == '0'
+        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0'
         continue-on-error: true
         run: |
           set +e
           {
             go build ./... &&
             go test -v ./internal/provider -run '^TestSchemaConventions$' &&
+            go test -v ./internal/provider -run '^TestOpenAPIResourceFieldCoverage$' &&
             UPDATE_SCHEMA_LOCK_ADDITIVE=1 go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$' &&
             go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$' &&
             (cd tools && go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-dir .. --provider-name logfire)
@@ -162,7 +151,7 @@ jobs:
 
       - name: Run OpenAPI contract and route coverage checks
         id: verify_openapi
-        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0' && steps.gen_resources.outputs.status == '0'
+        if: steps.changes.outputs.changed == 'true' && steps.gen_openapi.outputs.status == '0'
         continue-on-error: true
         run: |
           set +e
@@ -179,7 +168,6 @@ jobs:
           BASE_RELEASE_TAG: ${{ steps.changes.outputs.base_release_tag }}
           RELEASE_TAG: ${{ steps.changes.outputs.release_tag }}
           GEN_OPENAPI_STATUS: ${{ steps.gen_openapi.outputs.status }}
-          GEN_RESOURCES_STATUS: ${{ steps.gen_resources.outputs.status }}
           VERIFY_SCHEMA_STATUS: ${{ steps.verify_schema.outputs.status }}
           VERIFY_OPENAPI_STATUS: ${{ steps.verify_openapi.outputs.status }}
         run: |
@@ -211,12 +199,7 @@ jobs:
           else
             git checkout -- internal/client/openapi/client.gen.go
           fi
-          if [[ "$GEN_RESOURCES_STATUS" == "0" ]]; then
-            git add 'internal/provider/*_gen.go'
-          else
-            git checkout -- 'internal/provider/*_gen.go'
-          fi
-          if [[ "$GEN_OPENAPI_STATUS" == "0" && "$GEN_RESOURCES_STATUS" == "0" && "$VERIFY_SCHEMA_STATUS" == "0" ]]; then
+          if [[ "$GEN_OPENAPI_STATUS" == "0" && "$VERIFY_SCHEMA_STATUS" == "0" ]]; then
             git add openapi/provider-schema-lock.json docs/
           else
             git checkout -- openapi/provider-schema-lock.json docs/
@@ -227,14 +210,12 @@ jobs:
           TITLE="chore(openapi): sync public API schema to ${RELEASE_TAG}"
           if [[ "$GEN_OPENAPI_STATUS" != "0" ]]; then
             CHECK_SUMMARY="❌ \`make generate-openapi\` failed against the updated schema (\`client.gen.go\` was not updated) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
-          elif [[ "$GEN_RESOURCES_STATUS" != "0" ]]; then
-            CHECK_SUMMARY="❌ \`make generate-resources\` failed against the updated schema (\`client.gen.go\` was updated, generated resources were not) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           elif [[ "$VERIFY_SCHEMA_STATUS" != "0" ]]; then
-            CHECK_SUMMARY="❌ Schema compatibility, convention, or build checks detected breaking drift or missing descriptions — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
+            CHECK_SUMMARY="❌ Schema compatibility, field coverage, convention, or build checks detected drift or missing attributes — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           elif [[ "$VERIFY_OPENAPI_STATUS" != "0" ]]; then
             CHECK_SUMMARY="❌ \`go test ./internal/client -run '^TestOpenAPI'\` detected client drift or newly added GA routes (lockfile and docs were refreshed) — see workflow run https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} for details."
           else
-            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`make generate-resources\`, \`TestOpenAPI*\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, \`tfplugindocs\`, and \`go build ./...\` passed against the updated schema."
+            CHECK_SUMMARY="✅ \`make generate-openapi\`, \`TestOpenAPI*\`, \`TestOpenAPIResourceFieldCoverage\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, \`tfplugindocs\`, and \`go build ./...\` passed against the updated schema."
           fi
 
           {

@@ -169,7 +169,7 @@ jobs:
             Requirements:
             - Call `r.client.OpenAPI()` directly with `CheckOpenAPIResponse` / `DecodeOpenAPIResponse`.
             - Write Pulumi-bridge-friendly schema descriptions (no `Terraform`, `terraform apply`, or `lifecycle { ... }` prose).
-            - Remove covered routes from `openapi/coverage.json`.
+            - Remove covered routes from `openapi/coverage.json` and register the resource's OpenAPI schemas in `internal/provider/openapi_field_coverage_test.go`.
             - Add `examples/resources/${{ steps.target.outputs.resource_name }}/` (`resource.tf` and `import.sh`), run `make update-schema-lock` to record the additive schema in `openapi/provider-schema-lock.json`, and run `make generate`.
             - Add an `openapitest.NewServer`-backed lifecycle test covering all 7 phases.
             - Update `CHANGELOG.md` under `## Unreleased`.
