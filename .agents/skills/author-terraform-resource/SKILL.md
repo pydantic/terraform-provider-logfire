@@ -28,7 +28,7 @@ Check:
 
 Follow `CONTRIBUTING.md` ("API Changes & Adding a New Resource"). Reference clean examples: `gateway_settings_resource.go`, `gateway_spending_limits_resource.go`, `read_token_resource.go`, `pagerduty_service_data_source.go`.
 
-1. **Direct OpenAPI client calls:** Embed `configured` and call `r.client.OpenAPI()` directly from `internal/provider/` using `logclient.DecodeOpenAPIResponse`, `logclient.CheckOpenAPIResponse`, and `logclient.WithRedactedSecrets(ctx, ...)`. Do **not** add thin CRUD wrappers in `internal/client/` unless a resource needs non-trivial pagination, custom media types, or complex union conversion.
+1. **Direct OpenAPI client calls:** Embed `configured` and call `r.client.OpenAPI()` directly from `internal/provider/` using `logclient.DecodeOpenAPIResponse`, `logclient.CheckOpenAPIResponse`, and `logclient.WithRedactedSecrets(ctx, ...)`. Always pass the OpenAPI `routePath` template constant (e.g. `"/api/v1/..."`, never `""`) to `DecodeOpenAPIResponse` / `CheckOpenAPIResponse` (or classify `404`s via `logclient.UnavailableIfMissingRoute`) whenever `internal/client/openapi/route_versions.json` records a minimum self-hosted release for the route — otherwise an unrouted `404` on an older self-hosted instance is misclassified as a deleted resource and silently removes Terraform state. Do **not** add thin CRUD wrappers in `internal/client/` unless a resource needs non-trivial pagination, custom media types, or complex union conversion.
 2. **Schema invariants (`TestSchemaConventions`):**
    - Use `Attributes` only — **never** add `Blocks`.
    - `id`: `Computed: true` with `stringplanmodifier.UseStateForUnknown()`.
@@ -70,6 +70,7 @@ Cover all 7 standard lifecycle phases:
 5. Import (`ImportStateVerify: true`, ignoring write-only secrets if any)
 6. Out-of-band `404` Read → state removal (plus `projectMissing` if project-scoped)
 7. Delete (including `404` Delete succeeds)
+8. Older self-hosted instance (`TestLifecycle<Name>OnOlderLogfire`) when `route_versions.json` records a minimum release: verify an unrouted `404` returns a clear minimum-version error instead of removing state.
 
 Register the resource in `internal/provider/provider.go` and `internal/provider/openapi_field_coverage_test.go` so auto-discovered suites (`TestSchemaConventions`, `TestOpenAPIResourceFieldCoverage`, `TestEmptyIDMakesNoRequests`, `TestDeleteNotFoundSucceeds`) cover it automatically.
 

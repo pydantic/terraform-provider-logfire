@@ -136,7 +136,7 @@ conflict error. Manage such a rule in the Logfire UI.
 
 - `created_at` (String) Timestamp when the rule was created.
 - `id` (String) Rule UUID.
-- `source` (String) `user` for a rule created through Terraform, the API, or the editor. `builtin` for a rule installed from the Logfire catalog.
+- `source` (String) `user` for a rule created through the provider, the API, or the editor. `builtin` for a rule installed from the Logfire catalog.
 - `template_slug` (String) Catalog template of a `builtin` rule. Null for a `user` rule.
 
 <a id="nestedatt--targets"></a>

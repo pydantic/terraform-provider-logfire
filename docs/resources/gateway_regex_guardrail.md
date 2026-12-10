@@ -123,7 +123,7 @@ space, so a conflict can come from a guardrail of another kind.
 
 - `description` (String) Guardrail description. At most 1000 characters.
 - `flags` (String) Regular expression flags, any of `g`, `i`, `m`, and `s`. Defaults to no flags.
-- `sample_messages` (Attributes List) Sample messages that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, Terraform keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 50 messages. (see [below for nested schema](#nestedatt--sample_messages))
+- `sample_messages` (Attributes List) Sample messages that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, the provider keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 50 messages. (see [below for nested schema](#nestedatt--sample_messages))
 
 ### Read-Only
 

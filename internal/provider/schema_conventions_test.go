@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	fwprovider "github.com/hashicorp/terraform-plugin-framework/provider"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -32,6 +35,17 @@ func TestSchemaConventions(t *testing.T) {
 
 	ctx := t.Context()
 	p := New("test")()
+
+	var provSchemaResp fwprovider.SchemaResponse
+	p.Schema(ctx, fwprovider.SchemaRequest{}, &provSchemaResp)
+	if provSchemaResp.Diagnostics.HasError() {
+		t.Fatalf("provider Schema() diagnostics: %v", provSchemaResp.Diagnostics)
+	}
+	checkDescriptionToolNeutral(t, "provider", provSchemaResp.Schema.MarkdownDescription, provSchemaResp.Schema.Description)
+	for attrName, attr := range provSchemaResp.Schema.Attributes {
+		checkDescriptionToolNeutral(t, "provider."+attrName, attr.GetMarkdownDescription(), attr.GetDescription())
+	}
+
 	resources := p.Resources(ctx)
 	if len(resources) == 0 {
 		t.Fatal("provider registered no resources")
@@ -76,6 +90,7 @@ func TestSchemaConventions(t *testing.T) {
 			if strings.TrimSpace(s.MarkdownDescription) == "" && strings.TrimSpace(s.Description) == "" {
 				t.Errorf("%s must define a non-empty schema description", typeName)
 			}
+			checkDescriptionToolNeutral(t, typeName, s.MarkdownDescription, s.Description)
 
 			if len(s.Blocks) > 0 {
 				if legacyBlockResources[typeName] {
@@ -118,6 +133,25 @@ func TestSchemaConventions(t *testing.T) {
 		})
 	}
 
+	for _, build := range p.DataSources(ctx) {
+		d := build()
+		var meta datasource.MetadataResponse
+		d.Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "logfire"}, &meta)
+		typeName := meta.TypeName
+		t.Run("data_source_"+typeName, func(t *testing.T) {
+			var resp datasource.SchemaResponse
+			d.Schema(ctx, datasource.SchemaRequest{}, &resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("data source %s Schema() diagnostics: %v", typeName, resp.Diagnostics)
+			}
+			if strings.TrimSpace(resp.Schema.MarkdownDescription) == "" && strings.TrimSpace(resp.Schema.Description) == "" {
+				t.Errorf("data source %s must define a non-empty schema description", typeName)
+			}
+			checkDescriptionToolNeutral(t, "data_source "+typeName, resp.Schema.MarkdownDescription, resp.Schema.Description)
+			checkDataSourceAttributesConventions(t, typeName, "", resp.Schema.Attributes)
+		})
+	}
+
 	for name := range legacyBlockResources {
 		if !usedLegacyBlock[name] {
 			t.Errorf("stale legacyBlockResources allowlist entry %q can be removed", name)
@@ -149,6 +183,7 @@ func checkAttributesConventions(t *testing.T, typeName, prefix string, attrs map
 		if strings.TrimSpace(attr.GetMarkdownDescription()) == "" && strings.TrimSpace(attr.GetDescription()) == "" {
 			t.Errorf("%s attribute %q must define a non-empty description", typeName, full)
 		}
+		checkDescriptionToolNeutral(t, typeName+"."+full, attr.GetMarkdownDescription(), attr.GetDescription())
 		if looksLikeSecretAttr(name) && !attr.IsSensitive() {
 			t.Errorf("%s attribute %q looks like a secret/credential and must set Sensitive: true", typeName, full)
 		}
@@ -170,6 +205,7 @@ func checkBlockConventions(t *testing.T, typeName, prefix string, blk schema.Blo
 	if strings.TrimSpace(blk.GetMarkdownDescription()) == "" && strings.TrimSpace(blk.GetDescription()) == "" {
 		t.Errorf("%s block %q must define a non-empty description", typeName, prefix)
 	}
+	checkDescriptionToolNeutral(t, typeName+"."+prefix, blk.GetMarkdownDescription(), blk.GetDescription())
 	switch b := blk.(type) {
 	case schema.SingleNestedBlock:
 		checkAttributesConventions(t, typeName, prefix, b.Attributes)
@@ -185,6 +221,42 @@ func checkBlockConventions(t *testing.T, typeName, prefix string, blk schema.Blo
 		checkAttributesConventions(t, typeName, prefix, b.NestedObject.Attributes)
 		for childName, child := range b.NestedObject.Blocks {
 			checkBlockConventions(t, typeName, prefix+"."+childName, child)
+		}
+	}
+}
+
+func checkDataSourceAttributesConventions(t *testing.T, typeName, prefix string, attrs map[string]dsschema.Attribute) {
+	t.Helper()
+	for name, attr := range attrs {
+		full := name
+		if prefix != "" {
+			full = prefix + "." + name
+		}
+		if strings.TrimSpace(attr.GetMarkdownDescription()) == "" && strings.TrimSpace(attr.GetDescription()) == "" {
+			t.Errorf("data source %s attribute %q must define a non-empty description", typeName, full)
+		}
+		checkDescriptionToolNeutral(t, "data_source "+typeName+"."+full, attr.GetMarkdownDescription(), attr.GetDescription())
+		switch nested := attr.(type) {
+		case dsschema.SingleNestedAttribute:
+			checkDataSourceAttributesConventions(t, typeName, full, nested.Attributes)
+		case dsschema.ListNestedAttribute:
+			checkDataSourceAttributesConventions(t, typeName, full, nested.NestedObject.Attributes)
+		case dsschema.SetNestedAttribute:
+			checkDataSourceAttributesConventions(t, typeName, full, nested.NestedObject.Attributes)
+		case dsschema.MapNestedAttribute:
+			checkDataSourceAttributesConventions(t, typeName, full, nested.NestedObject.Attributes)
+		}
+	}
+}
+
+// checkDescriptionToolNeutral rejects Terraform-specific wording in schema
+// descriptions because the Pulumi Terraform bridge elides descriptions that
+// mention "Terraform" when generating SDK docs for pydantic/pulumi-logfire.
+func checkDescriptionToolNeutral(t *testing.T, target, mdDesc, plainDesc string) {
+	t.Helper()
+	for _, desc := range []string{mdDesc, plainDesc} {
+		if strings.Contains(strings.ToLower(desc), "terraform") {
+			t.Errorf("%s description contains Terraform-specific phrasing (which the Pulumi bridge elides): %q", target, desc)
 		}
 	}
 }

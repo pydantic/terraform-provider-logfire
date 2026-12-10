@@ -155,7 +155,7 @@ func gatewayRoutingAttribute() schema.SingleNestedAttribute {
 				MarkdownDescription: "Target groups by group ID. A group ID starts with a lowercase letter " +
 					"and has at most 64 lowercase letters, digits, underscores, or hyphens. " +
 					"A changed policy has at most 16 groups. A policy that an older Logfire editor saved can " +
-					"read as more groups, and Terraform keeps it while `routing` stays unchanged.",
+					"read as more groups, and the provider keeps it while `routing` stays unchanged.",
 				Validators: []validator.Map{
 					mapvalidator.SizeAtLeast(1),
 					mapvalidator.KeysAre(stringvalidator.RegexMatches(

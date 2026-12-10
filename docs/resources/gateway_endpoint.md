@@ -215,7 +215,7 @@ Optional:
 
 Required:
 
-- `groups` (Attributes Map) Target groups by group ID. A group ID starts with a lowercase letter and has at most 64 lowercase letters, digits, underscores, or hyphens. A changed policy has at most 16 groups. A policy that an older Logfire editor saved can read as more groups, and Terraform keeps it while `routing` stays unchanged. (see [below for nested schema](#nestedatt--routing--groups))
+- `groups` (Attributes Map) Target groups by group ID. A group ID starts with a lowercase letter and has at most 64 lowercase letters, digits, underscores, or hyphens. A changed policy has at most 16 groups. A policy that an older Logfire editor saved can read as more groups, and the provider keeps it while `routing` stays unchanged. (see [below for nested schema](#nestedatt--routing--groups))
 - `strategy` (String) Routing strategy. The only value is `smart`, which routes by CEL rules.
 
 Optional:

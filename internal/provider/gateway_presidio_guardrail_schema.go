@@ -89,7 +89,7 @@ func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resou
 				ElementType:         types.StringType,
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Sample texts that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, Terraform keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 20 texts of at most 4000 characters each.",
+				MarkdownDescription: "Sample texts that the Logfire UI shows in the guardrail editor. They do not change what the Gateway enforces. If you omit this attribute, the provider keeps the samples stored in Logfire, including samples set in the UI. Set it to `[]` to remove them. At most 20 texts of at most 4000 characters each.",
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(20),
 					listvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(4000)),
@@ -98,7 +98,7 @@ func (r *GatewayPresidioGuardrailResource) Schema(ctx context.Context, req resou
 			},
 			"status": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Whether the Gateway runs the guardrail: `active`, `inactive`, or `error`. It can change outside Terraform, for example when the connection is disabled.",
+				MarkdownDescription: "Whether the Gateway runs the guardrail: `active`, `inactive`, or `error`. It can change outside the provider, for example when the connection is disabled.",
 			},
 			"inactive_reason": schema.StringAttribute{
 				Computed:            true,

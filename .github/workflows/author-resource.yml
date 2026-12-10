@@ -108,15 +108,34 @@ jobs:
           print("EOF")
           PY
 
+      - name: Generate automation app token (optional)
+        id: app-token
+        if: ${{ vars.OPENAPI_SYNC_APP_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.OPENAPI_SYNC_APP_ID }}
+          private-key: ${{ secrets.OPENAPI_SYNC_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Prefer a GitHub App or PAT token so drafted PRs trigger test.yml and Macroscope automatically.
+          token: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
 
-      - name: Checkout PR branch when triggered from a PR comment
-        if: github.event_name == 'issue_comment'
+      - name: Checkout PR branch and resolve base branch when triggered from a PR comment
+        id: pr_context
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh pr checkout "${{ github.event.issue.number }}"
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "$EVENT_NAME" == "issue_comment" ]]; then
+            BASE_BRANCH="$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')"
+            gh pr checkout "$PR_NUMBER"
+            echo "base_branch=${BASE_BRANCH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_branch=main" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -156,7 +175,8 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           settings: ".claude/settings.json"
           prompt: |
-            Implement the Terraform resource `${{ steps.target.outputs.resource_name }}` for OpenAPI path prefix `${{ steps.target.outputs.path_prefix }}`.
+            Implement or update the Terraform resource `${{ steps.target.outputs.resource_name }}` for OpenAPI path prefix `${{ steps.target.outputs.path_prefix }}`.
+            If `${{ steps.target.outputs.resource_name }}` already exists in `internal/provider/`, update its schema, CRUD wiring, lifecycle tests, docs, and `openapi/provider-schema-lock.json` to cover any missing or updated OpenAPI fields reported by `TestOpenAPIResourceFieldCoverage`.
 
             Read and strictly follow:
             1. `.agents/skills/author-terraform-resource/SKILL.md`
@@ -180,6 +200,8 @@ jobs:
       - name: Run deterministic verification gate
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py' -v
+          go mod tidy
+          git diff --exit-code go.mod go.sum
           make generate
           make fmt
           go test -race -timeout=10m ./...
@@ -192,10 +214,13 @@ jobs:
       - name: Push branch and open draft PR
         if: ${{ inputs.dry_run != true }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           RESOURCE_NAME: ${{ steps.target.outputs.resource_name }}
           PATH_PREFIX: ${{ steps.target.outputs.path_prefix }}
           BRANCH: ${{ steps.target.outputs.branch }}
+          BASE_BRANCH: ${{ steps.pr_context.outputs.base_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_PR_NUMBER: ${{ github.event.issue.number }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "No changes produced by agent."
@@ -207,16 +232,22 @@ jobs:
 
           EXISTING_PR="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then
-            echo "Updated existing draft PR #${EXISTING_PR}"
+            PR_URL="$(gh pr view "$EXISTING_PR" --json url --jq '.url')"
+            echo "Updated existing draft PR #${EXISTING_PR}: ${PR_URL}"
           else
-            gh pr create \
+            PR_URL="$(gh pr create \
               --draft \
-              --base main \
+              --base "${BASE_BRANCH}" \
               --head "${BRANCH}" \
-              --title "feat(provider): add ${RESOURCE_NAME}" \
-              --body "Automated draft implementing \`${RESOURCE_NAME}\` from OpenAPI routes matching \`${PATH_PREFIX}\`.
+              --title "feat(provider): draft ${RESOURCE_NAME}" \
+              --body "Automated draft implementing or updating \`${RESOURCE_NAME}\` from OpenAPI routes matching \`${PATH_PREFIX}\`.
 
-          Verified in CI with \`make generate && make fmt && make lint && make test\` (including \`TestSchemaConventions\`, \`TestEmptyIDMakesNoRequests\`, \`TestDeleteNotFoundSucceeds\`, \`TestOpenAPI*\`, and \`openapitest\` lifecycle tests).
+          Verified in CI with \`make generate && make fmt && make lint && make test\` (including \`TestSchemaConventions\`, \`TestOpenAPIResourceFieldCoverage\`, \`TestEmptyIDMakesNoRequests\`, \`TestDeleteNotFoundSucceeds\`, \`TestOpenAPI*\`, and \`openapitest\` lifecycle tests).
 
-          Please review schema naming, ForceNew boundaries, secret handling, and docs before marking Ready for Review."
+          Please review schema naming, ForceNew boundaries, secret handling, and docs before marking Ready for Review.")"
+            echo "Created draft PR: ${PR_URL}"
+          fi
+
+          if [[ "$EVENT_NAME" == "issue_comment" && -n "$TRIGGER_PR_NUMBER" ]]; then
+            gh pr comment "$TRIGGER_PR_NUMBER" --body "Drafted \`${RESOURCE_NAME}\` against \`${BASE_BRANCH}\`: ${PR_URL}"
           fi

@@ -211,10 +211,30 @@ jobs:
             CHECK_SUMMARY="✅ \`make generate-openapi\`, \`TestOpenAPI*\`, \`TestOpenAPIResourceFieldCoverage\`, \`TestSchemaConventions\`, \`TestProviderSchemaCompatibility\`, and \`go build ./...\` passed against the updated schema."
           fi
 
+          FAILURE_DETAILS=""
+          if [[ "$VERIFY_SCHEMA_STATUS" != "0" && -f /tmp/openapi-schema-test.log ]]; then
+            SCHEMA_LINES="$(grep -E '(openapi_field_coverage_test\.go:|schema_compat_test\.go:|schema_conventions_test\.go:|BREAKING|--- FAIL:)' /tmp/openapi-schema-test.log | head -n 40 || true)"
+            if [[ -n "$SCHEMA_LINES" ]]; then
+              FAILURE_DETAILS+=$'\n\n### Schema / Field Coverage Failures\n```text\n'"${SCHEMA_LINES}"$'\n```'
+            fi
+          fi
+          if [[ "$VERIFY_OPENAPI_STATUS" != "0" && -f /tmp/openapi-test.log ]]; then
+            OPENAPI_LINES="$(grep -E '(openapi_contract_test\.go:|--- FAIL:|not covered|stale ignored)' /tmp/openapi-test.log | head -n 40 || true)"
+            if [[ -n "$OPENAPI_LINES" ]]; then
+              FAILURE_DETAILS+=$'\n\n### OpenAPI Contract / Route Coverage Failures\n```text\n'"${OPENAPI_LINES}"$'\n```'
+            fi
+          fi
+          if [[ -n "$FAILURE_DETAILS" ]]; then
+            FAILURE_DETAILS+=$'\n\nTo draft or update a resource against this sync branch, comment `/draft-resource logfire_<name> /v1/<path-prefix>` on this PR.'
+          fi
+
           {
             echo "Automated sync of \`openapi/api.json\` from production Logfire release \`${RELEASE_TAG}\` (triggered by \`${GITHUB_EVENT_NAME}\`)."
             echo ""
             echo "${CHECK_SUMMARY}"
+            if [[ -n "$FAILURE_DETAILS" ]]; then
+              printf '%s\n' "$FAILURE_DETAILS"
+            fi
             echo ""
             cat "$DIFF_MD"
           } > "$PR_BODY"

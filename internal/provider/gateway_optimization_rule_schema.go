@@ -166,7 +166,7 @@ func (r *GatewayOptimizationRuleResource) Schema(ctx context.Context, req resour
 			},
 			"source": schema.StringAttribute{
 				Computed: true,
-				MarkdownDescription: "`user` for a rule created through Terraform, the API, or the editor. " +
+				MarkdownDescription: "`user` for a rule created through the provider, the API, or the editor. " +
 					"`builtin` for a rule installed from the Logfire catalog.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},

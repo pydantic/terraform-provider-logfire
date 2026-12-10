@@ -69,7 +69,7 @@ func (r *FrontendApplicationResource) Schema(ctx context.Context, req resource.S
 			},
 			"name": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Application name. Logfire overwrites `service.name` with this value. The API cannot rename an application, so changing this replaces it, unless the new value is its current name in Logfire. After a rename in the Logfire UI, Terraform keeps the configured name and plans no change. Update this value to the new name to follow the rename without a replacement.",
+				MarkdownDescription: "Application name. Logfire overwrites `service.name` with this value. The API cannot rename an application, so changing this replaces it, unless the new value is its current name in Logfire. After a rename in the Logfire UI, the provider keeps the configured name and plans no change. Update this value to the new name to follow the rename without a replacement.",
 				PlanModifiers:       []planmodifier.String{replaceUnlessServerName},
 				Validators:          nonEmpty,
 			},
