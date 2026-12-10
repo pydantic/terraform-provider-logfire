@@ -110,24 +110,24 @@
       "reason": "Interactive onboarding progress endpoint, not declarative infrastructure."
     },
     "GET /v1/projects/{project_id}/variables/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "Path-scoped mirror of the /v1/variables/ SDK/CLI runtime config sync surface; not managed by Terraform."
     },
     "POST /v1/projects/{project_id}/variables/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "Path-scoped mirror of the /v1/variables/ SDK/CLI runtime config sync surface; not managed by Terraform."
     },
     "GET /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "Path-scoped mirror of the /v1/variables/ SDK/CLI runtime config sync surface; not managed by Terraform."
     },
     "PUT /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "Path-scoped mirror of the /v1/variables/ SDK/CLI runtime config sync surface; not managed by Terraform."
     },
     "DELETE /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "Path-scoped mirror of the /v1/variables/ SDK/CLI runtime config sync surface; not managed by Terraform."
     },
     "PATCH /v1/projects/{project_id}/write-tokens/{token_id}/expire/": {
       "category": "runtime_action",

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -191,6 +192,43 @@ var openAPIDataSourceFieldMappings = map[string]openAPIFieldCoverageSpec{
 	},
 }
 
+type openAPISchemaNode struct {
+	Ref        string                     `json:"$ref"`
+	Properties map[string]json.RawMessage `json:"properties"`
+	AllOf      []openAPISchemaNode        `json:"allOf"`
+	OneOf      []openAPISchemaNode        `json:"oneOf"`
+	AnyOf      []openAPISchemaNode        `json:"anyOf"`
+}
+
+func collectOpenAPIProperties(
+	node openAPISchemaNode,
+	allSchemas map[string]openAPISchemaNode,
+	visited map[string]struct{},
+	out map[string]struct{},
+) {
+	if strings.HasPrefix(node.Ref, "#/components/schemas/") {
+		refName := strings.TrimPrefix(node.Ref, "#/components/schemas/")
+		if _, seen := visited[refName]; !seen {
+			visited[refName] = struct{}{}
+			if target, ok := allSchemas[refName]; ok {
+				collectOpenAPIProperties(target, allSchemas, visited, out)
+			}
+		}
+	}
+	for prop := range node.Properties {
+		out[prop] = struct{}{}
+	}
+	for _, branch := range node.AllOf {
+		collectOpenAPIProperties(branch, allSchemas, visited, out)
+	}
+	for _, branch := range node.OneOf {
+		collectOpenAPIProperties(branch, allSchemas, visited, out)
+	}
+	for _, branch := range node.AnyOf {
+		collectOpenAPIProperties(branch, allSchemas, visited, out)
+	}
+}
+
 // TestOpenAPIResourceFieldCoverage compares every mapped /v1/ OpenAPI request
 // and read DTO property in openapi/api.json against each provider resource and
 // data source schema so newly added backend fields fail CI and sync-openapi.yml
@@ -205,9 +243,7 @@ func TestOpenAPIResourceFieldCoverage(t *testing.T) {
 	}
 	var doc struct {
 		Components struct {
-			Schemas map[string]struct {
-				Properties map[string]json.RawMessage `json:"properties"`
-			} `json:"schemas"`
+			Schemas map[string]openAPISchemaNode `json:"schemas"`
 		} `json:"components"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -266,9 +302,7 @@ func checkOpenAPIFieldCoverage(
 	kind string,
 	tfSchemas map[string]map[string]struct{},
 	mappings map[string]openAPIFieldCoverageSpec,
-	openAPISchemas map[string]struct {
-		Properties map[string]json.RawMessage `json:"properties"`
-	},
+	openAPISchemas map[string]openAPISchemaNode,
 ) {
 	t.Helper()
 
@@ -308,14 +342,16 @@ func checkOpenAPIFieldCoverage(
 				t.Errorf("%s %s references unknown OpenAPI schema %q", kind, name, schemaName)
 				continue
 			}
-			for prop := range s.Properties {
-				openAPIProps[prop] = struct{}{}
-			}
+			visited := map[string]struct{}{schemaName: {}}
+			collectOpenAPIProperties(s, openAPISchemas, visited, openAPIProps)
 		}
 
 		for _, ignored := range spec.IgnoredFields {
 			if _, exists := openAPIProps[ignored]; !exists {
 				t.Errorf("%s %s ignores %q, which does not exist on any mapped OpenAPI schema %v (remove stale ignore)", kind, name, ignored, spec.Schemas)
+			}
+			if _, inTF := tfFields[ignored]; inTF {
+				t.Errorf("%s %s ignores %q, which is already exposed in the Terraform schema (remove stale ignore)", kind, name, ignored)
 			}
 			if _, renamed := spec.RenamedFields[ignored]; renamed {
 				t.Errorf("%s %s lists %q in both RenamedFields and IgnoredFields", kind, name, ignored)

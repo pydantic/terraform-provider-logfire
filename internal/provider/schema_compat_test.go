@@ -213,6 +213,52 @@ func TestDiffSchemaLockDetectsBreakingChanges(t *testing.T) {
 	if len(woBreaking) != 1 || !strings.Contains(woBreaking[0], "write_only changed") {
 		t.Fatalf("woChanged: breaking=%v, want 1 write_only changed error", woBreaking)
 	}
+
+	// WriteOnly nested inside a newly added resource, newly added optional nested attribute,
+	// or newly added block must also be flagged as breaking.
+	nestedWO := providerSchemaLock{
+		Version: 1,
+		Resources: map[string]schemaLockEntry{
+			"logfire_example": {
+				Attributes: map[string]attrLockEntry{
+					"id":       {Kind: "string", Computed: true},
+					"name":     {Kind: "string", Optional: true},
+					"req_only": {Kind: "string", Required: true},
+					"plain":    {Kind: "string", Optional: true},
+					"mutable":  {Kind: "string", Optional: true},
+					"dur":      {Kind: "string", Optional: true, CustomType: "provider.alertDurationType"},
+					"secret":   {Kind: "string", Optional: true, Sensitive: true},
+					"count":    {Kind: "int64", Optional: true},
+					"nested": {
+						Kind:     "single_nested",
+						Optional: true,
+						Attributes: map[string]attrLockEntry{
+							"token_wo": {Kind: "string", Optional: true, WriteOnly: true},
+						},
+					},
+				},
+				Blocks: map[string]blockLockEntry{
+					"auth": {
+						Kind: "single_nested_block",
+						Attributes: map[string]attrLockEntry{
+							"secret_wo": {Kind: "string", Optional: true, WriteOnly: true},
+						},
+					},
+				},
+			},
+			"logfire_new_resource": {
+				Attributes: map[string]attrLockEntry{
+					"id":     {Kind: "string", Computed: true},
+					"key_wo": {Kind: "string", Optional: true, WriteOnly: true},
+				},
+			},
+		},
+		DataSources: map[string]schemaLockEntry{},
+	}
+	nestedWOBreaking, _ := diffProviderSchemaLock(base, nestedWO)
+	if len(nestedWOBreaking) != 3 {
+		t.Fatalf("nestedWO: breaking=%v, want 3 WriteOnly breaking findings (new attr, new block, new resource)", nestedWOBreaking)
+	}
 }
 
 func captureProviderSchemaLock(t *testing.T, ctx context.Context) providerSchemaLock {
@@ -590,6 +636,7 @@ func diffProviderSchemaLock(want, got providerSchemaLock) (breaking, additive []
 		diffAttrMap("provider", want.Provider.Attributes, got.Provider.Attributes, &breaking, &additive)
 	} else if want.Provider == nil && got.Provider != nil {
 		additive = append(additive, "provider schema added")
+		checkNewAttrsWriteOnly("provider", got.Provider.Attributes, &breaking)
 	} else if want.Provider != nil && got.Provider == nil {
 		breaking = append(breaking, "provider schema removed")
 	}
@@ -615,9 +662,11 @@ func diffSchemaMap(kind string, want, got map[string]schemaLockEntry, breaking, 
 		diffAttrMap(kind+" "+name, w.Attributes, g.Attributes, breaking, additive)
 		diffBlockMap(kind+" "+name, w.Blocks, g.Blocks, breaking, additive)
 	}
-	for name := range got {
+	for name, g := range got {
 		if _, ok := want[name]; !ok {
 			*additive = append(*additive, fmt.Sprintf("%s %s added", kind, name))
+			checkNewAttrsWriteOnly(kind+" "+name, g.Attributes, breaking)
+			checkNewBlocksWriteOnly(kind+" "+name, g.Blocks, breaking)
 		}
 	}
 }
@@ -650,6 +699,7 @@ func diffAttrMap(prefix string, want, got map[string]attrLockEntry, breaking, ad
 			} else {
 				*additive = append(*additive, fmt.Sprintf("%s added", full))
 			}
+			checkNewAttrsWriteOnly(full, g.Attributes, breaking)
 			continue
 		}
 		if w.Kind != g.Kind || w.ElementType != g.ElementType {
@@ -713,9 +763,30 @@ func diffBlockMap(prefix string, want, got map[string]blockLockEntry, breaking, 
 		diffAttrMap(full, w.Attributes, g.Attributes, breaking, additive)
 		diffBlockMap(full, w.Blocks, g.Blocks, breaking, additive)
 	}
-	for name := range got {
+	for name, g := range got {
 		if _, ok := want[name]; !ok {
-			*additive = append(*additive, fmt.Sprintf("%s.block(%s) added", prefix, name))
+			full := prefix + ".block(" + name + ")"
+			*additive = append(*additive, fmt.Sprintf("%s added", full))
+			checkNewAttrsWriteOnly(full, g.Attributes, breaking)
+			checkNewBlocksWriteOnly(full, g.Blocks, breaking)
 		}
+	}
+}
+
+func checkNewAttrsWriteOnly(prefix string, attrs map[string]attrLockEntry, breaking *[]string) {
+	for name, a := range attrs {
+		full := prefix + "." + name
+		if a.WriteOnly {
+			*breaking = append(*breaking, fmt.Sprintf("%s added as WriteOnly (requires Terraform 1.11+; CI tests Terraform 1.8.*)", full))
+		}
+		checkNewAttrsWriteOnly(full, a.Attributes, breaking)
+	}
+}
+
+func checkNewBlocksWriteOnly(prefix string, blocks map[string]blockLockEntry, breaking *[]string) {
+	for name, blk := range blocks {
+		full := prefix + ".block(" + name + ")"
+		checkNewAttrsWriteOnly(full, blk.Attributes, breaking)
+		checkNewBlocksWriteOnly(full, blk.Blocks, breaking)
 	}
 }
