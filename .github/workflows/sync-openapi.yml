@@ -138,9 +138,7 @@ jobs:
           set +e
           {
             go build ./... &&
-            go test -v ./internal/provider -run '^TestSchemaConventions$' &&
-            go test -v ./internal/provider -run '^TestOpenAPIResourceFieldCoverage$' &&
-            go test -v ./internal/provider -run '^TestProviderSchemaCompatibility$'
+            go test -v ./internal/provider -run '^(TestSchemaConventions|TestOpenAPIResourceFieldCoverage|TestProviderSchemaCompatibility)$'
           } > /tmp/openapi-schema-test.log 2>&1
           STATUS=$?
           cat /tmp/openapi-schema-test.log
@@ -216,15 +214,22 @@ jobs:
           import re, sys
           lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
           out = []
+          pending_blanks = []
           in_block = False
           for line in lines:
-              if re.match(r"^\s+[a-zA-Z0-9_]+_test\.go:\d+:", line):
+              if re.match(r"^\s+[a-zA-Z0-9_]+_test\.go:\d+:", line) or re.match(r"^(?:# |\S+\.go:\d+:)", line):
+                  pending_blanks.clear()
                   in_block = True
                   out.append(line)
               elif in_block:
-                  if re.match(r"^\s{8,}\S", line) and not line.lstrip().startswith("--- "):
+                  if line.strip() == "":
+                      pending_blanks.append("")
+                  elif re.match(r"^(?:\s{8,}|\t)\S", line) and not line.lstrip().startswith(("--- ", "=== ")):
+                      out.extend(pending_blanks)
+                      pending_blanks.clear()
                       out.append(line)
                   else:
+                      pending_blanks.clear()
                       in_block = False
                       if line.lstrip().startswith("--- FAIL:"):
                           out.append(line)
@@ -240,13 +245,13 @@ jobs:
           if [[ "$VERIFY_SCHEMA_STATUS" != "0" && -f /tmp/openapi-schema-test.log ]]; then
             SCHEMA_LINES="$(extract_go_failures /tmp/openapi-schema-test.log || true)"
             if [[ -n "$SCHEMA_LINES" ]]; then
-              FAILURE_DETAILS+=$'\n\n### Schema / Field Coverage Failures\n```text\n'"${SCHEMA_LINES}"$'\n```'
+              FAILURE_DETAILS+=$'\n\n### Schema / Field Coverage Failures\n````text\n'"${SCHEMA_LINES}"$'\n````'
             fi
           fi
           if [[ "$VERIFY_OPENAPI_STATUS" != "0" && -f /tmp/openapi-test.log ]]; then
             OPENAPI_LINES="$(extract_go_failures /tmp/openapi-test.log || true)"
             if [[ -n "$OPENAPI_LINES" ]]; then
-              FAILURE_DETAILS+=$'\n\n### OpenAPI Contract / Route Coverage Failures\n```text\n'"${OPENAPI_LINES}"$'\n```'
+              FAILURE_DETAILS+=$'\n\n### OpenAPI Contract / Route Coverage Failures\n````text\n'"${OPENAPI_LINES}"$'\n````'
             fi
           fi
           if [[ -n "$FAILURE_DETAILS" ]]; then

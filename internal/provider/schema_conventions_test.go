@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -148,6 +149,9 @@ func TestSchemaConventions(t *testing.T) {
 				t.Errorf("data source %s must define a non-empty schema description", typeName)
 			}
 			checkDescriptionToolNeutral(t, "data_source "+typeName, resp.Schema.MarkdownDescription, resp.Schema.Description)
+			if len(resp.Schema.Blocks) > 0 {
+				t.Errorf("data source %s defines %d schema Block(s); data sources must use Attributes instead of Blocks", typeName, len(resp.Schema.Blocks))
+			}
 			checkDataSourceAttributesConventions(t, typeName, "", resp.Schema.Attributes)
 		})
 	}
@@ -249,14 +253,20 @@ func checkDataSourceAttributesConventions(t *testing.T, typeName, prefix string,
 	}
 }
 
-// checkDescriptionToolNeutral rejects Terraform-specific wording in schema
-// descriptions because the Pulumi Terraform bridge elides descriptions that
-// mention "Terraform" when generating SDK docs for pydantic/pulumi-logfire.
+var (
+	terraformWordRe = regexp.MustCompile(`(?i)\bterraform\b`)
+	hclLifecycleRe  = regexp.MustCompile(`(?i)\blifecycle\s*\{|\blifecycle\.[a-z_]+`)
+)
+
+// checkDescriptionToolNeutral rejects Terraform-specific wording and HCL
+// lifecycle syntax in schema descriptions because the Pulumi Terraform bridge
+// elides descriptions that mention "Terraform" and Pulumi uses resource options
+// rather than HCL lifecycle blocks.
 func checkDescriptionToolNeutral(t *testing.T, target, mdDesc, plainDesc string) {
 	t.Helper()
 	for _, desc := range []string{mdDesc, plainDesc} {
-		if strings.Contains(strings.ToLower(desc), "terraform") {
-			t.Errorf("%s description contains Terraform-specific phrasing (which the Pulumi bridge elides): %q", target, desc)
+		if terraformWordRe.MatchString(desc) || hclLifecycleRe.MatchString(desc) {
+			t.Errorf("%s description contains Terraform-specific phrasing or HCL lifecycle syntax (incompatible with downstream Pulumi docs): %q", target, desc)
 		}
 	}
 }

@@ -100,12 +100,13 @@ jobs:
               sys.exit(1)
 
           branch = f"feat/agent-{resource_name.replace('_', '-')}"
+          delim = f"EOF_{os.urandom(16).hex()}"
           print(f"resource_name={resource_name}")
           print(f"path_prefix={path_prefix}")
           print(f"branch={branch}")
-          print("extra<<EOF")
+          print(f"extra<<{delim}")
           print(extra)
-          print("EOF")
+          print(delim)
           PY
 
       - name: Generate automation app token (optional)
@@ -127,15 +128,21 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.issue.number }}
+          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           if [[ "$EVENT_NAME" == "issue_comment" ]]; then
             IS_FORK="$(gh pr view "$PR_NUMBER" --json isCrossRepository --jq '.isCrossRepository')"
-            if [[ "$IS_FORK" == "true" ]]; then
-              echo "::error::Refusing to run /draft-resource on a cross-repository fork PR."
+            if [[ "$IS_FORK" != "false" ]]; then
+              echo "::error::Refusing to run /draft-resource on a cross-repository fork PR (isCrossRepository=${IS_FORK})."
               exit 1
             fi
-            BASE_BRANCH="$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')"
+            read -r HEAD_REF BASE_REF < <(gh pr view "$PR_NUMBER" --json headRefName,baseRefName --jq '[.headRefName, .baseRefName] | @tsv')
+            if [[ "$HEAD_REF" == "$TARGET_BRANCH" ]]; then
+              BASE_BRANCH="$BASE_REF"
+            else
+              BASE_BRANCH="$HEAD_REF"
+            fi
             gh pr checkout "$PR_NUMBER"
             echo "base_branch=${BASE_BRANCH}" >> "$GITHUB_OUTPUT"
           else
@@ -146,6 +153,9 @@ jobs:
         with:
           go-version-file: 'go.mod'
           cache: true
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -196,17 +206,28 @@ jobs:
             - Write Pulumi-bridge-friendly schema descriptions (no `Terraform`, `terraform apply`, or `lifecycle { ... }` prose).
             - Remove covered routes from `openapi/coverage.json` and register the resource's OpenAPI schemas in `internal/provider/openapi_field_coverage_test.go`.
             - Add `examples/resources/${{ steps.target.outputs.resource_name }}/` (`resource.tf` and `import.sh`), run `make update-schema-lock` to record the additive schema in `openapi/provider-schema-lock.json`, and run `make generate`.
-            - Add an `openapitest.NewServer`-backed lifecycle test covering all 7 phases.
+            - Add an `openapitest.NewServer`-backed lifecycle test covering all 8 lifecycle phases documented in `.agents/skills/author-terraform-resource/SKILL.md`.
             - Update `CHANGELOG.md` under `## Unreleased`.
             - Run `make update-schema-lock && make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
             - Do NOT push or create a PR yourself; leave all verified changes ready in the working tree.
           claude_args: ${{ inputs.model != '' && format('--model {0} --max-turns 40', inputs.model) || '--max-turns 40' }}
 
       - name: Run deterministic verification gate
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py' -v
-          go mod tidy
-          git diff --exit-code go.mod go.sum
+          if [[ "$DRY_RUN" == "true" ]]; then
+            cp go.mod /tmp/go.mod.pre && cp go.sum /tmp/go.sum.pre
+            cp tools/go.mod /tmp/tools.go.mod.pre && cp tools/go.sum /tmp/tools.go.sum.pre
+            go mod tidy
+            (cd tools && go mod tidy)
+            cmp -s /tmp/go.mod.pre go.mod && cmp -s /tmp/go.sum.pre go.sum
+            cmp -s /tmp/tools.go.mod.pre tools/go.mod && cmp -s /tmp/tools.go.sum.pre tools/go.sum
+          else
+            go mod tidy
+            (cd tools && go mod tidy)
+          fi
           make generate
           make fmt
           go test -race -timeout=10m ./...
@@ -257,3 +278,12 @@ jobs:
           if [[ "$EVENT_NAME" == "issue_comment" && -n "$TRIGGER_PR_NUMBER" ]]; then
             gh pr comment "$TRIGGER_PR_NUMBER" --body "Drafted \`${RESOURCE_NAME}\` against \`${BASE_BRANCH}\`: ${PR_URL}"
           fi
+
+      - name: Comment on triggering PR on failure
+        if: ${{ failure() && github.event_name == 'issue_comment' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.OPENAPI_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "$PR_NUMBER" --body "❌ \`/draft-resource\` workflow failed — see ${RUN_URL} for details."
