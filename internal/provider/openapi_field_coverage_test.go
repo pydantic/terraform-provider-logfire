@@ -177,6 +177,9 @@ var openAPIResourceFieldMappings = map[string]openAPIFieldCoverageSpec{
 			"updated_at", "updated_by_name",
 		},
 	},
+	"logfire_variable": {
+		Schemas: []string{"VariableDefinitionCreateV1", "VariableDefinitionPatchV1", "VariableDefinitionReadV1"},
+	},
 	"logfire_write_token": {
 		Schemas: []string{"CreateWriteTokenInput", "WriteTokenRead", "CreateWriteTokenOutput"},
 		IgnoredFields: []string{

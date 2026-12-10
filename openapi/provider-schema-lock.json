@@ -1512,6 +1512,68 @@
         }
       }
     },
+    "logfire_variable": {
+      "attributes": {
+        "aliases": {
+          "kind": "list",
+          "element_type": "basetypes.StringType",
+          "optional": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "description": {
+          "kind": "string",
+          "optional": true
+        },
+        "example": {
+          "kind": "string",
+          "optional": true
+        },
+        "external": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to false"
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "json_schema": {
+          "kind": "string",
+          "custom_type": "jsontypes.NormalizedType",
+          "optional": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "required": true,
+          "requires_replace": true
+        },
+        "template_inputs_schema": {
+          "kind": "string",
+          "custom_type": "jsontypes.NormalizedType",
+          "optional": true
+        },
+        "type_id": {
+          "kind": "string",
+          "optional": true
+        },
+        "type_name": {
+          "kind": "string",
+          "computed": true
+        },
+        "updated_at": {
+          "kind": "string",
+          "computed": true
+        }
+      }
+    },
     "logfire_write_token": {
       "attributes": {
         "created_at": {

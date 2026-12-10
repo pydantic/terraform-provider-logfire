@@ -110,24 +110,24 @@
       "reason": "Interactive onboarding progress endpoint, not declarative infrastructure."
     },
     "GET /v1/projects/{project_id}/variables/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "SDK/CLI runtime config sync endpoint; declarative management uses /v1/projects/{project_id}/variable-definitions/."
     },
     "POST /v1/projects/{project_id}/variables/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "SDK/CLI runtime config sync endpoint; declarative management uses /v1/projects/{project_id}/variable-definitions/."
     },
     "GET /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "SDK/CLI runtime config sync endpoint; declarative management uses /v1/projects/{project_id}/variable-definitions/."
     },
     "PUT /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "SDK/CLI runtime config sync endpoint; declarative management uses /v1/projects/{project_id}/variable-definitions/."
     },
     "DELETE /v1/projects/{project_id}/variables/{name}/": {
-      "category": "not_yet_implemented",
-      "reason": "Project variables resource is not yet implemented in the Terraform provider."
+      "category": "sdk_config_sync",
+      "reason": "SDK/CLI runtime config sync endpoint; declarative management uses /v1/projects/{project_id}/variable-definitions/."
     },
     "PATCH /v1/projects/{project_id}/write-tokens/{token_id}/expire/": {
       "category": "runtime_action",

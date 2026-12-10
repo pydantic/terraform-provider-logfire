@@ -4965,6 +4965,60 @@ type VariableDefinitionCreateRequest struct {
 	TypeId               nullable.Nullable[string]         `json:"type_id,omitempty"`
 }
 
+// VariableDefinitionCreateV1 Request payload for creating a general variable definition.
+type VariableDefinitionCreateV1 struct {
+	// Aliases Optional alternative names that resolve to this variable.
+	Aliases nullable.Nullable[[]string] `json:"aliases,omitempty"`
+
+	// Description Optional human-readable description.
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Example Optional JSON-serialized example value used as a template when authoring versions.
+	Example nullable.Nullable[string] `json:"example,omitempty"`
+
+	// External Whether this variable is exposed to external/OFREP clients with restricted read scopes.
+	External *bool `json:"external,omitempty"`
+
+	// JsonSchema Inline JSON Schema for validating variable values. Mutually exclusive with `type_id`.
+	JsonSchema nullable.Nullable[map[string]any] `json:"json_schema,omitempty"`
+
+	// Name Unique variable identifier within the project (valid Python identifier).
+	Name string `json:"name"`
+
+	// TemplateInputsSchema Optional JSON Schema describing template rendering inputs.
+	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
+
+	// TypeId Optional reusable variable type UUID. Mutually exclusive with `json_schema`.
+	TypeId nullable.Nullable[string] `json:"type_id,omitempty"`
+}
+
+// VariableDefinitionPatchV1 RFC 7396 merge-patch payload for updating a general variable definition.
+type VariableDefinitionPatchV1 struct {
+	// Aliases Optional alternative names that resolve to this variable.
+	Aliases nullable.Nullable[[]string] `json:"aliases,omitempty"`
+
+	// Description Optional human-readable description.
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Example Optional JSON-serialized example value used as a template when authoring versions.
+	Example nullable.Nullable[string] `json:"example,omitempty"`
+
+	// External Whether this variable is exposed to external/OFREP clients with restricted read scopes.
+	External *bool `json:"external,omitempty"`
+
+	// JsonSchema Inline JSON Schema for validating variable values. Mutually exclusive with `type_id`.
+	JsonSchema nullable.Nullable[map[string]any] `json:"json_schema,omitempty"`
+
+	// Name Unique variable identifier within the project (valid Python identifier).
+	Name *string `json:"name,omitempty"`
+
+	// TemplateInputsSchema Optional JSON Schema describing template rendering inputs.
+	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
+
+	// TypeId Optional reusable variable type UUID. Mutually exclusive with `json_schema`.
+	TypeId nullable.Nullable[string] `json:"type_id,omitempty"`
+}
+
 // VariableDefinitionRead Variable definition with current labels and latest version assembled.
 type VariableDefinitionRead struct {
 	Aliases       nullable.Nullable[[]string]    `json:"aliases"`
@@ -4996,6 +5050,48 @@ type VariableDefinitionRead struct {
 // VariableDefinitionReadKind defines model for VariableDefinitionRead.Kind.
 type VariableDefinitionReadKind string
 
+// VariableDefinitionReadV1 Canonical representation of a general variable definition.
+type VariableDefinitionReadV1 struct {
+	// Aliases Optional alternative names that resolve to this variable.
+	Aliases nullable.Nullable[[]string] `json:"aliases"`
+
+	// CreatedAt Creation timestamp.
+	CreatedAt string `json:"created_at"`
+
+	// Description Optional human-readable description.
+	Description nullable.Nullable[string] `json:"description"`
+
+	// Example Optional JSON-serialized example value used as a template when authoring versions.
+	Example nullable.Nullable[string] `json:"example"`
+
+	// External Whether this variable is exposed to external/OFREP clients with restricted read scopes.
+	External bool `json:"external"`
+
+	// Id Variable definition UUID.
+	Id string `json:"id"`
+
+	// JsonSchema Inline JSON Schema stored directly on this variable definition, or null when unset or derived from `type_id`.
+	JsonSchema nullable.Nullable[map[string]any] `json:"json_schema"`
+
+	// Name Unique variable identifier within the project.
+	Name string `json:"name"`
+
+	// ProjectId Project UUID owning this variable definition.
+	ProjectId string `json:"project_id"`
+
+	// TemplateInputsSchema Optional JSON Schema describing template rendering inputs.
+	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema"`
+
+	// TypeId Optional reusable variable type UUID.
+	TypeId nullable.Nullable[string] `json:"type_id"`
+
+	// TypeName Name of the linked reusable variable type, if any.
+	TypeName nullable.Nullable[string] `json:"type_name"`
+
+	// UpdatedAt Last modification timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
+
 // VariableDefinitionUpdateRequest Request model for updating a variable definition.
 //
 // Should be the same as `VariableDefinitionCreateRequest`, just with `total=False`.
@@ -5013,6 +5109,15 @@ type VariableDefinitionUpdateRequest struct {
 	Rollout              *RolloutData                      `json:"rollout,omitempty"`
 	TemplateInputsSchema nullable.Nullable[map[string]any] `json:"template_inputs_schema,omitempty"`
 	TypeId               nullable.Nullable[string]         `json:"type_id,omitempty"`
+}
+
+// VariableDefinitionsPage Cursor-paginated list of project variable definitions.
+type VariableDefinitionsPage struct {
+	// NextCursor Opaque cursor to pass to the next request, or null when no further pages exist.
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+
+	// VariableDefinitions Variable definitions in this page, ordered by ascending name.
+	VariableDefinitions []VariableDefinitionReadV1 `json:"variable_definitions"`
 }
 
 // VariablesConfig Container for all managed variable configurations.
@@ -5319,6 +5424,18 @@ type ListSlosV1ProjectsProjectIdSlosGetParams struct {
 // ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind defines parameters for ListSlosV1ProjectsProjectIdSlosGet.
 type ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind string
 
+// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams defines parameters for ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet.
+type ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams struct {
+	// Limit Maximum number of variable definitions to return per page.
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor returned in `next_cursor` by a previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Name Optional exact canonical variable name filter (aliases are not matched).
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
+
 // GetOrganizationDailyUsageV1UsageDailyGetParams defines parameters for GetOrganizationDailyUsageV1UsageDailyGet.
 type GetOrganizationDailyUsageV1UsageDailyGetParams struct {
 	StartDate string `form:"start_date" json:"start_date"`
@@ -5540,6 +5657,12 @@ type CreateSloV1ProjectsProjectIdSlosPostJSONRequestBody = SloCreateBody
 
 // UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody defines body for UpdateSloV1ProjectsProjectIdSlosSloIdPatch for application/json ContentType.
 type UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody = SloUpdateBody
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody defines body for CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost for application/json ContentType.
+type CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody = VariableDefinitionCreateV1
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody defines body for UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch for application/json ContentType.
+type UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody = VariableDefinitionPatchV1
 
 // CreateVariableV1ProjectsProjectIdVariablesPostJSONRequestBody defines body for CreateVariableV1ProjectsProjectIdVariablesPost for application/json ContentType.
 type CreateVariableV1ProjectsProjectIdVariablesPostJSONRequestBody = VariableDefinitionCreateRequest
@@ -11974,6 +12097,71 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
 	UpdateSloV1ProjectsProjectIdSlosSloIdPatch(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet List Variable Definitions
+	//
+	// List general variable definitions in a project, ordered by ascending name.
+	//
+	// Pass `name` to look up a single variable definition by its exact canonical name.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/variable-definitions/ (the `ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet` operationId).
+	ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet(ctx context.Context, projectId string, params *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBody Create Variable Definition
+	//
+	// Create a general variable definition.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+	CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost Create Variable Definition
+	//
+	// Create a general variable definition.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+	CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost(ctx context.Context, projectId string, body CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete Delete Variable Definition
+	//
+	// Delete a general variable definition by UUID.
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete` operationId).
+	DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet Get Variable Definition
+	//
+	// Get a general variable definition by UUID.
+	//
+	// Corresponds with GET /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet` operationId).
+	GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBody Update Variable Definition
+	//
+	// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+	//
+	// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+	// weights and targeting overrides are not managed here and are preserved unchanged.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+	UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBody(ctx context.Context, projectId string, variableId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch Update Variable Definition
+	//
+	// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+	//
+	// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+	// weights and targeting overrides are not managed here and are preserved unchanged.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+	UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch(ctx context.Context, projectId string, variableId string, body UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVariablesConfigV1ProjectsProjectIdVariablesGet Get Variables Config
 	//
 	// Get the full variables configuration for a project.
@@ -16669,6 +16857,141 @@ func (c *Client) UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithBody(ctx context.
 // Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
 func (c *Client) UpdateSloV1ProjectsProjectIdSlosSloIdPatch(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequest(c.Server, projectId, sloId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet List Variable Definitions
+//
+// List general variable definitions in a project, ordered by ascending name.
+//
+// Pass `name` to look up a single variable definition by its exact canonical name.
+//
+// Corresponds with GET /v1/projects/{project_id}/variable-definitions/ (the `ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet` operationId).
+func (c *Client) ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet(ctx context.Context, projectId string, params *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetRequest(c.Server, projectId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBody Create Variable Definition
+//
+// Create a general variable definition.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+func (c *Client) CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBody(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequestWithBody(c.Server, projectId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost Create Variable Definition
+//
+// Create a general variable definition.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+func (c *Client) CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost(ctx context.Context, projectId string, body CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequest(c.Server, projectId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete Delete Variable Definition
+//
+// Delete a general variable definition by UUID.
+//
+// Corresponds with DELETE /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete` operationId).
+func (c *Client) DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteRequest(c.Server, projectId, variableId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet Get Variable Definition
+//
+// Get a general variable definition by UUID.
+//
+// Corresponds with GET /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet` operationId).
+func (c *Client) GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetRequest(c.Server, projectId, variableId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBody Update Variable Definition
+//
+// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+//
+// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+// weights and targeting overrides are not managed here and are preserved unchanged.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+func (c *Client) UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBody(ctx context.Context, projectId string, variableId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequestWithBody(c.Server, projectId, variableId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch Update Variable Definition
+//
+// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+//
+// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+// weights and targeting overrides are not managed here and are preserved unchanged.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+func (c *Client) UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch(ctx context.Context, projectId string, variableId string, body UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequest(c.Server, projectId, variableId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -24362,6 +24685,274 @@ func NewUpdateSloV1ProjectsProjectIdSlosSloIdPatchRequestWithBody(server string,
 	return req, nil
 }
 
+// NewListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetRequest constructs an http.Request for the ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet method
+func NewListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetRequest(server string, projectId string, params *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variable-definitions/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequest calls the generic CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost builder with application/json body
+func NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequest(server string, projectId string, body CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequestWithBody(server, projectId, "application/json", bodyReader)
+}
+
+// NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequestWithBody constructs an http.Request for the CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost method, with any body, and a specified content type
+func NewCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostRequestWithBody(server string, projectId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variable-definitions/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteRequest constructs an http.Request for the DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete method
+func NewDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteRequest(server string, projectId string, variableId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "variable_id", variableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variable-definitions/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetRequest constructs an http.Request for the GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet method
+func NewGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetRequest(server string, projectId string, variableId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "variable_id", variableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variable-definitions/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequest calls the generic UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch builder with application/json body
+func NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequest(server string, projectId string, variableId string, body UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequestWithBody(server, projectId, variableId, "application/json", bodyReader)
+}
+
+// NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequestWithBody constructs an http.Request for the UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch method, with any body, and a specified content type
+func NewUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchRequestWithBody(server string, projectId string, variableId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "variable_id", variableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/projects/" + pathParam0 + "/variable-definitions/" + pathParam1 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetVariablesConfigV1ProjectsProjectIdVariablesGetRequest constructs an http.Request for the GetVariablesConfigV1ProjectsProjectIdVariablesGet method
 func NewGetVariablesConfigV1ProjectsProjectIdVariablesGetRequest(server string, projectId string) (*http.Request, error) {
 	var err error
@@ -27877,6 +28468,77 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/projects/{project_id}/slos/{slo_id}/ (the `UpdateSloV1ProjectsProjectIdSlosSloIdPatch` operationId).
 	UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResponse(ctx context.Context, projectId string, sloId string, body UpdateSloV1ProjectsProjectIdSlosSloIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse, error)
+
+	// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetWithResponse List Variable Definitions
+	//
+	// List general variable definitions in a project, ordered by ascending name.
+	//
+	// Pass `name` to look up a single variable definition by its exact canonical name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/variable-definitions/ (the `ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet` operationId).
+	ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetWithResponse(ctx context.Context, projectId string, params *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams, reqEditors ...RequestEditorFn) (*ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse, error)
+
+	// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBodyWithResponse Create Variable Definition
+	//
+	// Create a general variable definition.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+	CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse, error)
+
+	// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithResponse Create Variable Definition
+	//
+	// Create a general variable definition.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+	CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithResponse(ctx context.Context, projectId string, body CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse, error)
+
+	// DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteWithResponse Delete Variable Definition
+	//
+	// Delete a general variable definition by UUID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete` operationId).
+	DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteWithResponse(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse, error)
+
+	// GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetWithResponse Get Variable Definition
+	//
+	// Get a general variable definition by UUID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet` operationId).
+	GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetWithResponse(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse, error)
+
+	// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBodyWithResponse Update Variable Definition
+	//
+	// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+	//
+	// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+	// weights and targeting overrides are not managed here and are preserved unchanged.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+	UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBodyWithResponse(ctx context.Context, projectId string, variableId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse, error)
+
+	// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithResponse Update Variable Definition
+	//
+	// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+	//
+	// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+	// weights and targeting overrides are not managed here and are preserved unchanged.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+	UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithResponse(ctx context.Context, projectId string, variableId string, body UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse, error)
 
 	// GetVariablesConfigV1ProjectsProjectIdVariablesGetWithResponse Get Variables Config
 	//
@@ -37301,6 +37963,309 @@ func (r UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse) ContentType() string
 	return ""
 }
 
+// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse429Headers the declared response headers of an HTTP 429 response for ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet
+type ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VariableDefinitionsPage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) GetJSON200() *VariableDefinitionsPage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse429Headers the declared response headers of an HTTP 429 response for CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost
+type CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *VariableDefinitionReadV1
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse429Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) GetJSON201() *VariableDefinitionReadV1 {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse429Headers the declared response headers of an HTTP 429 response for DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete
+type DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse429Headers struct {
+	RetryAfter *string
+}
+
+type DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet
+type GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VariableDefinitionReadV1
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) GetJSON200() *VariableDefinitionReadV1 {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse429Headers the declared response headers of an HTTP 429 response for UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch
+type UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse429Headers struct {
+	RetryAfter *string
+}
+
+type UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VariableDefinitionReadV1
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) GetJSON200() *VariableDefinitionReadV1 {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetVariablesConfigV1ProjectsProjectIdVariablesGetResponse429Headers the declared response headers of an HTTP 429 response for GetVariablesConfigV1ProjectsProjectIdVariablesGet
 type GetVariablesConfigV1ProjectsProjectIdVariablesGetResponse429Headers struct {
 	RetryAfter *string
@@ -42302,6 +43267,119 @@ func (c *ClientWithResponses) UpdateSloV1ProjectsProjectIdSlosSloIdPatchWithResp
 		return nil, err
 	}
 	return ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse(rsp)
+}
+
+// ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetWithResponse List Variable Definitions
+//
+// List general variable definitions in a project, ordered by ascending name.
+//
+// Pass `name` to look up a single variable definition by its exact canonical name.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/variable-definitions/ (the `ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet` operationId).
+func (c *ClientWithResponses) ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetWithResponse(ctx context.Context, projectId string, params *ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetParams, reqEditors ...RequestEditorFn) (*ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse, error) {
+	rsp, err := c.ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGet(ctx, projectId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse(rsp)
+}
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBodyWithResponse Create Variable Definition
+//
+// Create a general variable definition.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+func (c *ClientWithResponses) CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBodyWithResponse(ctx context.Context, projectId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse, error) {
+	rsp, err := c.CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithBody(ctx, projectId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse(rsp)
+}
+
+// CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithResponse Create Variable Definition
+//
+// Create a general variable definition.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/projects/{project_id}/variable-definitions/ (the `CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost` operationId).
+func (c *ClientWithResponses) CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithResponse(ctx context.Context, projectId string, body CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse, error) {
+	rsp, err := c.CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPost(ctx, projectId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse(rsp)
+}
+
+// DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteWithResponse Delete Variable Definition
+//
+// Delete a general variable definition by UUID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete` operationId).
+func (c *ClientWithResponses) DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteWithResponse(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse, error) {
+	rsp, err := c.DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDelete(ctx, projectId, variableId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse(rsp)
+}
+
+// GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetWithResponse Get Variable Definition
+//
+// Get a general variable definition by UUID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet` operationId).
+func (c *ClientWithResponses) GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetWithResponse(ctx context.Context, projectId string, variableId string, reqEditors ...RequestEditorFn) (*GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse, error) {
+	rsp, err := c.GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGet(ctx, projectId, variableId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse(rsp)
+}
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBodyWithResponse Update Variable Definition
+//
+// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+//
+// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+// weights and targeting overrides are not managed here and are preserved unchanged.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+func (c *ClientWithResponses) UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBodyWithResponse(ctx context.Context, projectId string, variableId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse, error) {
+	rsp, err := c.UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithBody(ctx, projectId, variableId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse(rsp)
+}
+
+// UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithResponse Update Variable Definition
+//
+// Partially update a general variable definition using RFC 7396 merge-patch semantics.
+//
+// Omitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout
+// weights and targeting overrides are not managed here and are preserved unchanged.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/projects/{project_id}/variable-definitions/{variable_id}/ (the `UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch` operationId).
+func (c *ClientWithResponses) UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithResponse(ctx context.Context, projectId string, variableId string, body UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse, error) {
+	rsp, err := c.UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatch(ctx, projectId, variableId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse(rsp)
 }
 
 // GetVariablesConfigV1ProjectsProjectIdVariablesGetWithResponse Get Variables Config
@@ -50874,6 +51952,291 @@ func ParseUpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse(rsp *http.Response)
 	switch {
 	case rsp.StatusCode == 429:
 		var headers UpdateSloV1ProjectsProjectIdSlosSloIdPatchResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse parses an HTTP response from a ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetWithResponse call
+func ParseListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse(rsp *http.Response) (*ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VariableDefinitionsPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListVariableDefinitionsV1ProjectsProjectIdVariableDefinitionsGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse parses an HTTP response from a CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostWithResponse call
+func ParseCreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse(rsp *http.Response) (*CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest VariableDefinitionReadV1
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsPostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse parses an HTTP response from a DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteWithResponse call
+func ParseDeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse(rsp *http.Response) (*DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse parses an HTTP response from a GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetWithResponse call
+func ParseGetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse(rsp *http.Response) (*GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VariableDefinitionReadV1
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse parses an HTTP response from a UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchWithResponse call
+func ParseUpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse(rsp *http.Response) (*UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VariableDefinitionReadV1
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateVariableDefinitionV1ProjectsProjectIdVariableDefinitionsVariableIdPatchResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

@@ -13354,6 +13354,476 @@
           }
         }
       }
+    },
+    "/v1/projects/{project_id}/variable-definitions/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "List Variable Definitions",
+        "description": "List general variable definitions in a project, ordered by ascending name.\n\nPass `name` to look up a single variable definition by its exact canonical name.",
+        "operationId": "list_variable_definitions_v1_projects__project_id__variable_definitions__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum number of variable definitions to return per page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum number of variable definitions to return per page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque pagination cursor returned in `next_cursor` by a previous page.",
+              "title": "Cursor"
+            },
+            "description": "Opaque pagination cursor returned in `next_cursor` by a previous page."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional exact canonical variable name filter (aliases are not matched).",
+              "title": "Name"
+            },
+            "description": "Optional exact canonical variable name filter (aliases are not matched)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariableDefinitionsPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "Create Variable Definition",
+        "description": "Create a general variable definition.",
+        "operationId": "create_variable_definition_v1_projects__project_id__variable_definitions__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariableDefinitionCreateV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariableDefinitionReadV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid variable definition payload"
+          },
+          "404": {
+            "description": "Referenced variable type not found in this project"
+          },
+          "409": {
+            "description": "A variable definition with this name already exists in this project"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/variable-definitions/{variable_id}/": {
+      "get": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "Get Variable Definition",
+        "description": "Get a general variable definition by UUID.",
+        "operationId": "get_variable_definition_v1_projects__project_id__variable_definitions__variable_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:read_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variable_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Variable definition UUID.",
+              "title": "Variable Id"
+            },
+            "description": "Variable definition UUID."
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariableDefinitionReadV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Variable definition not found in this project"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "Update Variable Definition",
+        "description": "Partially update a general variable definition using RFC 7396 merge-patch semantics.\n\nOmitted fields remain unchanged; nullable fields set to `null` are cleared. Runtime rollout\nweights and targeting overrides are not managed here and are preserved unchanged.",
+        "operationId": "update_variable_definition_v1_projects__project_id__variable_definitions__variable_id___patch",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variable_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Variable definition UUID.",
+              "title": "Variable Id"
+            },
+            "description": "Variable definition UUID."
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariableDefinitionPatchV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariableDefinitionReadV1"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid variable definition update"
+          },
+          "404": {
+            "description": "Variable definition or variable type not found in this project"
+          },
+          "409": {
+            "description": "A variable definition with the requested name already exists in this project"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Projects",
+          "Variables"
+        ],
+        "summary": "Delete Variable Definition",
+        "description": "Delete a general variable definition by UUID.",
+        "operationId": "delete_variable_definition_v1_projects__project_id__variable_definitions__variable_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:write_variables"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "variable_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Variable definition UUID.",
+              "title": "Variable Id"
+            },
+            "description": "Variable definition UUID."
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Variable definition not found in this project"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -27713,6 +28183,397 @@
           "WET",
           "Zulu"
         ]
+      },
+      "VariableDefinitionCreateV1": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+            "title": "Name",
+            "description": "Unique variable identifier within the project (valid Python identifier)."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Optional human-readable description."
+          },
+          "json_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Schema",
+            "description": "Inline JSON Schema for validating variable values. Mutually exclusive with `type_id`."
+          },
+          "template_inputs_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Inputs Schema",
+            "description": "Optional JSON Schema describing template rendering inputs."
+          },
+          "type_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Id",
+            "description": "Optional reusable variable type UUID. Mutually exclusive with `json_schema`."
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Whether this variable is exposed to external/OFREP clients with restricted read scopes.",
+            "default": false
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                  "description": "Alternative variable identifier that resolves to this variable."
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases",
+            "description": "Optional alternative names that resolve to this variable."
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example",
+            "description": "Optional JSON-serialized example value used as a template when authoring versions."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "VariableDefinitionCreateV1",
+        "description": "Request payload for creating a general variable definition."
+      },
+      "VariableDefinitionPatchV1": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+            "title": "Name",
+            "description": "Unique variable identifier within the project (valid Python identifier)."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Optional human-readable description."
+          },
+          "json_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Schema",
+            "description": "Inline JSON Schema for validating variable values. Mutually exclusive with `type_id`."
+          },
+          "template_inputs_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Inputs Schema",
+            "description": "Optional JSON Schema describing template rendering inputs."
+          },
+          "type_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Id",
+            "description": "Optional reusable variable type UUID. Mutually exclusive with `json_schema`."
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Whether this variable is exposed to external/OFREP clients with restricted read scopes."
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                  "description": "Alternative variable identifier that resolves to this variable."
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases",
+            "description": "Optional alternative names that resolve to this variable."
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example",
+            "description": "Optional JSON-serialized example value used as a template when authoring versions."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VariableDefinitionPatchV1",
+        "description": "RFC 7396 merge-patch payload for updating a general variable definition."
+      },
+      "VariableDefinitionReadV1": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Variable definition UUID."
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id",
+            "description": "Project UUID owning this variable definition."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Unique variable identifier within the project."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Optional human-readable description."
+          },
+          "json_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Schema",
+            "description": "Inline JSON Schema stored directly on this variable definition, or null when unset or derived from `type_id`."
+          },
+          "template_inputs_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Inputs Schema",
+            "description": "Optional JSON Schema describing template rendering inputs."
+          },
+          "type_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Id",
+            "description": "Optional reusable variable type UUID."
+          },
+          "type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Name",
+            "description": "Name of the linked reusable variable type, if any."
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Whether this variable is exposed to external/OFREP clients with restricted read scopes."
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases",
+            "description": "Optional alternative names that resolve to this variable."
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example",
+            "description": "Optional JSON-serialized example value used as a template when authoring versions."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last modification timestamp."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "description",
+          "json_schema",
+          "template_inputs_schema",
+          "type_id",
+          "type_name",
+          "external",
+          "aliases",
+          "example",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VariableDefinitionReadV1",
+        "description": "Canonical representation of a general variable definition."
+      },
+      "VariableDefinitionsPage": {
+        "properties": {
+          "variable_definitions": {
+            "items": {
+              "$ref": "#/components/schemas/VariableDefinitionReadV1"
+            },
+            "type": "array",
+            "title": "Variable Definitions",
+            "description": "Variable definitions in this page, ordered by ascending name."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Opaque cursor to pass to the next request, or null when no further pages exist."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "variable_definitions",
+          "next_cursor"
+        ],
+        "title": "VariableDefinitionsPage",
+        "description": "Cursor-paginated list of project variable definitions."
       }
     },
     "securitySchemes": {
