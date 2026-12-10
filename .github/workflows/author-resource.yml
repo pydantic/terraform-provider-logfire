@@ -218,12 +218,16 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py' -v
           if [[ "$DRY_RUN" == "true" ]]; then
-            cp go.mod /tmp/go.mod.pre && cp go.sum /tmp/go.sum.pre
-            cp tools/go.mod /tmp/tools.go.mod.pre && cp tools/go.sum /tmp/tools.go.sum.pre
+            cp go.mod /tmp/go.mod.pre
+            cp go.sum /tmp/go.sum.pre
+            cp tools/go.mod /tmp/tools.go.mod.pre
+            cp tools/go.sum /tmp/tools.go.sum.pre
             go mod tidy
             (cd tools && go mod tidy)
-            cmp -s /tmp/go.mod.pre go.mod && cmp -s /tmp/go.sum.pre go.sum
-            cmp -s /tmp/tools.go.mod.pre tools/go.mod && cmp -s /tmp/tools.go.sum.pre tools/go.sum
+            cmp -s /tmp/go.mod.pre go.mod
+            cmp -s /tmp/go.sum.pre go.sum
+            cmp -s /tmp/tools.go.mod.pre tools/go.mod
+            cmp -s /tmp/tools.go.sum.pre tools/go.sum
           else
             go mod tidy
             (cd tools && go mod tidy)
