@@ -44,7 +44,9 @@ jobs:
           TF_ACC: "1"
           LOGFIRE_API_KEY: ${{ secrets.LOGFIRE_API_KEY }}
           LOGFIRE_EXPECTED_ORG: "terraform-provider-logfire"
-        run: go test -v -cover -timeout=14m ./internal/provider/
+          LOGFIRE_SCOPED_API_KEY: ${{ secrets.LOGFIRE_SCOPED_API_KEY }}
+          LOGFIRE_API_KEY_TEST_PROJECT_ID: "e9731857-2b0f-4731-b21d-bbe39cb8540b"
+        run: go test -v -cover -timeout=14m -run '^TestAcc' ./internal/provider/
         timeout-minutes: 15
       - name: Notify Slack on failure
         if: ${{ failure() && env.SLACK_WEBHOOK_URL != '' }}
