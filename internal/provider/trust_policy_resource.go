@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	logclient "github.com/pydantic/terraform-provider-logfire/internal/client"
 	"github.com/pydantic/terraform-provider-logfire/internal/client/openapi"
@@ -247,14 +248,22 @@ func isLowercasedProviderClaim(provider, key string) bool {
 }
 
 func (r *TrustPolicyResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var config TrustPolicyModel
-	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	var issuer, idp types.String
+	var claimsMap types.Map
+	var scopesSet types.Set
+	var gatewayObj types.Object
+
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("issuer"), &issuer)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("identity_provider"), &idp)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("claims"), &claimsMap)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("scopes"), &scopesSet)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("gateway"), &gatewayObj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if !config.Issuer.IsNull() && !config.Issuer.IsUnknown() {
-		iss := config.Issuer.ValueString()
+	if !issuer.IsNull() && !issuer.IsUnknown() {
+		iss := issuer.ValueString()
 		if strings.TrimSpace(iss) != iss {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("issuer"),
@@ -264,9 +273,9 @@ func (r *TrustPolicyResource) ValidateConfig(ctx context.Context, req resource.V
 		}
 	}
 
-	if !config.Claims.IsNull() && !config.Claims.IsUnknown() {
+	if !claimsMap.IsNull() && !claimsMap.IsUnknown() {
 		var claims map[string]types.String
-		resp.Diagnostics.Append(config.Claims.ElementsAs(ctx, &claims, false)...)
+		resp.Diagnostics.Append(claimsMap.ElementsAs(ctx, &claims, false)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -313,18 +322,18 @@ func (r *TrustPolicyResource) ValidateConfig(ctx context.Context, req resource.V
 				)
 				continue
 			}
-			if !config.IdentityProvider.IsUnknown() && isLowercasedProviderClaim(config.IdentityProvider.ValueString(), strings.ToLower(k)) && strings.ToLower(val) != val {
+			if !idp.IsUnknown() && isLowercasedProviderClaim(idp.ValueString(), strings.ToLower(k)) && strings.ToLower(val) != val {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("claims").AtMapKey(k),
 					"Non-lowercase claim value",
-					fmt.Sprintf("Claim %q for identity_provider %q must be lowercase (%q) because Logfire normalizes it to lowercase.", k, config.IdentityProvider.ValueString(), strings.ToLower(val)),
+					fmt.Sprintf("Claim %q for identity_provider %q must be lowercase (%q) because Logfire normalizes it to lowercase.", k, idp.ValueString(), strings.ToLower(val)),
 				)
 			}
 		}
 	}
 
-	if !config.IdentityProvider.IsUnknown() && config.Issuer.IsNull() {
-		if _, hasDefault := defaultIssuerForProvider(config.IdentityProvider.ValueString()); !hasDefault {
+	if !idp.IsUnknown() && issuer.IsNull() {
+		if _, hasDefault := defaultIssuerForProvider(idp.ValueString()); !hasDefault {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("issuer"),
 				"Missing issuer",
@@ -333,19 +342,24 @@ func (r *TrustPolicyResource) ValidateConfig(ctx context.Context, req resource.V
 		}
 	}
 
-	if config.Gateway == nil {
+	if gatewayObj.IsNull() || gatewayObj.IsUnknown() {
 		return
 	}
-	if !config.Scopes.IsNull() && !config.Scopes.IsUnknown() {
+	var gateway GatewaySettingsModel
+	resp.Diagnostics.Append(gatewayObj.As(ctx, &gateway, basetypes.ObjectAsOptions{})...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !scopesSet.IsNull() && !scopesSet.IsUnknown() {
 		hasUnknownScope := false
-		for _, elem := range config.Scopes.Elements() {
+		for _, elem := range scopesSet.Elements() {
 			if elem.IsUnknown() {
 				hasUnknownScope = true
 				break
 			}
 		}
 		if !hasUnknownScope {
-			scopes := sortedScopeStrings(config.Scopes)
+			scopes := sortedScopeStrings(scopesSet)
 			if !slices.Contains(scopes, GatewayProxyScope) {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("gateway"),
@@ -355,7 +369,7 @@ func (r *TrustPolicyResource) ValidateConfig(ctx context.Context, req resource.V
 			}
 		}
 	}
-	if gatewaySettingsIsEmpty(config.Gateway) {
+	if gatewaySettingsIsEmpty(&gateway) {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("gateway"),
 			"Empty gateway settings",

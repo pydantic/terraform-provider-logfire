@@ -856,6 +856,35 @@ func TestTrustPolicyValidateConfigUnknownScopeWithGateway(t *testing.T) {
 	if resp.Diagnostics.HasError() {
 		t.Fatalf("ValidateConfig rejected gateway with unknown scope element: %v", resp.Diagnostics)
 	}
+
+	// Wholly unknown gateway object must not fail ValidateConfig with Value Conversion Error.
+	unknownGatewayConfig := tftypes.NewValue(schemaResp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
+		"id":                 tftypes.NewValue(tftypes.String, nil),
+		"name":               tftypes.NewValue(tftypes.String, "dynamic-gateway"),
+		"project_id":         tftypes.NewValue(tftypes.String, nil),
+		"identity_provider":  tftypes.NewValue(tftypes.String, "github"),
+		"issuer":             tftypes.NewValue(tftypes.String, nil),
+		"claims":             tftypes.NewValue(tftypes.Map{ElementType: tftypes.String}, map[string]tftypes.Value{"repository": tftypes.NewValue(tftypes.String, "acme/api")}),
+		"allowed_algorithms": tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, nil),
+		"scopes":             tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{tftypes.NewValue(tftypes.String, "project:gateway_proxy")}),
+		"token_ttl_seconds":  tftypes.NewValue(tftypes.Number, nil),
+		"gateway": tftypes.NewValue(tftypes.Object{AttributeTypes: map[string]tftypes.Type{
+			"spending_limit_daily":   tftypes.Number,
+			"spending_limit_weekly":  tftypes.Number,
+			"spending_limit_monthly": tftypes.Number,
+			"spending_limit_total":   tftypes.Number,
+			"cache_enabled":          tftypes.Bool,
+		}}, tftypes.UnknownValue),
+		"active":     tftypes.NewValue(tftypes.Bool, nil),
+		"created_at": tftypes.NewValue(tftypes.String, nil),
+	})
+	unknownResp := fwresource.ValidateConfigResponse{}
+	r.ValidateConfig(ctx, fwresource.ValidateConfigRequest{
+		Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: unknownGatewayConfig},
+	}, &unknownResp)
+	if unknownResp.Diagnostics.HasError() {
+		t.Fatalf("ValidateConfig rejected wholly unknown gateway object: %v", unknownResp.Diagnostics)
+	}
 }
 
 func TestTrustPolicyIssuerPlanModifier(t *testing.T) {
