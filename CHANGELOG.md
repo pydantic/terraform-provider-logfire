@@ -1,5 +1,7 @@
 ## Unreleased
 
+## 0.4.1
+
 FEATURES:
 - Added `logfire_trust_policy` (Beta) to manage OIDC trust policies (`/api/v1/trust-policies/`), including provider presets (`github`, `gcp`, `aws`, `gitlab`, `spiffe`), generic OIDC issuers, exact-match claims, allowed JWS algorithms, workload token scopes and TTL, AI Gateway per-scope settings, and active state. Requires Logfire `v2026-12-15.01` or newer (Enterprise Cloud or self-hosted) and a direct API key with `organization:read_trust_policy`, `organization:write_trust_policy`, and every scope granted by the policy.
 
