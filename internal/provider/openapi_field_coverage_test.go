@@ -178,6 +178,16 @@ var openAPIResourceFieldMappings = map[string]openAPIFieldCoverageSpec{
 			"updated_at", "updated_by_name",
 		},
 	},
+	"logfire_trust_policy": {
+		Schemas: []string{"TrustPolicyCreate", "TrustPolicyPatch", "TrustPolicyRead"},
+		RenamedFields: map[string]string{
+			"provider":     "identity_provider",
+			"scope_claims": "gateway",
+		},
+		IgnoredFields: []string{
+			"created_by", "updated_at",
+		},
+	},
 	"logfire_write_token": {
 		Schemas: []string{"CreateWriteTokenInput", "WriteTokenRead", "CreateWriteTokenOutput"},
 		IgnoredFields: []string{
