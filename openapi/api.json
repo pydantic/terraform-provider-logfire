@@ -10893,6 +10893,956 @@
         }
       }
     },
+    "/v1/trust-policies/": {
+      "get": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "List Trust Policies",
+        "description": "List the organization's trust policies by name.\n\nA credential limited to one project sees only the policies bound to that project.",
+        "operationId": "list_trust_policies_v1_trust_policies__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only policies bound to this project.",
+              "title": "Project Id"
+            },
+            "description": "Only policies bound to this project."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only active or only inactive policies.",
+              "title": "Active"
+            },
+            "description": "Only active or only inactive policies."
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrustPolicyProvider"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only policies for this provider.",
+              "title": "Provider"
+            },
+            "description": "Only policies for this provider."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A cursor from a previous page.",
+              "title": "Cursor"
+            },
+            "description": "A cursor from a previous page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "The page size.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "The page size."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "post": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Create Trust Policy",
+        "description": "Create a trust policy.\n\nThe policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the\npolicies that it created.",
+        "operationId": "create_trust_policy_v1_trust_policies__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_trust_policy"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustPolicyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The policy is invalid"
+          },
+          "403": {
+            "description": "The policy grants a scope that the caller cannot grant"
+          },
+          "409": {
+            "description": "The name or the claims are taken, or the organization has too many active policies"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/grantable-scopes/": {
+      "get": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Get Grantable Scopes",
+        "description": "Return the scopes that a workload token can carry, and the subset that the caller may grant.",
+        "operationId": "get_grantable_scopes_v1_trust_policies_grantable_scopes__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The project of the policy. Omit for every project.",
+              "title": "Project Id"
+            },
+            "description": "The project of the policy. Omit for every project."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantableScopes"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/exchanges/": {
+      "get": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "List Trust Policy Exchanges",
+        "description": "Page through token exchanges, newest first. The response never holds the claims of a workload token.",
+        "operationId": "list_trust_policy_exchanges_v1_trust_policies_exchanges__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trust_policy_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only exchanges of this policy.",
+              "title": "Trust Policy Id"
+            },
+            "description": "Only exchanges of this policy."
+          },
+          {
+            "name": "success",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only successful or only failed exchanges.",
+              "title": "Success"
+            },
+            "description": "Only successful or only failed exchanges."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OAuthScopeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only exchanges that granted or asked this scope.",
+              "title": "Scope"
+            },
+            "description": "Only exchanges that granted or asked this scope."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "live",
+                    "revoked",
+                    "expired"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only live, revoked, or expired tokens.",
+              "title": "State"
+            },
+            "description": "Only live, revoked, or expired tokens."
+          },
+          {
+            "name": "start_time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only exchanges at or after this time.",
+              "title": "Start Time"
+            },
+            "description": "Only exchanges at or after this time."
+          },
+          {
+            "name": "end_time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only exchanges at or before this time.",
+              "title": "End Time"
+            },
+            "description": "Only exchanges at or before this time."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A cursor from a previous page.",
+              "title": "Cursor"
+            },
+            "description": "A cursor from a previous page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "The page size.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "The page size."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyExchangePage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/exchanges/{exchange_id}/revoke/": {
+      "post": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Revoke Trust Policy Exchange",
+        "description": "Revoke the token that one exchange minted. Revoking it again changes nothing.\n\nEvery reader of the token refuses it at once. If Redis is down, the API can accept it until its cache entry\nexpires.",
+        "operationId": "revoke_trust_policy_exchange_v1_trust_policies_exchanges__exchange_id__revoke__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "exchange_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Exchange UUID.",
+              "title": "Exchange Id"
+            },
+            "description": "Exchange UUID."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/evaluate/": {
+      "post": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Evaluate Trust Policies",
+        "description": "Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.",
+        "operationId": "evaluate_trust_policies_v1_trust_policies_evaluate__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustPolicyEvaluateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyEvaluation"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_trust_policy"
+            ]
+          }
+        ],
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/{trust_policy_id}/": {
+      "get": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Get Trust Policy",
+        "description": "Get one trust policy.",
+        "operationId": "get_trust_policy_v1_trust_policies__trust_policy_id___get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trust_policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Trust policy UUID.",
+              "title": "Trust Policy Id"
+            },
+            "description": "Trust policy UUID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "patch": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Update Trust Policy",
+        "description": "Change a trust policy. An omitted field keeps its value.\n\nA change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens\nof the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the\npolicy grants.",
+        "operationId": "update_trust_policy_v1_trust_policies__trust_policy_id___patch",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trust_policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Trust policy UUID.",
+              "title": "Trust Policy Id"
+            },
+            "description": "Trust policy UUID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustPolicyPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPolicyRead"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The policy is invalid"
+          },
+          "403": {
+            "description": "The policy grants a scope that the caller cannot grant"
+          },
+          "404": {
+            "description": "Trust policy not found"
+          },
+          "409": {
+            "description": "The name or the claims are taken, the organization has too many active policies, or the change removes a gateway spending cap"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      },
+      "delete": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Delete Trust Policy",
+        "description": "Delete a trust policy and revoke its live tokens. Deleting it again changes nothing.\n\nEvery reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache\nentries expire.",
+        "operationId": "delete_trust_policy_v1_trust_policies__trust_policy_id___delete",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trust_policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Trust policy UUID.",
+              "title": "Trust Policy Id"
+            },
+            "description": "Trust policy UUID."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A policy that would take over the tokens grants more than the caller holds"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
+    "/v1/trust-policies/{trust_policy_id}/revoke-tokens/": {
+      "post": {
+        "tags": [
+          "Trust Policies"
+        ],
+        "summary": "Revoke Trust Policy Tokens",
+        "description": "Revoke every live token of a trust policy. The policy stays active.\n\nEvery reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache\nentries expire.",
+        "operationId": "revoke_trust_policy_tokens_v1_trust_policies__trust_policy_id__revoke_tokens__post",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:write_trust_policy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trust_policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Trust policy UUID.",
+              "title": "Trust Policy Id"
+            },
+            "description": "Trust policy UUID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedTokens"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Trust policy not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "beta"
+      }
+    },
     "/v1/usage/daily/": {
       "get": {
         "tags": [
@@ -19516,6 +20466,32 @@
         ],
         "title": "GoogleVertexProviderReadConfig"
       },
+      "GrantableScopes": {
+        "properties": {
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "Every scope that a workload token can carry."
+          },
+          "grantable": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "title": "Grantable",
+            "description": "The scopes that the caller may put on the policy."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scopes",
+          "grantable"
+        ],
+        "title": "GrantableScopes"
+      },
       "GrantableScopesResponse": {
         "properties": {
           "grantable_scopes": {
@@ -24345,6 +25321,20 @@
         ],
         "title": "ResourceMetaRead"
       },
+      "RevokedTokens": {
+        "properties": {
+          "revoked_tokens": {
+            "type": "integer",
+            "title": "Revoked Tokens",
+            "description": "The number of live tokens that the request revoked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "revoked_tokens"
+        ],
+        "title": "RevokedTokens"
+      },
       "Rollout": {
         "properties": {
           "labels": {
@@ -25727,7 +26717,6 @@
           "team",
           "growth",
           "enterprise_cloud",
-          "non_stripe",
           "enterprise",
           "internal"
         ]
@@ -25802,6 +26791,666 @@
           "scope"
         ],
         "title": "TokenResponse"
+      },
+      "TrustPolicyCandidate": {
+        "properties": {
+          "trust_policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trust Policy Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "project_mismatch": {
+            "type": "boolean",
+            "title": "Project Mismatch"
+          },
+          "mismatched_claims": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mismatched Claims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trust_policy_id",
+          "name",
+          "active",
+          "project_mismatch",
+          "mismatched_claims"
+        ],
+        "title": "TrustPolicyCandidate"
+      },
+      "TrustPolicyCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Policy name."
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Bind minted tokens to this project."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrustPolicyProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workload identity provider."
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer",
+            "description": "The https `iss` to trust. Required unless `provider` is `github` or `gcp`."
+          },
+          "claims": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "propertyNames": {
+              "maxLength": 128
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Claims",
+            "description": "Claims that the workload token must carry with exactly these values."
+          },
+          "allowed_algorithms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 9,
+            "minItems": 1,
+            "title": "Allowed Algorithms",
+            "description": "Asymmetric JWS algorithms that the issuer may use.",
+            "default": [
+              "RS256"
+            ]
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Scopes",
+            "description": "The scopes that a minted token carries at most.",
+            "examples": [
+              [
+                "project:read"
+              ]
+            ]
+          },
+          "token_ttl_seconds": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 60.0,
+            "title": "Token Ttl Seconds",
+            "description": "The lifetime of a minted token, in seconds.",
+            "default": 3600
+          },
+          "scope_claims": {
+            "$ref": "#/components/schemas/ScopeClaims",
+            "description": "Per-scope settings, such as gateway spending limits.",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "claims",
+          "scopes"
+        ],
+        "title": "TrustPolicyCreate"
+      },
+      "TrustPolicyEvaluateRequest": {
+        "properties": {
+          "claims": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "propertyNames": {
+              "maxLength": 128
+            },
+            "type": "object",
+            "maxProperties": 128,
+            "title": "Claims",
+            "description": "The verified claims of a workload token, as the exchange flattens them, `iss` included."
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "The project that the exchange would name."
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OAuthScopeId"
+                },
+                "type": "array",
+                "maxItems": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes",
+            "description": "The scopes that the exchange would ask."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "claims"
+        ],
+        "title": "TrustPolicyEvaluateRequest"
+      },
+      "TrustPolicyEvaluation": {
+        "properties": {
+          "matched_trust_policy_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Trust Policy Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/TrustPolicyCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "candidates_truncated": {
+            "type": "boolean",
+            "title": "Candidates Truncated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matched_trust_policy_id",
+          "project_id",
+          "scopes",
+          "error",
+          "candidates",
+          "candidates_truncated"
+        ],
+        "title": "TrustPolicyEvaluation"
+      },
+      "TrustPolicyExchange": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Exchange UUID."
+          },
+          "trust_policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trust Policy Id",
+            "description": "The policy that matched."
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "The project that the token is bound to."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "The scopes granted, or requested for a failure."
+          },
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "Whether a token was minted."
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason",
+            "description": "Why the exchange failed."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the minted token expires."
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "When the minted token was revoked."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the exchange ran."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trust_policy_id",
+          "project_id",
+          "scopes",
+          "success",
+          "failure_reason",
+          "expires_at",
+          "revoked_at",
+          "created_at"
+        ],
+        "title": "TrustPolicyExchange"
+      },
+      "TrustPolicyExchangePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrustPolicyExchange"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Exchanges, newest first."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `cursor` for older exchanges."
+          },
+          "prev_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Cursor",
+            "description": "Pass as `cursor` for newer exchanges."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "prev_cursor"
+        ],
+        "title": "TrustPolicyExchangePage"
+      },
+      "TrustPolicyPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrustPolicyRead"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Trust policies, by name."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `cursor` for the next page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "TrustPolicyPage"
+      },
+      "TrustPolicyPatch": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Policy name."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrustPolicyProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workload identity provider."
+          },
+          "issuer": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Issuer",
+            "description": "The https `iss` to trust."
+          },
+          "claims": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "propertyNames": {
+              "maxLength": 128
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Claims",
+            "description": "Claims that the workload token must carry, besides `iss`."
+          },
+          "allowed_algorithms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 9,
+            "minItems": 1,
+            "title": "Allowed Algorithms",
+            "description": "Asymmetric JWS algorithms that the issuer may use."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Scopes",
+            "description": "The scopes that a minted token carries."
+          },
+          "token_ttl_seconds": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 60.0,
+            "title": "Token Ttl Seconds",
+            "description": "The lifetime of a minted token, in seconds."
+          },
+          "scope_claims": {
+            "$ref": "#/components/schemas/ScopeClaims",
+            "description": "Per-scope settings, such as gateway spending limits."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the policy matches workload tokens."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TrustPolicyPatch"
+      },
+      "TrustPolicyProvider": {
+        "type": "string",
+        "enum": [
+          "github",
+          "gcp",
+          "aws",
+          "gitlab",
+          "spiffe"
+        ]
+      },
+      "TrustPolicyRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Trust policy UUID."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name, unique in the organization."
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "The project that minted tokens are bound to. `null` for every project."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrustPolicyProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workload identity provider. It sets the issuer and the claims that must be pinned."
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer",
+            "description": "The `iss` that the workload token must carry. `None` for a policy without one."
+          },
+          "claims": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Claims",
+            "description": "Claims that the workload token must carry with exactly these values, besides `iss`."
+          },
+          "allowed_algorithms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Algorithms",
+            "description": "Asymmetric JWS algorithms that the issuer may use."
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OAuthScopeId"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "The scopes that a minted token carries at most."
+          },
+          "token_ttl_seconds": {
+            "type": "integer",
+            "title": "Token Ttl Seconds",
+            "description": "The lifetime of a minted token, in seconds."
+          },
+          "scope_claims": {
+            "$ref": "#/components/schemas/ScopeClaims",
+            "description": "Per-scope settings, such as gateway spending limits."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the policy matches workload tokens."
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "The user who created the policy."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last update timestamp."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "project_id",
+          "provider",
+          "issuer",
+          "claims",
+          "allowed_algorithms",
+          "scopes",
+          "token_ttl_seconds",
+          "scope_claims",
+          "active",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TrustPolicyRead"
       },
       "UsageBreakdown": {
         "properties": {

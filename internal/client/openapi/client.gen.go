@@ -925,7 +925,6 @@ const (
 	SubscriptionPlanIdEnterpriseCloud SubscriptionPlanId = "enterprise_cloud"
 	SubscriptionPlanIdGrowth          SubscriptionPlanId = "growth"
 	SubscriptionPlanIdInternal        SubscriptionPlanId = "internal"
-	SubscriptionPlanIdNonStripe       SubscriptionPlanId = "non_stripe"
 	SubscriptionPlanIdPersonal        SubscriptionPlanId = "personal"
 	SubscriptionPlanIdTeam            SubscriptionPlanId = "team"
 )
@@ -1537,6 +1536,15 @@ const (
 	TokenResponseTokenTypeBearer TokenResponseTokenType = "Bearer"
 )
 
+// Defines values for TrustPolicyProvider.
+const (
+	TrustPolicyProviderAws    TrustPolicyProvider = "aws"
+	TrustPolicyProviderGcp    TrustPolicyProvider = "gcp"
+	TrustPolicyProviderGithub TrustPolicyProvider = "github"
+	TrustPolicyProviderGitlab TrustPolicyProvider = "gitlab"
+	TrustPolicyProviderSpiffe TrustPolicyProvider = "spiffe"
+)
+
 // Defines values for ValueDoesNotEqualKind.
 const (
 	ValueDoesNotEqualKindValueDoesNotEqual ValueDoesNotEqualKind = "value-does-not-equal"
@@ -1637,6 +1645,13 @@ const (
 const (
 	ListSlosV1ProjectsProjectIdSlosGetParamsScopeKindProvider ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind = "provider"
 	ListSlosV1ProjectsProjectIdSlosGetParamsScopeKindService  ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind = "service"
+)
+
+// Defines values for ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState.
+const (
+	ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsStateExpired ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState = "expired"
+	ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsStateLive    ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState = "live"
+	ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsStateRevoked ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState = "revoked"
 )
 
 // APIKeyClaims defines model for APIKeyClaims.
@@ -3138,6 +3153,15 @@ type GoogleVertexProviderReadConfig struct {
 	Endpoint string `json:"endpoint"`
 }
 
+// GrantableScopes defines model for GrantableScopes.
+type GrantableScopes struct {
+	// Grantable The scopes that the caller may put on the policy.
+	Grantable []OAuthScopeId `json:"grantable"`
+
+	// Scopes Every scope that a workload token can carry.
+	Scopes []OAuthScopeId `json:"scopes"`
+}
+
 // GrantableScopesResponse Subset of `scopes` the authenticated user can grant in the given org/project.
 type GrantableScopesResponse struct {
 	GrantableScopes []string `json:"grantable_scopes"`
@@ -4347,6 +4371,12 @@ type ResourceMetaRead struct {
 	ResourceType string `json:"resourceType"`
 }
 
+// RevokedTokens defines model for RevokedTokens.
+type RevokedTokens struct {
+	// RevokedTokens The number of live tokens that the request revoked.
+	RevokedTokens int64 `json:"revoked_tokens"`
+}
+
 // Rollout Configuration for label selection with weighted probabilities.
 type Rollout struct {
 	Labels map[string]float64 `json:"labels"`
@@ -4779,6 +4809,198 @@ type TokenResponse struct {
 
 // TokenResponseTokenType defines model for TokenResponse.TokenType.
 type TokenResponseTokenType string
+
+// TrustPolicyCandidate defines model for TrustPolicyCandidate.
+type TrustPolicyCandidate struct {
+	Active           bool     `json:"active"`
+	MismatchedClaims []string `json:"mismatched_claims"`
+	Name             string   `json:"name"`
+	ProjectMismatch  bool     `json:"project_mismatch"`
+	TrustPolicyId    string   `json:"trust_policy_id"`
+}
+
+// TrustPolicyCreate defines model for TrustPolicyCreate.
+type TrustPolicyCreate struct {
+	// AllowedAlgorithms Asymmetric JWS algorithms that the issuer may use.
+	AllowedAlgorithms *[]string `json:"allowed_algorithms,omitempty"`
+
+	// Claims Claims that the workload token must carry with exactly these values.
+	Claims map[string]string `json:"claims"`
+
+	// Issuer The https `iss` to trust. Required unless `provider` is `github` or `gcp`.
+	Issuer nullable.Nullable[string] `json:"issuer,omitempty"`
+
+	// Name Policy name.
+	Name string `json:"name"`
+
+	// ProjectId Bind minted tokens to this project.
+	ProjectId nullable.Nullable[string] `json:"project_id,omitempty"`
+
+	// Provider The workload identity provider.
+	Provider nullable.Nullable[TrustPolicyProvider] `json:"provider,omitempty"`
+
+	// ScopeClaims Per-scope settings, such as gateway spending limits.
+	ScopeClaims *ScopeClaims `json:"scope_claims,omitempty"`
+
+	// Scopes The scopes that a minted token carries at most.
+	//
+	// Examples: ["project:read"]
+	Scopes []OAuthScopeId `json:"scopes"`
+
+	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
+}
+
+// TrustPolicyEvaluateRequest defines model for TrustPolicyEvaluateRequest.
+type TrustPolicyEvaluateRequest struct {
+	// Claims The verified claims of a workload token, as the exchange flattens them, `iss` included.
+	Claims map[string]string `json:"claims"`
+
+	// ProjectId The project that the exchange would name.
+	ProjectId nullable.Nullable[string] `json:"project_id,omitempty"`
+
+	// Scopes The scopes that the exchange would ask.
+	Scopes nullable.Nullable[[]OAuthScopeId] `json:"scopes,omitempty"`
+}
+
+// TrustPolicyEvaluation defines model for TrustPolicyEvaluation.
+type TrustPolicyEvaluation struct {
+	Candidates           []TrustPolicyCandidate    `json:"candidates"`
+	CandidatesTruncated  bool                      `json:"candidates_truncated"`
+	Error                nullable.Nullable[string] `json:"error"`
+	MatchedTrustPolicyId nullable.Nullable[string] `json:"matched_trust_policy_id"`
+	ProjectId            nullable.Nullable[string] `json:"project_id"`
+	Scopes               []OAuthScopeId            `json:"scopes"`
+}
+
+// TrustPolicyExchange defines model for TrustPolicyExchange.
+type TrustPolicyExchange struct {
+	// CreatedAt When the exchange ran.
+	CreatedAt string `json:"created_at"`
+
+	// ExpiresAt When the minted token expires.
+	ExpiresAt nullable.Nullable[string] `json:"expires_at"`
+
+	// FailureReason Why the exchange failed.
+	FailureReason nullable.Nullable[string] `json:"failure_reason"`
+
+	// Id Exchange UUID.
+	Id string `json:"id"`
+
+	// ProjectId The project that the token is bound to.
+	ProjectId nullable.Nullable[string] `json:"project_id"`
+
+	// RevokedAt When the minted token was revoked.
+	RevokedAt nullable.Nullable[string] `json:"revoked_at"`
+
+	// Scopes The scopes granted, or requested for a failure.
+	Scopes []OAuthScopeId `json:"scopes"`
+
+	// Success Whether a token was minted.
+	Success bool `json:"success"`
+
+	// TrustPolicyId The policy that matched.
+	TrustPolicyId string `json:"trust_policy_id"`
+}
+
+// TrustPolicyExchangePage defines model for TrustPolicyExchangePage.
+type TrustPolicyExchangePage struct {
+	// Items Exchanges, newest first.
+	Items []TrustPolicyExchange `json:"items"`
+
+	// NextCursor Pass as `cursor` for older exchanges.
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+
+	// PrevCursor Pass as `cursor` for newer exchanges.
+	PrevCursor nullable.Nullable[string] `json:"prev_cursor"`
+}
+
+// TrustPolicyPage defines model for TrustPolicyPage.
+type TrustPolicyPage struct {
+	// Items Trust policies, by name.
+	Items []TrustPolicyRead `json:"items"`
+
+	// NextCursor Pass as `cursor` for the next page.
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+}
+
+// TrustPolicyPatch defines model for TrustPolicyPatch.
+type TrustPolicyPatch struct {
+	// Active Whether the policy matches workload tokens.
+	Active *bool `json:"active,omitempty"`
+
+	// AllowedAlgorithms Asymmetric JWS algorithms that the issuer may use.
+	AllowedAlgorithms *[]string `json:"allowed_algorithms,omitempty"`
+
+	// Claims Claims that the workload token must carry, besides `iss`.
+	Claims *map[string]string `json:"claims,omitempty"`
+
+	// Issuer The https `iss` to trust.
+	Issuer *string `json:"issuer,omitempty"`
+
+	// Name Policy name.
+	Name *string `json:"name,omitempty"`
+
+	// Provider The workload identity provider.
+	Provider nullable.Nullable[TrustPolicyProvider] `json:"provider,omitempty"`
+
+	// ScopeClaims Per-scope settings, such as gateway spending limits.
+	ScopeClaims *ScopeClaims `json:"scope_claims,omitempty"`
+
+	// Scopes The scopes that a minted token carries.
+	Scopes *[]OAuthScopeId `json:"scopes,omitempty"`
+
+	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
+}
+
+// TrustPolicyProvider defines model for TrustPolicyProvider.
+type TrustPolicyProvider string
+
+// TrustPolicyRead defines model for TrustPolicyRead.
+type TrustPolicyRead struct {
+	// Active Whether the policy matches workload tokens.
+	Active bool `json:"active"`
+
+	// AllowedAlgorithms Asymmetric JWS algorithms that the issuer may use.
+	AllowedAlgorithms []string `json:"allowed_algorithms"`
+
+	// Claims Claims that the workload token must carry with exactly these values, besides `iss`.
+	Claims map[string]string `json:"claims"`
+
+	// CreatedAt Creation timestamp.
+	CreatedAt string `json:"created_at"`
+
+	// CreatedBy The user who created the policy.
+	CreatedBy nullable.Nullable[string] `json:"created_by"`
+
+	// Id Trust policy UUID.
+	Id string `json:"id"`
+
+	// Issuer The `iss` that the workload token must carry. `None` for a policy without one.
+	Issuer nullable.Nullable[string] `json:"issuer"`
+
+	// Name Name, unique in the organization.
+	Name string `json:"name"`
+
+	// ProjectId The project that minted tokens are bound to. `null` for every project.
+	ProjectId nullable.Nullable[string] `json:"project_id"`
+
+	// Provider The workload identity provider. It sets the issuer and the claims that must be pinned.
+	Provider nullable.Nullable[TrustPolicyProvider] `json:"provider"`
+
+	// ScopeClaims Per-scope settings, such as gateway spending limits.
+	ScopeClaims ScopeClaims `json:"scope_claims"`
+
+	// Scopes The scopes that a minted token carries at most.
+	Scopes []OAuthScopeId `json:"scopes"`
+
+	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	TokenTtlSeconds int64 `json:"token_ttl_seconds"`
+
+	// UpdatedAt Last update timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
 
 // UsageBreakdown defines model for UsageBreakdown.
 type UsageBreakdown struct {
@@ -5319,6 +5541,60 @@ type ListSlosV1ProjectsProjectIdSlosGetParams struct {
 // ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind defines parameters for ListSlosV1ProjectsProjectIdSlosGet.
 type ListSlosV1ProjectsProjectIdSlosGetParamsScopeKind string
 
+// ListTrustPoliciesV1TrustPoliciesGetParams defines parameters for ListTrustPoliciesV1TrustPoliciesGet.
+type ListTrustPoliciesV1TrustPoliciesGetParams struct {
+	// ProjectId Only policies bound to this project.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Active Only active or only inactive policies.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+
+	// Provider Only policies for this provider.
+	Provider *TrustPolicyProvider `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// Cursor A cursor from a previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The page size.
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams defines parameters for ListTrustPolicyExchangesV1TrustPoliciesExchangesGet.
+type ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams struct {
+	// TrustPolicyId Only exchanges of this policy.
+	TrustPolicyId *string `form:"trust_policy_id,omitempty" json:"trust_policy_id,omitempty"`
+
+	// Success Only successful or only failed exchanges.
+	Success *bool `form:"success,omitempty" json:"success,omitempty"`
+
+	// Scope Only exchanges that granted or asked this scope.
+	Scope *OAuthScopeId `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// State Only live, revoked, or expired tokens.
+	State *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// StartTime Only exchanges at or after this time.
+	StartTime *string `form:"start_time,omitempty" json:"start_time,omitempty"`
+
+	// EndTime Only exchanges at or before this time.
+	EndTime *string `form:"end_time,omitempty" json:"end_time,omitempty"`
+
+	// Cursor A cursor from a previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The page size.
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState defines parameters for ListTrustPolicyExchangesV1TrustPoliciesExchangesGet.
+type ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParamsState string
+
+// GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams defines parameters for GetGrantableScopesV1TrustPoliciesGrantableScopesGet.
+type GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams struct {
+	// ProjectId The project of the policy. Omit for every project.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+}
+
 // GetOrganizationDailyUsageV1UsageDailyGetParams defines parameters for GetOrganizationDailyUsageV1UsageDailyGet.
 type GetOrganizationDailyUsageV1UsageDailyGetParams struct {
 	StartDate string `form:"start_date" json:"start_date"`
@@ -5562,6 +5838,15 @@ type CreateScheduleDeprecatedSchedulesPathV1SchedulesPostJSONRequestBody = Sched
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutJSONRequestBody = ScheduleUpdateRequest
+
+// CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody defines body for CreateTrustPolicyV1TrustPoliciesPost for application/json ContentType.
+type CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody = TrustPolicyCreate
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody defines body for EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost for application/json ContentType.
+type EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody = TrustPolicyEvaluateRequest
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody defines body for UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch for application/json ContentType.
+type UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody = TrustPolicyPatch
 
 // Getter for additional properties for OauthPushedAuthorizationRequestOauthParPostFormdataBody. Returns the specified
 // element and whether it was found
@@ -12242,6 +12527,134 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPut(ctx context.Context, scheduleId string, body UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListTrustPoliciesV1TrustPoliciesGet List Trust Policies
+	//
+	// List the organization's trust policies by name.
+	//
+	// A credential limited to one project sees only the policies bound to that project.
+	//
+	// Corresponds with GET /v1/trust-policies/ (the `ListTrustPoliciesV1TrustPoliciesGet` operationId).
+	ListTrustPoliciesV1TrustPoliciesGet(ctx context.Context, params *ListTrustPoliciesV1TrustPoliciesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTrustPolicyV1TrustPoliciesPostWithBody Create Trust Policy
+	//
+	// Create a trust policy.
+	//
+	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+	// policies that it created.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+	CreateTrustPolicyV1TrustPoliciesPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTrustPolicyV1TrustPoliciesPost Create Trust Policy
+	//
+	// Create a trust policy.
+	//
+	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+	// policies that it created.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+	CreateTrustPolicyV1TrustPoliciesPost(ctx context.Context, body CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBody Evaluate Trust Policies
+	//
+	// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+	EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost Evaluate Trust Policies
+	//
+	// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+	EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost(ctx context.Context, body EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTrustPolicyExchangesV1TrustPoliciesExchangesGet List Trust Policy Exchanges
+	//
+	// Page through token exchanges, newest first. The response never holds the claims of a workload token.
+	//
+	// Corresponds with GET /v1/trust-policies/exchanges/ (the `ListTrustPolicyExchangesV1TrustPoliciesExchangesGet` operationId).
+	ListTrustPolicyExchangesV1TrustPoliciesExchangesGet(ctx context.Context, params *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost Revoke Trust Policy Exchange
+	//
+	// Revoke the token that one exchange minted. Revoking it again changes nothing.
+	//
+	// Every reader of the token refuses it at once. If Redis is down, the API can accept it until its cache entry
+	// expires.
+	//
+	// Corresponds with POST /v1/trust-policies/exchanges/{exchange_id}/revoke/ (the `RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost` operationId).
+	RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost(ctx context.Context, exchangeId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGrantableScopesV1TrustPoliciesGrantableScopesGet Get Grantable Scopes
+	//
+	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
+	//
+	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
+	GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete Delete Trust Policy
+	//
+	// Delete a trust policy and revoke its live tokens. Deleting it again changes nothing.
+	//
+	// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+	// entries expire.
+	//
+	// Corresponds with DELETE /v1/trust-policies/{trust_policy_id}/ (the `DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete` operationId).
+	DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet Get Trust Policy
+	//
+	// Get one trust policy.
+	//
+	// Corresponds with GET /v1/trust-policies/{trust_policy_id}/ (the `GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet` operationId).
+	GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody Update Trust Policy
+	//
+	// Change a trust policy. An omitted field keeps its value.
+	//
+	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+	// policy grants.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+	UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody(ctx context.Context, trustPolicyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch Update Trust Policy
+	//
+	// Change a trust policy. An omitted field keeps its value.
+	//
+	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+	// policy grants.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+	UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch(ctx context.Context, trustPolicyId string, body UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost Revoke Trust Policy Tokens
+	//
+	// Revoke every live token of a trust policy. The policy stays active.
+	//
+	// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+	// entries expire.
+	//
+	// Corresponds with POST /v1/trust-policies/{trust_policy_id}/revoke-tokens/ (the `RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost` operationId).
+	RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetOrganizationDailyUsageV1UsageDailyGet Get Organization Daily Usage
 	//
 	// Get organization-level daily usage (up to 3 months).
@@ -17141,6 +17554,264 @@ func (c *Client) UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutWi
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPut(ctx context.Context, scheduleId string, body UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutRequest(c.Server, scheduleId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTrustPoliciesV1TrustPoliciesGet List Trust Policies
+//
+// List the organization's trust policies by name.
+//
+// A credential limited to one project sees only the policies bound to that project.
+//
+// Corresponds with GET /v1/trust-policies/ (the `ListTrustPoliciesV1TrustPoliciesGet` operationId).
+func (c *Client) ListTrustPoliciesV1TrustPoliciesGet(ctx context.Context, params *ListTrustPoliciesV1TrustPoliciesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTrustPoliciesV1TrustPoliciesGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTrustPolicyV1TrustPoliciesPostWithBody Create Trust Policy
+//
+// Create a trust policy.
+//
+// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+// policies that it created.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+func (c *Client) CreateTrustPolicyV1TrustPoliciesPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTrustPolicyV1TrustPoliciesPostRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTrustPolicyV1TrustPoliciesPost Create Trust Policy
+//
+// Create a trust policy.
+//
+// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+// policies that it created.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+func (c *Client) CreateTrustPolicyV1TrustPoliciesPost(ctx context.Context, body CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTrustPolicyV1TrustPoliciesPostRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBody Evaluate Trust Policies
+//
+// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+func (c *Client) EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost Evaluate Trust Policies
+//
+// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+func (c *Client) EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost(ctx context.Context, body EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTrustPolicyExchangesV1TrustPoliciesExchangesGet List Trust Policy Exchanges
+//
+// Page through token exchanges, newest first. The response never holds the claims of a workload token.
+//
+// Corresponds with GET /v1/trust-policies/exchanges/ (the `ListTrustPolicyExchangesV1TrustPoliciesExchangesGet` operationId).
+func (c *Client) ListTrustPolicyExchangesV1TrustPoliciesExchangesGet(ctx context.Context, params *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTrustPolicyExchangesV1TrustPoliciesExchangesGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost Revoke Trust Policy Exchange
+//
+// Revoke the token that one exchange minted. Revoking it again changes nothing.
+//
+// Every reader of the token refuses it at once. If Redis is down, the API can accept it until its cache entry
+// expires.
+//
+// Corresponds with POST /v1/trust-policies/exchanges/{exchange_id}/revoke/ (the `RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost` operationId).
+func (c *Client) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost(ctx context.Context, exchangeId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostRequest(c.Server, exchangeId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetGrantableScopesV1TrustPoliciesGrantableScopesGet Get Grantable Scopes
+//
+// Return the scopes that a workload token can carry, and the subset that the caller may grant.
+//
+// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
+func (c *Client) GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGrantableScopesV1TrustPoliciesGrantableScopesGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete Delete Trust Policy
+//
+// Delete a trust policy and revoke its live tokens. Deleting it again changes nothing.
+//
+// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+// entries expire.
+//
+// Corresponds with DELETE /v1/trust-policies/{trust_policy_id}/ (the `DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete` operationId).
+func (c *Client) DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteRequest(c.Server, trustPolicyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet Get Trust Policy
+//
+// Get one trust policy.
+//
+// Corresponds with GET /v1/trust-policies/{trust_policy_id}/ (the `GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet` operationId).
+func (c *Client) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetRequest(c.Server, trustPolicyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody Update Trust Policy
+//
+// Change a trust policy. An omitted field keeps its value.
+//
+// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+// policy grants.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+func (c *Client) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody(ctx context.Context, trustPolicyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequestWithBody(c.Server, trustPolicyId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch Update Trust Policy
+//
+// Change a trust policy. An omitted field keeps its value.
+//
+// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+// policy grants.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+func (c *Client) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch(ctx context.Context, trustPolicyId string, body UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequest(c.Server, trustPolicyId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost Revoke Trust Policy Tokens
+//
+// Revoke every live token of a trust policy. The policy stays active.
+//
+// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+// entries expire.
+//
+// Corresponds with POST /v1/trust-policies/{trust_policy_id}/revoke-tokens/ (the `RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost` operationId).
+func (c *Client) RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostRequest(c.Server, trustPolicyId)
 	if err != nil {
 		return nil, err
 	}
@@ -24992,6 +25663,563 @@ func NewUpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutRequestWith
 	return req, nil
 }
 
+// NewListTrustPoliciesV1TrustPoliciesGetRequest constructs an http.Request for the ListTrustPoliciesV1TrustPoliciesGet method
+func NewListTrustPoliciesV1TrustPoliciesGetRequest(server string, params *ListTrustPoliciesV1TrustPoliciesGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Active != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "active", *params.Active, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Provider != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", *params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateTrustPolicyV1TrustPoliciesPostRequest calls the generic CreateTrustPolicyV1TrustPoliciesPost builder with application/json body
+func NewCreateTrustPolicyV1TrustPoliciesPostRequest(server string, body CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTrustPolicyV1TrustPoliciesPostRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateTrustPolicyV1TrustPoliciesPostRequestWithBody constructs an http.Request for the CreateTrustPolicyV1TrustPoliciesPost method, with any body, and a specified content type
+func NewCreateTrustPolicyV1TrustPoliciesPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequest calls the generic EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost builder with application/json body
+func NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequest(server string, body EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequestWithBody constructs an http.Request for the EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost method, with any body, and a specified content type
+func NewEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/evaluate/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListTrustPolicyExchangesV1TrustPoliciesExchangesGetRequest constructs an http.Request for the ListTrustPolicyExchangesV1TrustPoliciesExchangesGet method
+func NewListTrustPolicyExchangesV1TrustPoliciesExchangesGetRequest(server string, params *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/exchanges/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.TrustPolicyId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trust_policy_id", *params.TrustPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Success != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "success", *params.Success, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start_time", *params.StartTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "end_time", *params.EndTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostRequest constructs an http.Request for the RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost method
+func NewRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostRequest(server string, exchangeId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "exchange_id", exchangeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/exchanges/" + pathParam0 + "/revoke/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetGrantableScopesV1TrustPoliciesGrantableScopesGetRequest constructs an http.Request for the GetGrantableScopesV1TrustPoliciesGrantableScopesGet method
+func NewGetGrantableScopesV1TrustPoliciesGrantableScopesGetRequest(server string, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/grantable-scopes/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteRequest constructs an http.Request for the DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete method
+func NewDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteRequest(server string, trustPolicyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "trust_policy_id", trustPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetRequest constructs an http.Request for the GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet method
+func NewGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetRequest(server string, trustPolicyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "trust_policy_id", trustPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequest calls the generic UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch builder with application/json body
+func NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequest(server string, trustPolicyId string, body UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequestWithBody(server, trustPolicyId, "application/json", bodyReader)
+}
+
+// NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequestWithBody constructs an http.Request for the UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch method, with any body, and a specified content type
+func NewUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchRequestWithBody(server string, trustPolicyId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "trust_policy_id", trustPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/" + pathParam0 + "/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostRequest constructs an http.Request for the RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost method
+func NewRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostRequest(server string, trustPolicyId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "trust_policy_id", trustPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/trust-policies/" + pathParam0 + "/revoke-tokens/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetOrganizationDailyUsageV1UsageDailyGetRequest constructs an http.Request for the GetOrganizationDailyUsageV1UsageDailyGet method
 func NewGetOrganizationDailyUsageV1UsageDailyGetRequest(server string, params *GetOrganizationDailyUsageV1UsageDailyGetParams) (*http.Request, error) {
 	var err error
@@ -28163,6 +29391,148 @@ type ClientWithResponsesInterface interface {
 	//
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutWithResponse(ctx context.Context, scheduleId string, body UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutResponse, error)
+
+	// ListTrustPoliciesV1TrustPoliciesGetWithResponse List Trust Policies
+	//
+	// List the organization's trust policies by name.
+	//
+	// A credential limited to one project sees only the policies bound to that project.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/trust-policies/ (the `ListTrustPoliciesV1TrustPoliciesGet` operationId).
+	ListTrustPoliciesV1TrustPoliciesGetWithResponse(ctx context.Context, params *ListTrustPoliciesV1TrustPoliciesGetParams, reqEditors ...RequestEditorFn) (*ListTrustPoliciesV1TrustPoliciesGetResponse, error)
+
+	// CreateTrustPolicyV1TrustPoliciesPostWithBodyWithResponse Create Trust Policy
+	//
+	// Create a trust policy.
+	//
+	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+	// policies that it created.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+	CreateTrustPolicyV1TrustPoliciesPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTrustPolicyV1TrustPoliciesPostResponse, error)
+
+	// CreateTrustPolicyV1TrustPoliciesPostWithResponse Create Trust Policy
+	//
+	// Create a trust policy.
+	//
+	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+	// policies that it created.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+	CreateTrustPolicyV1TrustPoliciesPostWithResponse(ctx context.Context, body CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTrustPolicyV1TrustPoliciesPostResponse, error)
+
+	// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBodyWithResponse Evaluate Trust Policies
+	//
+	// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+	EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse, error)
+
+	// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithResponse Evaluate Trust Policies
+	//
+	// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+	EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithResponse(ctx context.Context, body EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse, error)
+
+	// ListTrustPolicyExchangesV1TrustPoliciesExchangesGetWithResponse List Trust Policy Exchanges
+	//
+	// Page through token exchanges, newest first. The response never holds the claims of a workload token.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/trust-policies/exchanges/ (the `ListTrustPolicyExchangesV1TrustPoliciesExchangesGet` operationId).
+	ListTrustPolicyExchangesV1TrustPoliciesExchangesGetWithResponse(ctx context.Context, params *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams, reqEditors ...RequestEditorFn) (*ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse, error)
+
+	// RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostWithResponse Revoke Trust Policy Exchange
+	//
+	// Revoke the token that one exchange minted. Revoking it again changes nothing.
+	//
+	// Every reader of the token refuses it at once. If Redis is down, the API can accept it until its cache entry
+	// expires.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/exchanges/{exchange_id}/revoke/ (the `RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost` operationId).
+	RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostWithResponse(ctx context.Context, exchangeId string, reqEditors ...RequestEditorFn) (*RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse, error)
+
+	// GetGrantableScopesV1TrustPoliciesGrantableScopesGetWithResponse Get Grantable Scopes
+	//
+	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
+	GetGrantableScopesV1TrustPoliciesGrantableScopesGetWithResponse(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse, error)
+
+	// DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteWithResponse Delete Trust Policy
+	//
+	// Delete a trust policy and revoke its live tokens. Deleting it again changes nothing.
+	//
+	// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+	// entries expire.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/trust-policies/{trust_policy_id}/ (the `DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete` operationId).
+	DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse, error)
+
+	// GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithResponse Get Trust Policy
+	//
+	// Get one trust policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/trust-policies/{trust_policy_id}/ (the `GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet` operationId).
+	GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse, error)
+
+	// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBodyWithResponse Update Trust Policy
+	//
+	// Change a trust policy. An omitted field keeps its value.
+	//
+	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+	// policy grants.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+	UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBodyWithResponse(ctx context.Context, trustPolicyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse, error)
+
+	// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithResponse Update Trust Policy
+	//
+	// Change a trust policy. An omitted field keeps its value.
+	//
+	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+	// policy grants.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+	UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithResponse(ctx context.Context, trustPolicyId string, body UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse, error)
+
+	// RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostWithResponse Revoke Trust Policy Tokens
+	//
+	// Revoke every live token of a trust policy. The policy stays active.
+	//
+	// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+	// entries expire.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/trust-policies/{trust_policy_id}/revoke-tokens/ (the `RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost` operationId).
+	RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse, error)
 
 	// GetOrganizationDailyUsageV1UsageDailyGetWithResponse Get Organization Daily Usage
 	//
@@ -38196,6 +39566,612 @@ func (r UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutResponse) C
 	return ""
 }
 
+// ListTrustPoliciesV1TrustPoliciesGetResponse429Headers the declared response headers of an HTTP 429 response for ListTrustPoliciesV1TrustPoliciesGet
+type ListTrustPoliciesV1TrustPoliciesGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListTrustPoliciesV1TrustPoliciesGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyPage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListTrustPoliciesV1TrustPoliciesGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) GetJSON200() *TrustPolicyPage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTrustPoliciesV1TrustPoliciesGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateTrustPolicyV1TrustPoliciesPostResponse429Headers the declared response headers of an HTTP 429 response for CreateTrustPolicyV1TrustPoliciesPost
+type CreateTrustPolicyV1TrustPoliciesPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type CreateTrustPolicyV1TrustPoliciesPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TrustPolicyRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateTrustPolicyV1TrustPoliciesPostResponse429Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) GetJSON201() *TrustPolicyRead {
+	return r.JSON201
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTrustPolicyV1TrustPoliciesPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse429Headers the declared response headers of an HTTP 429 response for EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost
+type EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyEvaluation
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) GetJSON200() *TrustPolicyEvaluation {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse429Headers the declared response headers of an HTTP 429 response for ListTrustPolicyExchangesV1TrustPoliciesExchangesGet
+type ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyExchangePage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) GetJSON200() *TrustPolicyExchangePage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse429Headers the declared response headers of an HTTP 429 response for RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost
+type RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse429Headers the declared response headers of an HTTP 429 response for GetGrantableScopesV1TrustPoliciesGrantableScopesGet
+type GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GrantableScopes
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) GetJSON200() *GrantableScopes {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse429Headers the declared response headers of an HTTP 429 response for DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete
+type DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse429Headers struct {
+	RetryAfter *string
+}
+
+type DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse429Headers
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse429Headers the declared response headers of an HTTP 429 response for GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet
+type GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) GetJSON200() *TrustPolicyRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse429Headers the declared response headers of an HTTP 429 response for UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch
+type UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse429Headers struct {
+	RetryAfter *string
+}
+
+type UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) GetJSON200() *TrustPolicyRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse429Headers the declared response headers of an HTTP 429 response for RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost
+type RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse429Headers struct {
+	RetryAfter *string
+}
+
+type RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RevokedTokens
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) GetJSON200() *RevokedTokens {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetOrganizationDailyUsageV1UsageDailyGetResponse429Headers the declared response headers of an HTTP 429 response for GetOrganizationDailyUsageV1UsageDailyGet
 type GetOrganizationDailyUsageV1UsageDailyGetResponse429Headers struct {
 	RetryAfter *string
@@ -42712,6 +44688,226 @@ func (c *ClientWithResponses) UpdateScheduleDeprecatedSchedulesPathV1SchedulesSc
 		return nil, err
 	}
 	return ParseUpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutResponse(rsp)
+}
+
+// ListTrustPoliciesV1TrustPoliciesGetWithResponse List Trust Policies
+//
+// List the organization's trust policies by name.
+//
+// A credential limited to one project sees only the policies bound to that project.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/trust-policies/ (the `ListTrustPoliciesV1TrustPoliciesGet` operationId).
+func (c *ClientWithResponses) ListTrustPoliciesV1TrustPoliciesGetWithResponse(ctx context.Context, params *ListTrustPoliciesV1TrustPoliciesGetParams, reqEditors ...RequestEditorFn) (*ListTrustPoliciesV1TrustPoliciesGetResponse, error) {
+	rsp, err := c.ListTrustPoliciesV1TrustPoliciesGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTrustPoliciesV1TrustPoliciesGetResponse(rsp)
+}
+
+// CreateTrustPolicyV1TrustPoliciesPostWithBodyWithResponse Create Trust Policy
+//
+// Create a trust policy.
+//
+// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+// policies that it created.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+func (c *ClientWithResponses) CreateTrustPolicyV1TrustPoliciesPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTrustPolicyV1TrustPoliciesPostResponse, error) {
+	rsp, err := c.CreateTrustPolicyV1TrustPoliciesPostWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTrustPolicyV1TrustPoliciesPostResponse(rsp)
+}
+
+// CreateTrustPolicyV1TrustPoliciesPostWithResponse Create Trust Policy
+//
+// Create a trust policy.
+//
+// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
+// policies that it created.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
+func (c *ClientWithResponses) CreateTrustPolicyV1TrustPoliciesPostWithResponse(ctx context.Context, body CreateTrustPolicyV1TrustPoliciesPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTrustPolicyV1TrustPoliciesPostResponse, error) {
+	rsp, err := c.CreateTrustPolicyV1TrustPoliciesPost(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTrustPolicyV1TrustPoliciesPostResponse(rsp)
+}
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBodyWithResponse Evaluate Trust Policies
+//
+// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+func (c *ClientWithResponses) EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse, error) {
+	rsp, err := c.EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse(rsp)
+}
+
+// EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithResponse Evaluate Trust Policies
+//
+// Say which policy an exchange with these claims would use, and what it would grant. Nothing is minted.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/evaluate/ (the `EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost` operationId).
+func (c *ClientWithResponses) EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithResponse(ctx context.Context, body EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse, error) {
+	rsp, err := c.EvaluateTrustPoliciesV1TrustPoliciesEvaluatePost(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse(rsp)
+}
+
+// ListTrustPolicyExchangesV1TrustPoliciesExchangesGetWithResponse List Trust Policy Exchanges
+//
+// Page through token exchanges, newest first. The response never holds the claims of a workload token.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/trust-policies/exchanges/ (the `ListTrustPolicyExchangesV1TrustPoliciesExchangesGet` operationId).
+func (c *ClientWithResponses) ListTrustPolicyExchangesV1TrustPoliciesExchangesGetWithResponse(ctx context.Context, params *ListTrustPolicyExchangesV1TrustPoliciesExchangesGetParams, reqEditors ...RequestEditorFn) (*ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse, error) {
+	rsp, err := c.ListTrustPolicyExchangesV1TrustPoliciesExchangesGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse(rsp)
+}
+
+// RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostWithResponse Revoke Trust Policy Exchange
+//
+// Revoke the token that one exchange minted. Revoking it again changes nothing.
+//
+// Every reader of the token refuses it at once. If Redis is down, the API can accept it until its cache entry
+// expires.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/exchanges/{exchange_id}/revoke/ (the `RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost` operationId).
+func (c *ClientWithResponses) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostWithResponse(ctx context.Context, exchangeId string, reqEditors ...RequestEditorFn) (*RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse, error) {
+	rsp, err := c.RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePost(ctx, exchangeId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse(rsp)
+}
+
+// GetGrantableScopesV1TrustPoliciesGrantableScopesGetWithResponse Get Grantable Scopes
+//
+// Return the scopes that a workload token can carry, and the subset that the caller may grant.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
+func (c *ClientWithResponses) GetGrantableScopesV1TrustPoliciesGrantableScopesGetWithResponse(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse, error) {
+	rsp, err := c.GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse(rsp)
+}
+
+// DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteWithResponse Delete Trust Policy
+//
+// Delete a trust policy and revoke its live tokens. Deleting it again changes nothing.
+//
+// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+// entries expire.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/trust-policies/{trust_policy_id}/ (the `DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete` operationId).
+func (c *ClientWithResponses) DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse, error) {
+	rsp, err := c.DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDelete(ctx, trustPolicyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse(rsp)
+}
+
+// GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithResponse Get Trust Policy
+//
+// Get one trust policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/trust-policies/{trust_policy_id}/ (the `GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet` operationId).
+func (c *ClientWithResponses) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse, error) {
+	rsp, err := c.GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet(ctx, trustPolicyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse(rsp)
+}
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBodyWithResponse Update Trust Policy
+//
+// Change a trust policy. An omitted field keeps its value.
+//
+// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+// policy grants.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+func (c *ClientWithResponses) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBodyWithResponse(ctx context.Context, trustPolicyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse, error) {
+	rsp, err := c.UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody(ctx, trustPolicyId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse(rsp)
+}
+
+// UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithResponse Update Trust Policy
+//
+// Change a trust policy. An omitted field keeps its value.
+//
+// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
+// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
+// policy grants.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/trust-policies/{trust_policy_id}/ (the `UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch` operationId).
+func (c *ClientWithResponses) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithResponse(ctx context.Context, trustPolicyId string, body UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse, error) {
+	rsp, err := c.UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch(ctx, trustPolicyId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse(rsp)
+}
+
+// RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostWithResponse Revoke Trust Policy Tokens
+//
+// Revoke every live token of a trust policy. The policy stays active.
+//
+// Every reader of the tokens refuses them at once. If Redis is down, the API can accept them until their cache
+// entries expire.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/trust-policies/{trust_policy_id}/revoke-tokens/ (the `RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost` operationId).
+func (c *ClientWithResponses) RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostWithResponse(ctx context.Context, trustPolicyId string, reqEditors ...RequestEditorFn) (*RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse, error) {
+	rsp, err := c.RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPost(ctx, trustPolicyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse(rsp)
 }
 
 // GetOrganizationDailyUsageV1UsageDailyGetWithResponse Get Organization Daily Usage
@@ -51685,6 +53881,558 @@ func ParseUpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutResponse(
 	switch {
 	case rsp.StatusCode == 429:
 		var headers UpdateScheduleDeprecatedSchedulesPathV1SchedulesScheduleIdPutResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListTrustPoliciesV1TrustPoliciesGetResponse parses an HTTP response from a ListTrustPoliciesV1TrustPoliciesGetWithResponse call
+func ParseListTrustPoliciesV1TrustPoliciesGetResponse(rsp *http.Response) (*ListTrustPoliciesV1TrustPoliciesGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTrustPoliciesV1TrustPoliciesGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListTrustPoliciesV1TrustPoliciesGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateTrustPolicyV1TrustPoliciesPostResponse parses an HTTP response from a CreateTrustPolicyV1TrustPoliciesPostWithResponse call
+func ParseCreateTrustPolicyV1TrustPoliciesPostResponse(rsp *http.Response) (*CreateTrustPolicyV1TrustPoliciesPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTrustPolicyV1TrustPoliciesPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TrustPolicyRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateTrustPolicyV1TrustPoliciesPostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse parses an HTTP response from a EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostWithResponse call
+func ParseEvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse(rsp *http.Response) (*EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyEvaluation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers EvaluateTrustPoliciesV1TrustPoliciesEvaluatePostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse parses an HTTP response from a ListTrustPolicyExchangesV1TrustPoliciesExchangesGetWithResponse call
+func ParseListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse(rsp *http.Response) (*ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyExchangePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListTrustPolicyExchangesV1TrustPoliciesExchangesGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse parses an HTTP response from a RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostWithResponse call
+func ParseRevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse(rsp *http.Response) (*RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevokePostResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse parses an HTTP response from a GetGrantableScopesV1TrustPoliciesGrantableScopesGetWithResponse call
+func ParseGetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse(rsp *http.Response) (*GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GrantableScopes
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetGrantableScopesV1TrustPoliciesGrantableScopesGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse parses an HTTP response from a DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteWithResponse call
+func ParseDeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse(rsp *http.Response) (*DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteTrustPolicyV1TrustPoliciesTrustPolicyIdDeleteResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse parses an HTTP response from a GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithResponse call
+func ParseGetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse(rsp *http.Response) (*GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse parses an HTTP response from a UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithResponse call
+func ParseUpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse(rsp *http.Response) (*UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse parses an HTTP response from a RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostWithResponse call
+func ParseRevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse(rsp *http.Response) (*RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RevokedTokens
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers RevokeTrustPolicyTokensV1TrustPoliciesTrustPolicyIdRevokeTokensPostResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
