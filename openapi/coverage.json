@@ -137,6 +137,30 @@
       "category": "runtime_action",
       "reason": "Imperative token rotation action; Terraform rotates tokens declaratively."
     },
+    "GET /v1/trust-policies/": {
+      "category": "list_unused",
+      "reason": "Provider addresses trust policies directly by ID via GET /v1/trust-policies/{trust_policy_id}/."
+    },
+    "POST /v1/trust-policies/evaluate/": {
+      "category": "runtime_action",
+      "reason": "Dry-run claim evaluation endpoint for testing workload tokens against policies, not declarative infrastructure."
+    },
+    "GET /v1/trust-policies/exchanges/": {
+      "category": "read_only_reporting",
+      "reason": "Read-only audit log of OIDC token exchanges, not declarative infrastructure."
+    },
+    "POST /v1/trust-policies/exchanges/{exchange_id}/revoke/": {
+      "category": "runtime_action",
+      "reason": "Imperative revocation of a single exchanged workload token, not declarative infrastructure."
+    },
+    "GET /v1/trust-policies/grantable-scopes/": {
+      "category": "read_only_catalog",
+      "reason": "Read-only lookup of workload scopes the calling credential may delegate; scopes are configured directly on logfire_trust_policy."
+    },
+    "POST /v1/trust-policies/{trust_policy_id}/revoke-tokens/": {
+      "category": "runtime_action",
+      "reason": "Imperative revocation of active workload tokens for a trust policy; updating or deleting the policy revokes tokens automatically."
+    },
     "GET /v1/usage/daily/": {
       "category": "read_only_reporting",
       "reason": "Read-only usage reporting endpoint, not declarative infrastructure."

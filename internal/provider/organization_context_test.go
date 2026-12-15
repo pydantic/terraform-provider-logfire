@@ -26,7 +26,7 @@ const (
 // the organization context routes return it.
 func organizationJSON(id, name string) string {
 	return fmt.Sprintf(`{"id":%q,"organization_name":%q,
-	"subscription_plan":"non_stripe","has_admin_panel":false,"created_at":"2026-01-01T00:00:00Z",
+	"subscription_plan":"enterprise","has_admin_panel":false,"created_at":"2026-01-01T00:00:00Z",
 	"updated_at":"2026-01-01T00:00:00Z","organization_display_name":null,
 	"github_handle":null,"location":null,"avatar":null,"links":[],"description":null,
 	"spending_cap":null,"spending_cap_reached_at":null,"planless_grace_period_ends_at":null,

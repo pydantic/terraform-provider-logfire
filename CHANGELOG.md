@@ -1,5 +1,8 @@
 ## Unreleased
 
+FEATURES:
+- Added `logfire_trust_policy` (Beta) to manage OIDC trust policies (`/api/v1/trust-policies/`), including provider presets (`github`, `gcp`, `aws`, `gitlab`, `spiffe`), generic OIDC issuers, exact-match claims, allowed JWS algorithms, workload token scopes and TTL, AI Gateway per-scope settings, and active state. Requires Logfire `v2026-12-15.01` or newer (Enterprise Cloud or self-hosted) and a direct API key with `organization:read_trust_policy`, `organization:write_trust_policy`, and every scope granted by the policy.
+
 ENHANCEMENTS:
 - `logfire_gateway_settings` now reads from `GET /api/v1/gateway/settings/` (allowing `organization:read_gateway` without requiring `organization:read`), with automatic `405` fallback to `GET /api/v1/organization/` on self-hosted instances older than Logfire `v2026-12-09.01`.
 - `logfire_read_token` and `logfire_write_token` now read tokens directly via `GET /api/v1/projects/{project_id}/{read,write}-tokens/{token_id}/` instead of listing all project tokens, with automatic latched `405` fallback to list-and-scan on self-hosted instances older than Logfire `v2026-12-09.01`.

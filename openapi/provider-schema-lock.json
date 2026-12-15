@@ -1512,6 +1512,91 @@
         }
       }
     },
+    "logfire_trust_policy": {
+      "attributes": {
+        "active": {
+          "kind": "bool",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to true"
+        },
+        "allowed_algorithms": {
+          "kind": "set",
+          "element_type": "basetypes.StringType",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to [\"RS256\"]"
+        },
+        "claims": {
+          "kind": "map",
+          "element_type": "basetypes.StringType",
+          "required": true
+        },
+        "created_at": {
+          "kind": "string",
+          "computed": true
+        },
+        "gateway": {
+          "kind": "single_nested",
+          "optional": true,
+          "attributes": {
+            "cache_enabled": {
+              "kind": "bool",
+              "optional": true
+            },
+            "spending_limit_daily": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_monthly": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_total": {
+              "kind": "int64",
+              "optional": true
+            },
+            "spending_limit_weekly": {
+              "kind": "int64",
+              "optional": true
+            }
+          }
+        },
+        "id": {
+          "kind": "string",
+          "computed": true
+        },
+        "identity_provider": {
+          "kind": "string",
+          "optional": true
+        },
+        "issuer": {
+          "kind": "string",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "kind": "string",
+          "required": true
+        },
+        "project_id": {
+          "kind": "string",
+          "optional": true,
+          "requires_replace": true
+        },
+        "scopes": {
+          "kind": "set",
+          "element_type": "basetypes.StringType",
+          "required": true
+        },
+        "token_ttl_seconds": {
+          "kind": "int64",
+          "optional": true,
+          "computed": true,
+          "default_desc": "value defaults to 3600"
+        }
+      }
+    },
     "logfire_write_token": {
       "attributes": {
         "created_at": {

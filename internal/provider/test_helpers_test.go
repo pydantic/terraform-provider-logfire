@@ -17,7 +17,7 @@ func testOrganizationRead(id, name string, gatewayEnabled bool) map[string]any {
 	return map[string]any{
 		"id":                            id,
 		"organization_name":             name,
-		"subscription_plan":             "non_stripe",
+		"subscription_plan":             "enterprise",
 		"has_admin_panel":               false,
 		"created_at":                    "2026-01-01T00:00:00Z",
 		"updated_at":                    "2026-01-01T00:00:00Z",
