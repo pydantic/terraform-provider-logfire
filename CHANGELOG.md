@@ -1,5 +1,11 @@
 ## Unreleased
 
+BUG FIXES:
+- Self-hosted `organization` token exchange now uses `project:write_debug_artifacts` instead of the removed `project:write_sourcemaps` scope on Logfire `v2026-12-15.01+` (chart `0.16.6+`), fixing `invalid_scope` fallback that dropped delegated project-bound scopes (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) on newer instances while keeping a legacy fallback tier for `0.16.0`–`0.16.5`.
+
+ENHANCEMENTS:
+- Self-hosted `organization` token exchange now also requests `organization:read_gateway`, `organization:write_gateway`, `organization:read_trust_policy`, `organization:write_trust_policy`, and the remaining delegable workload scopes (`organization:auditlog`, `project:read_datasets`, `project:write_datasets`, `project:read_variables`) on Logfire `v2026-12-15.01+`, stepping down cleanly through release scope tiers on older instances. This lets `logfire_api_key` under provider `organization` mint org API keys carrying trust-policy and gateway scopes (and prepares direct `logfire_trust_policy` support once the backend accepts instance-admin exchange tokens on trust policy writes).
+
 ## 0.4.1
 
 FEATURES:

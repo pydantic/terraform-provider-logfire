@@ -900,7 +900,16 @@ resource "logfire_gateway_api_key" "gw" {
 	if api.exchanges == 0 {
 		t.Fatal("expected token exchange for organization team-a")
 	}
-	for _, scope := range []string{"project:gateway_proxy", "project:write_otlp", "project:read_otlp", "project:write_sourcemaps"} {
+	for _, scope := range []string{
+		"project:gateway_proxy",
+		"project:write_otlp",
+		"project:read_otlp",
+		"project:write_debug_artifacts",
+		"organization:read_gateway",
+		"organization:write_gateway",
+		"organization:read_trust_policy",
+		"organization:write_trust_policy",
+	} {
 		if !strings.Contains(api.exchangeScope, scope) {
 			t.Errorf("exchange scope %q missing %q", api.exchangeScope, scope)
 		}
