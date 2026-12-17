@@ -1,5 +1,7 @@
 ## Unreleased
 
+## 0.4.2
+
 BUG FIXES:
 - Self-hosted `organization` token exchange now uses `project:write_debug_artifacts` instead of the removed `project:write_sourcemaps` scope on Logfire `v2026-12-15.01+` (chart `0.16.6+`), fixing `invalid_scope` fallback that dropped delegated project-bound scopes (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) on newer instances while keeping a legacy fallback tier for `0.16.0`–`0.16.5`.
 
