@@ -75,11 +75,11 @@ type clientShared struct {
 	legacyReadTokenGet  atomic.Bool
 	legacyWriteTokenGet atomic.Bool
 
-	// baseExchangeScopes is set once the token endpoint has refused the
-	// project-bound delegation scopes (Logfire releases before v2026-11-27.01),
-	// so later exchanges skip straight to organizationContextScopes and do not
-	// spend extra rate-limit quota.
-	baseExchangeScopes atomic.Bool
+	// exchangeScopeTier latches the index into organizationContextScopeTiers
+	// accepted by this instance (0 = latest full set, stepping down on
+	// invalid_scope for older Logfire releases) so later exchanges skip
+	// straight to the highest supported tier without spending rate-limit quota.
+	exchangeScopeTier atomic.Int32
 }
 
 // ForOrganization returns a client that acts in the named organization. Its

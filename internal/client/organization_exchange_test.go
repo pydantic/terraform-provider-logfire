@@ -142,7 +142,7 @@ func TestOrganizationClientExchangesForTheOrganizationRoutes(t *testing.T) {
 		t.Fatalf("authorization per route:\n%s\nwant:\n%s", got, want)
 	}
 	form := in.forms[0]
-	if form["subject_token"] != "admin-key" || form["audience"] != in.URL+"/team-a" || form["scope"] != organizationContextDelegatedScopes {
+	if form["subject_token"] != "admin-key" || form["audience"] != in.URL+"/team-a" || form["scope"] != organizationContextExtendedScopes {
 		t.Fatalf("exchange form = %v", form)
 	}
 }
@@ -250,31 +250,84 @@ func TestExchangeDropsExpiresInWhenTheInstanceCapsTheLifetime(t *testing.T) {
 	}
 }
 
-func TestExchangeFallsBackWhenDelegatedScopesAreRefused(t *testing.T) {
+func TestExchangeFallsBackThroughScopeTiers(t *testing.T) {
 	t.Parallel()
-	in := newExchangeInstance(t)
-	in.failFirstExchange(http.StatusBadRequest, `{"error":"invalid_scope","error_description":"project:gateway_proxy, project:read_otlp, project:write_otlp, project:write_sourcemaps require a specific project_id and cannot be combined with all_projects."}`)
-	base := in.client(t, nil)
-	if _, err := base.ForOrganization("team-a").ListProjects(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if len(in.forms) != 2 {
-		t.Fatalf("exchanges = %d, want 2", len(in.forms))
-	}
-	if in.forms[0]["scope"] != organizationContextDelegatedScopes {
-		t.Fatalf("first scope = %q, want delegated scopes", in.forms[0]["scope"])
-	}
-	if in.forms[1]["scope"] != organizationContextScopes {
-		t.Fatalf("fallback scope = %q, want base scopes", in.forms[1]["scope"])
-	}
-	// A later exchange for another organization on the same client goes straight
-	// to base scopes without spending another rejected attempt.
-	if _, err := base.ForOrganization("team-b").ListProjects(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if len(in.forms) != 3 || in.forms[2]["scope"] != organizationContextScopes {
-		t.Fatalf("team-b exchange forms = %v, want 1 exchange with base scopes", in.forms[2:])
-	}
+	t.Run("steps down one tier on pre-v2026-12-15 and latches delegated tier", func(t *testing.T) {
+		t.Parallel()
+		in := newExchangeInstance(t)
+		in.failFirstExchange(http.StatusBadRequest, `{"error":"invalid_scope","error_description":"unknown scope: 'organization:write_trust_policy'"}`)
+		base := in.client(t, nil)
+		if _, err := base.ForOrganization("team-a").ListProjects(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(in.forms) != 2 {
+			t.Fatalf("exchanges = %d, want 2", len(in.forms))
+		}
+		if in.forms[0]["scope"] != organizationContextExtendedScopes {
+			t.Fatalf("first scope = %q, want extended scopes", in.forms[0]["scope"])
+		}
+		if in.forms[1]["scope"] != organizationContextDelegatedScopes {
+			t.Fatalf("fallback scope = %q, want delegated scopes", in.forms[1]["scope"])
+		}
+		// A later exchange for another organization on the same client goes straight
+		// to the latched delegated tier without repeating the rejected extended tier.
+		if _, err := base.ForOrganization("team-b").ListProjects(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(in.forms) != 3 || in.forms[2]["scope"] != organizationContextDelegatedScopes {
+			t.Fatalf("team-b exchange forms = %v, want 1 exchange with delegated scopes", in.forms[2:])
+		}
+	})
+
+	t.Run("steps down two tiers on pre-v2026-11-27 and latches base tier", func(t *testing.T) {
+		t.Parallel()
+		var forms []map[string]string
+		srv := openapitest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case tokenExchangePath:
+				_ = r.ParseForm()
+				form := map[string]string{}
+				for k := range r.PostForm {
+					form[k] = r.PostForm.Get(k)
+				}
+				forms = append(forms, form)
+				if r.PostForm.Get("scope") != organizationContextScopes {
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = w.Write([]byte(`{"error":"invalid_scope","error_description":"project:gateway_proxy, project:read_otlp, project:write_otlp, project:write_sourcemaps require a specific project_id and cannot be combined with all_projects."}`))
+					return
+				}
+				_, _ = fmt.Fprintf(w, `{"access_token":"tok","token_type":"Bearer","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","expires_in":900,"scope":%q}`, r.PostForm.Get("scope"))
+			case "/api/v1/projects/":
+				_, _ = w.Write([]byte(`[]`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+
+		base, err := NewAPIClient(srv.URL, "admin-key", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := base.ForOrganization("team-a").ListProjects(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(forms) != 3 {
+			t.Fatalf("exchanges = %d, want 3 (extended -> delegated -> base)", len(forms))
+		}
+		for i, want := range organizationContextScopeTiers {
+			if forms[i]["scope"] != want {
+				t.Fatalf("forms[%d][scope] = %q, want %q", i, forms[i]["scope"], want)
+			}
+		}
+		// A later exchange for another organization goes straight to base scopes.
+		if _, err := base.ForOrganization("team-b").ListProjects(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(forms) != 4 || forms[3]["scope"] != organizationContextScopes {
+			t.Fatalf("team-b exchange forms = %v, want 1 exchange with base scopes", forms[3:])
+		}
+	})
 }
 
 func TestExchangeFallsBackOnBothExpiresInAndDelegatedScopes(t *testing.T) {
@@ -348,11 +401,11 @@ func TestExchangeFallsBackOnBothExpiresInAndDelegatedScopes(t *testing.T) {
 			if _, err := c.ForOrganization("team-a").ListProjects(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			if len(forms) != 3 {
-				t.Fatalf("exchanges = %d, want 3", len(forms))
+			if len(forms) != 4 {
+				t.Fatalf("exchanges = %d, want 4", len(forms))
 			}
-			if _, has := forms[2]["expires_in"]; has || forms[2]["scope"] != organizationContextScopes {
-				t.Fatalf("final form = %v, want no expires_in and base scopes", forms[2])
+			if _, has := forms[3]["expires_in"]; has || forms[3]["scope"] != organizationContextScopes {
+				t.Fatalf("final form = %v, want no expires_in and base scopes", forms[3])
 			}
 		})
 	}
@@ -384,8 +437,8 @@ func TestExchangeDelegatedScopeFallbackErrors(t *testing.T) {
 		if !errors.As(err, &adminErr) {
 			t.Fatalf("err = %v, want InstanceAdminRequiredError", err)
 		}
-		if attempts != 2 {
-			t.Fatalf("attempts = %d, want 2", attempts)
+		if attempts != len(organizationContextScopeTiers) {
+			t.Fatalf("attempts = %d, want %d", attempts, len(organizationContextScopeTiers))
 		}
 	})
 
@@ -408,8 +461,8 @@ func TestExchangeDelegatedScopeFallbackErrors(t *testing.T) {
 		if !errors.As(err, &oauthErr) || oauthErr.Code != "invalid_scope" {
 			t.Fatalf("err = %v, want invalid_scope OAuthTokenError", err)
 		}
-		if attempts != 2 {
-			t.Fatalf("attempts = %d, want 2", attempts)
+		if attempts != len(organizationContextScopeTiers) {
+			t.Fatalf("attempts = %d, want %d", attempts, len(organizationContextScopeTiers))
 		}
 	})
 }

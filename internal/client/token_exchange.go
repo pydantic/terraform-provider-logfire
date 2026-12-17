@@ -36,11 +36,19 @@ const (
 
 	// organizationContextDelegatedScopes extends organizationContextScopes
 	// with the project-bound pass-on scopes accepted alongside
-	// organization:create_api_key on Logfire v2026-11-27.01+, so exchanged
-	// tokens can mint project-scoped gateway, OTLP, and sourcemap API keys.
-	// Older instances reject these scopes with invalid_scope, and
-	// organizationContextToken falls back to organizationContextScopes.
+	// organization:create_api_key on Logfire v2026-11-27.01 through
+	// v2026-12-14.xx (before project:write_sourcemaps was renamed to
+	// project:write_debug_artifacts), so exchanged tokens on 0.16.0-0.16.5
+	// can still mint project-scoped gateway, OTLP, and sourcemap API keys.
 	organizationContextDelegatedScopes = organizationContextScopes + " project:gateway_proxy project:read_otlp project:write_otlp project:write_sourcemaps"
+
+	// organizationContextExtendedScopes extends organizationContextScopes
+	// with the current delegable project-bound scopes (using
+	// project:write_debug_artifacts instead of the removed
+	// project:write_sourcemaps), dedicated gateway and trust-policy scopes,
+	// and the remaining delegable workload scopes (audit logs, datasets,
+	// variables) accepted on Logfire v2026-12-15.01+.
+	organizationContextExtendedScopes = organizationContextScopes + " project:gateway_proxy project:read_otlp project:write_otlp project:write_debug_artifacts organization:read_gateway organization:write_gateway organization:read_trust_policy organization:write_trust_policy organization:auditlog project:read_datasets project:write_datasets project:read_variables"
 
 	// exchangeExpiresInSeconds mirrors the backend automation example. The
 	// server rejects a value above its configured JWT max age.
@@ -63,6 +71,17 @@ const (
 	// resolved from the token, not from the path.
 	organizationContextPath = "/api/v1/organization/"
 )
+
+// organizationContextScopeTiers lists the cumulative token-exchange scope sets
+// from newest to oldest. On invalid_scope (other than a missing instance:admin
+// subject key), organizationContextToken steps down one tier and latches the
+// working index on clientShared so older self-hosted releases keep working
+// without repeating rejected exchanges.
+var organizationContextScopeTiers = []string{
+	organizationContextExtendedScopes,
+	organizationContextDelegatedScopes,
+	organizationContextScopes,
+}
 
 // OAuthTokenError is an RFC 6749 flat-envelope error from the token endpoint
 // ({"error": ..., "error_description": ...}). `invalid_target` means the
@@ -164,9 +183,9 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 		detached, cancel := context.WithTimeout(detached, flightTimeout)
 		defer cancel()
 
-		scopes := organizationContextDelegatedScopes
-		if c.shared.baseExchangeScopes.Load() {
-			scopes = organizationContextScopes
+		tier := int(c.shared.exchangeScopeTier.Load())
+		if tier < 0 || tier >= len(organizationContextScopeTiers) {
+			tier = len(organizationContextScopeTiers) - 1
 		}
 		form := url.Values{
 			"grant_type": {
@@ -179,7 +198,7 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 			"audience": {
 				strings.TrimSuffix(c.BaseURL.String(), "/") + "/" + orgName,
 			},
-			"scope":      {scopes},
+			"scope":      {organizationContextScopeTiers[tier]},
 			"expires_in": {strconv.Itoa(exchangeExpiresInSeconds)},
 		}
 		var out tokenExchangeResponse
@@ -197,15 +216,21 @@ func (c *APIClient) organizationContextToken(ctx context.Context, orgName, rejec
 				// The instance's JWT max age is shorter. Without expires_in the
 				// token lives for that max age.
 				form.Del("expires_in")
-			case form.Get("scope") == organizationContextDelegatedScopes &&
+			case tier+1 < len(organizationContextScopeTiers) &&
 				oauthErr.Code == "invalid_scope" &&
 				!strings.Contains(oauthErr.Description, "instance:admin"):
-				// Instances before v2026-11-27.01 refuse project-bound scopes on
-				// token exchange. Fall back to the base scopes so other
-				// resources keep working on older releases, and remember the
-				// fallback for subsequent exchanges on this client.
-				c.shared.baseExchangeScopes.Store(true)
-				form.Set("scope", organizationContextScopes)
+				// Older self-hosted instances reject newer or project-bound
+				// scopes on token exchange. Step down one tier and latch the
+				// lower tier monotonically so subsequent exchanges on this
+				// client do not spend extra rate-limit quota.
+				tier++
+				for {
+					prev := c.shared.exchangeScopeTier.Load()
+					if int(prev) >= tier || c.shared.exchangeScopeTier.CompareAndSwap(prev, int32(tier)) {
+						break
+					}
+				}
+				form.Set("scope", organizationContextScopeTiers[tier])
 			default:
 				break retry
 			}

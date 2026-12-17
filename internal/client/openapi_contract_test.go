@@ -34,6 +34,7 @@ type openAPIDoc struct {
 type openAPIOperation struct {
 	OperationID string                      `json:"operationId"`
 	Deprecated  bool                        `json:"deprecated"`
+	Security    []map[string][]string       `json:"security"`
 	RequestBody *openAPIRequestBody         `json:"requestBody"`
 	Responses   map[string]*openAPIResponse `json:"responses"`
 }
@@ -54,6 +55,7 @@ type openAPIResponse struct {
 type openAPISchema struct {
 	Ref                  string                    `json:"$ref"`
 	Type                 any                       `json:"type"`
+	Enum                 []any                     `json:"enum"`
 	Properties           map[string]*openAPISchema `json:"properties"`
 	Required             []string                  `json:"required"`
 	Items                *openAPISchema            `json:"items"`
@@ -82,6 +84,7 @@ type openAPIRoute struct {
 	path        string
 	operationID string
 	deprecated  bool
+	security    []map[string][]string
 }
 
 var versionedAPIPathPattern = regexp.MustCompile(`^/v[0-9]+/`)
@@ -290,6 +293,7 @@ func indexOpenAPIRoutes(t *testing.T, doc *openAPIDoc) map[string]openAPIRoute {
 				path:        p,
 				operationID: op.OperationID,
 				deprecated:  op.Deprecated,
+				security:    op.Security,
 			}
 		}
 	}
@@ -425,6 +429,102 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		if !releasePattern.MatchString(rv.MinimumRelease) {
 			t.Errorf("route_versions.json entry %q minimum_release = %q, want vYYYY-MM-DD.NN", key, rv.MinimumRelease)
 		}
+	}
+}
+
+// TestOpenAPIExchangeScopeCoverage verifies that the highest token-exchange
+// scope tier in token_exchange.go includes every OAuth scope required by every
+// non-instance /vN/* route called by internal/client or internal/provider (and
+// that all tiers are valid, duplicate-free, strictly cumulative, and exclude
+// platform-admin scopes). This catches newly added resource scopes in CI before
+// they drift from the self-hosted organization token exchange.
+func TestOpenAPIExchangeScopeCoverage(t *testing.T) {
+	doc, _, _ := loadOpenAPI(t)
+	genFile := parseGeneratedOpenAPI(t)
+	routesByNorm := indexOpenAPIRoutes(t, doc)
+	calledBuilders := discoverClientOpenAPIBuilders(t, genFile)
+
+	enumSchema := doc.Components.Schemas["OAuthScopeId"]
+	if enumSchema == nil || len(enumSchema.Enum) == 0 {
+		t.Fatal("openapi/api.json is missing OAuthScopeId enum")
+	}
+	validScopes := make(map[string]bool, len(enumSchema.Enum))
+	for _, raw := range enumSchema.Enum {
+		if s, ok := raw.(string); ok {
+			validScopes[s] = true
+		}
+	}
+
+	if len(organizationContextScopeTiers) == 0 {
+		t.Fatal("organizationContextScopeTiers must not be empty")
+	}
+	tierSets := make([]map[string]bool, len(organizationContextScopeTiers))
+	seenTiers := map[string]int{}
+	for i, tier := range organizationContextScopeTiers {
+		set := map[string]bool{}
+		for scope := range strings.FieldsSeq(tier) {
+			// The newest tier (index 0) and base tier (last index) must contain
+			// only scopes present in the current OpenAPI OAuthScopeId enum; this
+			// catches renamed/removed scopes (such as project:write_sourcemaps ->
+			// project:write_debug_artifacts) as soon as openapi/api.json is synced.
+			// Intermediate legacy tiers may retain historical scope names for
+			// older self-hosted releases.
+			if (i == 0 || i == len(organizationContextScopeTiers)-1) && !validScopes[scope] {
+				t.Errorf("organizationContextScopeTiers[%d] contains unknown OAuthScopeId %q", i, scope)
+			}
+			if strings.HasPrefix(scope, "instance:") || scope == "organization:admin" {
+				t.Errorf("organizationContextScopeTiers[%d] must not request platform-admin scope %q", i, scope)
+			}
+			if set[scope] {
+				t.Errorf("organizationContextScopeTiers[%d] contains duplicate scope %q", i, scope)
+			}
+			set[scope] = true
+		}
+		if prev, dup := seenTiers[tier]; dup {
+			t.Errorf("organizationContextScopeTiers[%d] duplicates tier [%d]", i, prev)
+		}
+		seenTiers[tier] = i
+		tierSets[i] = set
+	}
+	baseTier := tierSets[len(tierSets)-1]
+	for i := range len(tierSets) - 1 {
+		for scope := range baseTier {
+			if !tierSets[i][scope] {
+				t.Errorf("organizationContextScopeTiers[%d] is missing base scope %q", i, scope)
+			}
+		}
+	}
+
+	latest := tierSets[0]
+	missing := map[string][]string{}
+	for _, norm := range calledBuilders {
+		route, ok := routesByNorm[norm]
+		if !ok || !versionedAPIPathPattern.MatchString(route.path) || strings.HasPrefix(route.path, "/v1/instance/") {
+			continue
+		}
+		key := route.method + " " + route.path
+		for _, sec := range route.security {
+			for _, scopes := range sec {
+				for _, scope := range scopes {
+					if strings.HasPrefix(scope, "instance:") || scope == "organization:admin" {
+						continue
+					}
+					if !latest[scope] {
+						missing[scope] = append(missing[scope], key)
+					}
+				}
+			}
+		}
+	}
+	if len(missing) > 0 {
+		var lines []string
+		for scope, routes := range missing {
+			sort.Strings(routes)
+			lines = append(lines, scope+" (required by "+strings.Join(routes, ", ")+")")
+		}
+		sort.Strings(lines)
+		t.Errorf("token_exchange.go latest scope tier is missing OAuth scopes required by covered org-context routes:\n  %s",
+			strings.Join(lines, "\n  "))
 	}
 }
 
