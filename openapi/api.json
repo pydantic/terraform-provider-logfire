@@ -4707,7 +4707,7 @@
           "Instance"
         ],
         "summary": "Create Instance Organization",
-        "description": "Create an organization owned by the token's user across the self-hosted instance.",
+        "description": "Create an organization across the self-hosted instance.\n\nThe token's user becomes its admin. A trust-policy token acts as the member who created the policy.",
         "operationId": "create_instance_organization_v1_instance_organizations__post",
         "requestBody": {
           "content": {
@@ -5519,7 +5519,7 @@
           "Organizations"
         ],
         "summary": "List Organizations",
-        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "list_organizations_v1_organizations__get",
         "responses": {
           "200": {
@@ -5569,7 +5569,7 @@
           "Organizations"
         ],
         "summary": "Create Organization",
-        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_organization_v1_organizations__post",
         "requestBody": {
           "content": {
@@ -5637,7 +5637,7 @@
           "Organizations"
         ],
         "summary": "Get Organization",
-        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "get_organization_v1_organizations__organization_id___get",
         "deprecated": true,
         "security": [
@@ -5705,7 +5705,7 @@
           "Organizations"
         ],
         "summary": "Update Organization",
-        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "update_organization_v1_organizations__organization_id___put",
         "deprecated": true,
         "security": [
@@ -5783,7 +5783,7 @@
           "Organizations"
         ],
         "summary": "Delete Organization",
-        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "delete_organization_v1_organizations__organization_id___delete",
         "deprecated": true,
         "security": [
@@ -5846,7 +5846,7 @@
           "Organizations"
         ],
         "summary": "Create Self Hosted Organization Invitation",
-        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.",
+        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_self_hosted_organization_invitation_v1_organizations__organization_id__invitations__post",
         "deprecated": true,
         "security": [
@@ -19155,7 +19155,8 @@
             "enum": [
               "user",
               "enrollment_key",
-              "api_key"
+              "api_key",
+              "workload"
             ],
             "title": "Kind"
           },
@@ -23231,7 +23232,12 @@
           "issues_write_tokens": {
             "type": "boolean",
             "title": "Issues Write Tokens",
-            "description": "Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile."
+            "description": "Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile."
+          },
+          "issues_application_write_tokens": {
+            "type": "boolean",
+            "title": "Issues Application Write Tokens",
+            "description": "Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile."
           },
           "created_at": {
             "type": "string",
@@ -26906,7 +26912,7 @@
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries at most.",
@@ -26974,7 +26980,7 @@
                   "$ref": "#/components/schemas/OAuthScopeId"
                 },
                 "type": "array",
-                "maxItems": 16
+                "maxItems": 29
               },
               {
                 "type": "null"
@@ -27284,7 +27290,7 @@
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries."

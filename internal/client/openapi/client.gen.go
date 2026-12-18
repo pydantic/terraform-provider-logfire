@@ -344,6 +344,7 @@ const (
 	FleetActorKindApiKey        FleetActorKind = "api_key"
 	FleetActorKindEnrollmentKey FleetActorKind = "enrollment_key"
 	FleetActorKindUser          FleetActorKind = "user"
+	FleetActorKindWorkload      FleetActorKind = "workload"
 )
 
 // Defines values for FrontendApplicationTokenCreatedOutputStatus.
@@ -3908,7 +3909,10 @@ type ProfileRead struct {
 	InstallationCount int64                                     `json:"installation_count"`
 	InstallationName  nullable.Nullable[string]                 `json:"installation_name,omitempty"`
 
-	// IssuesWriteTokens Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile.
+	// IssuesApplicationWriteTokens Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile.
+	IssuesApplicationWriteTokens *bool `json:"issues_application_write_tokens,omitempty"`
+
+	// IssuesWriteTokens Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile.
 	IssuesWriteTokens *bool                `json:"issues_write_tokens,omitempty"`
 	Kind              ProfileReadKind      `json:"kind"`
 	MaxInstallations  int64                `json:"max_installations"`
@@ -11461,7 +11465,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11470,7 +11476,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11643,6 +11651,7 @@ type ClientInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 	//
@@ -11654,6 +11663,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11667,6 +11677,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11680,6 +11691,7 @@ type ClientInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 	//
@@ -11691,6 +11703,7 @@ type ClientInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 	//
@@ -11702,6 +11715,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11715,6 +11729,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11730,6 +11745,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11745,6 +11761,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15433,7 +15450,9 @@ func (c *Client) ListInstanceOrganizationsV1InstanceOrganizationsGet(ctx context
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15452,7 +15471,9 @@ func (c *Client) CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody(c
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15825,6 +15846,7 @@ func (c *Client) UpdateCurrentOrganizationV1OrganizationPut(ctx context.Context,
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15845,6 +15867,7 @@ func (c *Client) ListOrganizationsV1OrganizationsGet(ctx context.Context, reqEdi
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15867,6 +15890,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPostWithBody(ctx context.Conte
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15889,6 +15913,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPost(ctx context.Context, body
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15909,6 +15934,7 @@ func (c *Client) DeleteOrganizationV1OrganizationsOrganizationIdDelete(ctx conte
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15929,6 +15955,7 @@ func (c *Client) GetOrganizationV1OrganizationsOrganizationIdGet(ctx context.Con
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15951,6 +15978,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPutWithBody(ctx 
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15975,6 +16003,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPut(ctx context.
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15999,6 +16028,7 @@ func (c *Client) CreateSelfHostedOrganizationInvitationV1OrganizationsOrganizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -28226,7 +28256,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28235,7 +28267,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28426,6 +28460,7 @@ type ClientWithResponsesInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28439,6 +28474,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28452,6 +28488,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28465,6 +28502,7 @@ type ClientWithResponsesInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28478,6 +28516,7 @@ type ClientWithResponsesInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28491,6 +28530,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28504,6 +28544,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28519,6 +28560,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28534,6 +28576,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42881,7 +42924,9 @@ func (c *ClientWithResponses) ListInstanceOrganizationsV1InstanceOrganizationsGe
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42896,7 +42941,9 @@ func (c *ClientWithResponses) CreateInstanceOrganizationV1InstanceOrganizationsP
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43207,6 +43254,7 @@ func (c *ClientWithResponses) UpdateCurrentOrganizationV1OrganizationPutWithResp
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43226,6 +43274,7 @@ func (c *ClientWithResponses) ListOrganizationsV1OrganizationsGetWithResponse(ct
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43245,6 +43294,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithBodyWithR
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43263,6 +43313,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithResponse(
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43282,6 +43333,7 @@ func (c *ClientWithResponses) DeleteOrganizationV1OrganizationsOrganizationIdDel
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43301,6 +43353,7 @@ func (c *ClientWithResponses) GetOrganizationV1OrganizationsOrganizationIdGetWit
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43320,6 +43373,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43340,6 +43394,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43361,6 +43416,7 @@ func (c *ClientWithResponses) CreateSelfHostedOrganizationInvitationV1Organizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
