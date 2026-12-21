@@ -128,7 +128,8 @@ func (r *TrustPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest
 	defaultAlgs := types.SetValueMust(types.StringType, []attr.Value{types.StringValue("RS256")})
 
 	resp.Schema = rschema.Schema{
-		MarkdownDescription: "Manages an OIDC trust policy (Beta) that lets external workloads exchange OIDC tokens for short-lived Logfire access tokens. Requires an Enterprise Cloud plan or a self-hosted Logfire v2026-12-15.01 or newer deployment, and a direct organization or project API key (not an OAuth token) with `organization:read_trust_policy` to read, `organization:write_trust_policy` to write, and every scope granted by the policy. Changing `identity_provider`, `issuer`, `claims`, `allowed_algorithms`, or `scopes`, or deactivating or deleting the policy, revokes its live workload tokens.",
+		MarkdownDescription: "Manages an OIDC trust policy (Beta) that lets external workloads exchange OIDC tokens for short-lived Logfire access tokens. Requires an Enterprise Cloud plan or a self-hosted Logfire v2026-12-15.01 or newer deployment, and an organization or project API key, an OIDC workload JWT, or a self-hosted `organization`-exchanged token holding `organization:read_trust_policy` to read, `organization:write_trust_policy` to write, and every scope granted by the policy. Changing `identity_provider`, `issuer`, `claims`, `allowed_algorithms`, or `scopes`, or deactivating or deleting the policy, revokes its live workload tokens.\n\n" +
+			"On self-hosted instances, a trust policy in the admin organization (for example `logfire-meta`) can also grant `instance:admin` for keyless CI automation. Bootstrapping an `instance:admin` trust policy requires a **personal** admin API key—service keys such as Helm `adminApiKeys` are rejected. The policy must be organization-wide (`project_id` omitted) and set `token_ttl_seconds` to at most `900`. Because `instance:admin` is omitted from the UI and from `/api/v1/trust-policies/grantable-scopes/` listings, manage these policies through this resource or the API.",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:            true,
@@ -142,7 +143,7 @@ func (r *TrustPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest
 			},
 			"project_id": rschema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Lowercase UUID of the project that minted workload tokens are bound to. Omit to allow tokens across every project. Changing this attribute replaces the trust policy.",
+				MarkdownDescription: "Lowercase UUID of the project that minted workload tokens are bound to. Omit to allow tokens across every project. Must be omitted when `scopes` includes `instance:admin`. Changing this attribute replaces the trust policy.",
 				PlanModifiers:       replace,
 				Validators:          []validator.String{stringvalidator.RegexMatches(lowercaseUUIDPattern, "must be a lowercase project UUID")},
 			},
@@ -188,7 +189,7 @@ func (r *TrustPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"scopes": rschema.SetAttribute{
 				ElementType:         types.StringType,
 				Required:            true,
-				MarkdownDescription: "OAuth scopes that minted workload tokens may carry at most (for example `project:write_otlp`). Can be updated in place; changing scopes revokes live tokens issued by this policy.",
+				MarkdownDescription: "OAuth scopes that minted workload tokens may carry at most (for example `project:write_otlp`). Can be updated in place; changing scopes revokes live tokens issued by this policy. On self-hosted instances, `instance:admin` is omitted from the UI and `/api/v1/trust-policies/grantable-scopes/` listings and requires a personal admin API key in the admin organization.",
 				Validators: []validator.Set{
 					setvalidator.SizeBetween(1, maxTrustPolicyScopes),
 					setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
@@ -198,7 +199,7 @@ func (r *TrustPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Optional:            true,
 				Computed:            true,
 				Default:             int64default.StaticInt64(defaultTrustPolicyTTL),
-				MarkdownDescription: "Lifetime of minted workload tokens in seconds (60 to 86400). Defaults to `3600`.",
+				MarkdownDescription: "Lifetime of minted workload tokens in seconds (60 to 86400). Defaults to `3600`. Policies granting `instance:admin` are capped at `900` seconds.",
 				Validators:          []validator.Int64{int64validator.Between(minTrustPolicyTTL, maxTrustPolicyTTL)},
 			},
 			"gateway": rschema.SingleNestedAttribute{
