@@ -344,6 +344,7 @@ const (
 	FleetActorKindApiKey        FleetActorKind = "api_key"
 	FleetActorKindEnrollmentKey FleetActorKind = "enrollment_key"
 	FleetActorKindUser          FleetActorKind = "user"
+	FleetActorKindWorkload      FleetActorKind = "workload"
 )
 
 // Defines values for FrontendApplicationTokenCreatedOutputStatus.
@@ -1538,11 +1539,12 @@ const (
 
 // Defines values for TrustPolicyProvider.
 const (
-	TrustPolicyProviderAws    TrustPolicyProvider = "aws"
-	TrustPolicyProviderGcp    TrustPolicyProvider = "gcp"
-	TrustPolicyProviderGithub TrustPolicyProvider = "github"
-	TrustPolicyProviderGitlab TrustPolicyProvider = "gitlab"
-	TrustPolicyProviderSpiffe TrustPolicyProvider = "spiffe"
+	TrustPolicyProviderAws                        TrustPolicyProvider = "aws"
+	TrustPolicyProviderGcp                        TrustPolicyProvider = "gcp"
+	TrustPolicyProviderGithub                     TrustPolicyProvider = "github"
+	TrustPolicyProviderGitlab                     TrustPolicyProvider = "gitlab"
+	TrustPolicyProviderSpiffe                     TrustPolicyProvider = "spiffe"
+	TrustPolicyProviderWorkloadAuthorizationGrant TrustPolicyProvider = "workload_authorization_grant"
 )
 
 // Defines values for ValueDoesNotEqualKind.
@@ -1673,9 +1675,11 @@ type APIKeyClaims struct {
 type APIKeyCreate struct {
 	Claims      *ScopeClaims              `json:"claims,omitempty"`
 	Description nullable.Nullable[string] `json:"description,omitempty"`
-	ExpiresAt   nullable.Nullable[string] `json:"expires_at,omitempty"`
-	Name        string                    `json:"name"`
-	ProjectId   nullable.Nullable[string] `json:"project_id,omitempty"`
+
+	// ExpiresAt Optional expiration timestamp. Required and must be within 90 days (otherwise 422) when called with a trust-policy workload token or an instance-admin exchange token derived from a trust policy.
+	ExpiresAt nullable.Nullable[string] `json:"expires_at,omitempty"`
+	Name      string                    `json:"name"`
+	ProjectId nullable.Nullable[string] `json:"project_id,omitempty"`
 
 	// Scopes Examples: ["organization:read_api_key"]
 	Scopes []OAuthScopeId `json:"scopes"`
@@ -3908,7 +3912,10 @@ type ProfileRead struct {
 	InstallationCount int64                                     `json:"installation_count"`
 	InstallationName  nullable.Nullable[string]                 `json:"installation_name,omitempty"`
 
-	// IssuesWriteTokens Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile.
+	// IssuesApplicationWriteTokens Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile.
+	IssuesApplicationWriteTokens *bool `json:"issues_application_write_tokens,omitempty"`
+
+	// IssuesWriteTokens Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile.
 	IssuesWriteTokens *bool                `json:"issues_write_tokens,omitempty"`
 	Kind              ProfileReadKind      `json:"kind"`
 	MaxInstallations  int64                `json:"max_installations"`
@@ -4847,7 +4854,7 @@ type TrustPolicyCreate struct {
 	// Examples: ["project:read"]
 	Scopes []OAuthScopeId `json:"scopes"`
 
-	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	// TokenTtlSeconds The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.
 	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
 }
 
@@ -4950,7 +4957,7 @@ type TrustPolicyPatch struct {
 	// Scopes The scopes that a minted token carries.
 	Scopes *[]OAuthScopeId `json:"scopes,omitempty"`
 
-	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	// TokenTtlSeconds The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.
 	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
 }
 
@@ -10431,6 +10438,10 @@ type ClientInterface interface {
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
 	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -10453,6 +10464,10 @@ type ClientInterface interface {
 	// project, so it can grant the scope to the project keys it creates but never use it.
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
+	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11461,7 +11476,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11470,7 +11487,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11643,6 +11662,7 @@ type ClientInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 	//
@@ -11654,6 +11674,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11667,6 +11688,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11680,6 +11702,7 @@ type ClientInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 	//
@@ -11691,6 +11714,7 @@ type ClientInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 	//
@@ -11702,6 +11726,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11715,6 +11740,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11730,6 +11756,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11745,6 +11772,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12543,6 +12571,11 @@ type ClientInterface interface {
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
 	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -12554,6 +12587,11 @@ type ClientInterface interface {
 	//
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
+	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12599,6 +12637,10 @@ type ClientInterface interface {
 	//
 	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
 	//
+	// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+	// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+	// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+	//
 	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
 	GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -12625,7 +12667,8 @@ type ClientInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12638,7 +12681,8 @@ type ClientInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13516,6 +13560,10 @@ func (c *Client) ListOrganizationApiKeysV1ApiKeysGet(ctx context.Context, reqEdi
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
 //
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -13548,6 +13596,10 @@ func (c *Client) CreateOrganizationApiKeyV1ApiKeysPostWithBody(ctx context.Conte
 // project, so it can grant the scope to the project keys it creates but never use it.
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
+//
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15433,7 +15485,9 @@ func (c *Client) ListInstanceOrganizationsV1InstanceOrganizationsGet(ctx context
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15452,7 +15506,9 @@ func (c *Client) CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody(c
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15825,6 +15881,7 @@ func (c *Client) UpdateCurrentOrganizationV1OrganizationPut(ctx context.Context,
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15845,6 +15902,7 @@ func (c *Client) ListOrganizationsV1OrganizationsGet(ctx context.Context, reqEdi
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15867,6 +15925,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPostWithBody(ctx context.Conte
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15889,6 +15948,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPost(ctx context.Context, body
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15909,6 +15969,7 @@ func (c *Client) DeleteOrganizationV1OrganizationsOrganizationIdDelete(ctx conte
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15929,6 +15990,7 @@ func (c *Client) GetOrganizationV1OrganizationsOrganizationIdGet(ctx context.Con
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15951,6 +16013,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPutWithBody(ctx 
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15975,6 +16038,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPut(ctx context.
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15999,6 +16063,7 @@ func (c *Client) CreateSelfHostedOrganizationInvitationV1OrganizationsOrganizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17590,6 +17655,11 @@ func (c *Client) ListTrustPoliciesV1TrustPoliciesGet(ctx context.Context, params
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
 //
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -17611,6 +17681,11 @@ func (c *Client) CreateTrustPolicyV1TrustPoliciesPostWithBody(ctx context.Contex
 //
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
+//
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17706,6 +17781,10 @@ func (c *Client) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevo
 //
 // Return the scopes that a workload token can carry, and the subset that the caller may grant.
 //
+// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+//
 // Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
 func (c *Client) GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetGrantableScopesV1TrustPoliciesGrantableScopesGetRequest(c.Server, params)
@@ -17762,7 +17841,8 @@ func (c *Client) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet(ctx context.Conte
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17785,7 +17865,8 @@ func (c *Client) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody(ctx 
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -27118,6 +27199,10 @@ type ClientWithResponsesInterface interface {
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
 	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -27140,6 +27225,10 @@ type ClientWithResponsesInterface interface {
 	// project, so it can grant the scope to the project keys it creates but never use it.
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
+	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28226,7 +28315,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28235,7 +28326,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28426,6 +28519,7 @@ type ClientWithResponsesInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28439,6 +28533,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28452,6 +28547,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28465,6 +28561,7 @@ type ClientWithResponsesInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28478,6 +28575,7 @@ type ClientWithResponsesInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28491,6 +28589,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28504,6 +28603,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28519,6 +28619,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28534,6 +28635,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29410,6 +29512,11 @@ type ClientWithResponsesInterface interface {
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
 	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -29421,6 +29528,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
+	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29470,6 +29582,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
 	//
+	// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+	// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+	// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
@@ -29502,7 +29618,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29515,7 +29632,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -41240,6 +41358,10 @@ func (c *ClientWithResponses) ListOrganizationApiKeysV1ApiKeysGetWithResponse(ct
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
 //
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -41268,6 +41390,10 @@ func (c *ClientWithResponses) CreateOrganizationApiKeyV1ApiKeysPostWithBodyWithR
 // project, so it can grant the scope to the project keys it creates but never use it.
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
+//
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42881,7 +43007,9 @@ func (c *ClientWithResponses) ListInstanceOrganizationsV1InstanceOrganizationsGe
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42896,7 +43024,9 @@ func (c *ClientWithResponses) CreateInstanceOrganizationV1InstanceOrganizationsP
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43207,6 +43337,7 @@ func (c *ClientWithResponses) UpdateCurrentOrganizationV1OrganizationPutWithResp
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43226,6 +43357,7 @@ func (c *ClientWithResponses) ListOrganizationsV1OrganizationsGetWithResponse(ct
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43245,6 +43377,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithBodyWithR
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43263,6 +43396,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithResponse(
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43282,6 +43416,7 @@ func (c *ClientWithResponses) DeleteOrganizationV1OrganizationsOrganizationIdDel
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43301,6 +43436,7 @@ func (c *ClientWithResponses) GetOrganizationV1OrganizationsOrganizationIdGetWit
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43320,6 +43456,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43340,6 +43477,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43361,6 +43499,7 @@ func (c *ClientWithResponses) CreateSelfHostedOrganizationInvitationV1Organizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44714,6 +44853,11 @@ func (c *ClientWithResponses) ListTrustPoliciesV1TrustPoliciesGetWithResponse(ct
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
 //
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -44731,6 +44875,11 @@ func (c *ClientWithResponses) CreateTrustPolicyV1TrustPoliciesPostWithBodyWithRe
 //
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
+//
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44810,6 +44959,10 @@ func (c *ClientWithResponses) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesE
 //
 // Return the scopes that a workload token can carry, and the subset that the caller may grant.
 //
+// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
@@ -44860,7 +45013,8 @@ func (c *ClientWithResponses) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithR
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44879,7 +45033,8 @@ func (c *ClientWithResponses) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
