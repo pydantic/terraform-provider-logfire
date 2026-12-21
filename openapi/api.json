@@ -63,7 +63,7 @@
           "API Keys"
         ],
         "summary": "Create Organization Api Key",
-        "description": "Create an API key delegated from the calling credential.\n\nThe new key can never exceed the caller's own grant: its scopes, personal/service\nkind, and project scope are all constrained to the caller. Creation is audit-logged\nby the service layer.\n\nA caller with gateway spending limits cannot delegate `project:gateway_proxy` or\n`organization:write_api_key`, since an uncapped child could bypass those limits.\n\nOmitting `project_id` makes an organization-wide key. One may carry a project-bound\nscope (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) only\nalongside `organization:create_api_key`, and then only to pass on: it resolves no\nproject, so it can grant the scope to the project keys it creates but never use it.\nThe one exception is `project:read_otlp` beside `project:read`, which lets the key query\nevery readable project through the MCP server. Any other pairing is rejected with 422.",
+        "description": "Create an API key delegated from the calling credential.\n\nThe new key can never exceed the caller's own grant: its scopes, personal/service\nkind, and project scope are all constrained to the caller. Creation is audit-logged\nby the service layer.\n\nA caller with gateway spending limits cannot delegate `project:gateway_proxy` or\n`organization:write_api_key`, since an uncapped child could bypass those limits.\n\nOmitting `project_id` makes an organization-wide key. One may carry a project-bound\nscope (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) only\nalongside `organization:create_api_key`, and then only to pass on: it resolves no\nproject, so it can grant the scope to the project keys it creates but never use it.\nThe one exception is `project:read_otlp` beside `project:read`, which lets the key query\nevery readable project through the MCP server. Any other pairing is rejected with 422.\n\nWhen called with a trust-policy workload token or an instance-admin exchange token\nderived from a trust policy, `expires_at` is required and must be within 90 days\n(otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.",
         "operationId": "create_organization_api_key_v1_api_keys__post",
         "requestBody": {
           "content": {
@@ -4707,7 +4707,7 @@
           "Instance"
         ],
         "summary": "Create Instance Organization",
-        "description": "Create an organization owned by the token's user across the self-hosted instance.",
+        "description": "Create an organization across the self-hosted instance.\n\nThe token's user becomes its admin. A trust-policy token acts as the member who created the policy.",
         "operationId": "create_instance_organization_v1_instance_organizations__post",
         "requestBody": {
           "content": {
@@ -5519,7 +5519,7 @@
           "Organizations"
         ],
         "summary": "List Organizations",
-        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "list_organizations_v1_organizations__get",
         "responses": {
           "200": {
@@ -5569,7 +5569,7 @@
           "Organizations"
         ],
         "summary": "Create Organization",
-        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_organization_v1_organizations__post",
         "requestBody": {
           "content": {
@@ -5637,7 +5637,7 @@
           "Organizations"
         ],
         "summary": "Get Organization",
-        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "get_organization_v1_organizations__organization_id___get",
         "deprecated": true,
         "security": [
@@ -5705,7 +5705,7 @@
           "Organizations"
         ],
         "summary": "Update Organization",
-        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "update_organization_v1_organizations__organization_id___put",
         "deprecated": true,
         "security": [
@@ -5783,7 +5783,7 @@
           "Organizations"
         ],
         "summary": "Delete Organization",
-        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "delete_organization_v1_organizations__organization_id___delete",
         "deprecated": true,
         "security": [
@@ -5846,7 +5846,7 @@
           "Organizations"
         ],
         "summary": "Create Self Hosted Organization Invitation",
-        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.",
+        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_self_hosted_organization_invitation_v1_organizations__organization_id__invitations__post",
         "deprecated": true,
         "security": [
@@ -11044,7 +11044,7 @@
           "Trust Policies"
         ],
         "summary": "Create Trust Policy",
-        "description": "Create a trust policy.\n\nThe policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the\npolicies that it created.",
+        "description": "Create a trust policy.\n\nThe policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the\npolicies that it created.\n\nGranting `instance:admin` is available only in the self-hosted admin organization and requires a personal\nadmin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their\nhuman author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set\n`token_ttl_seconds` to at most 900, overriding the 3600 default.",
         "operationId": "create_trust_policy_v1_trust_policies__post",
         "security": [
           {
@@ -11121,7 +11121,7 @@
           "Trust Policies"
         ],
         "summary": "Get Grantable Scopes",
-        "description": "Return the scopes that a workload token can carry, and the subset that the caller may grant.",
+        "description": "Return the scopes that a workload token can carry, and the subset that the caller may grant.\n\n`instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope\nselector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or\n`PATCH /api/v1/trust-policies/{trust_policy_id}/`.",
         "operationId": "get_grantable_scopes_v1_trust_policies_grantable_scopes__get",
         "security": [
           {
@@ -11614,7 +11614,7 @@
           "Trust Policies"
         ],
         "summary": "Update Trust Policy",
-        "description": "Change a trust policy. An omitted field keeps its value.\n\nA change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens\nof the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the\npolicy grants.",
+        "description": "Change a trust policy. An omitted field keeps its value.\n\nA change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens\nof the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the\npolicy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted\nadmin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.",
         "operationId": "update_trust_policy_v1_trust_policies__trust_policy_id___patch",
         "security": [
           {
@@ -14373,7 +14373,8 @@
                 "type": "null"
               }
             ],
-            "title": "Expires At"
+            "title": "Expires At",
+            "description": "Optional expiration timestamp. Required and must be within 90 days (otherwise 422) when called with a trust-policy workload token or an instance-admin exchange token derived from a trust policy."
           }
         },
         "type": "object",
@@ -19155,7 +19156,8 @@
             "enum": [
               "user",
               "enrollment_key",
-              "api_key"
+              "api_key",
+              "workload"
             ],
             "title": "Kind"
           },
@@ -23231,7 +23233,12 @@
           "issues_write_tokens": {
             "type": "boolean",
             "title": "Issues Write Tokens",
-            "description": "Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile."
+            "description": "Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile."
+          },
+          "issues_application_write_tokens": {
+            "type": "boolean",
+            "title": "Issues Application Write Tokens",
+            "description": "Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile."
           },
           "created_at": {
             "type": "string",
@@ -26906,7 +26913,7 @@
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries at most.",
@@ -26921,7 +26928,7 @@
             "maximum": 86400.0,
             "minimum": 60.0,
             "title": "Token Ttl Seconds",
-            "description": "The lifetime of a minted token, in seconds.",
+            "description": "The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.",
             "default": 3600
           },
           "scope_claims": {
@@ -26974,7 +26981,7 @@
                   "$ref": "#/components/schemas/OAuthScopeId"
                 },
                 "type": "array",
-                "maxItems": 16
+                "maxItems": 29
               },
               {
                 "type": "null"
@@ -27284,7 +27291,7 @@
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries."
@@ -27294,7 +27301,7 @@
             "maximum": 86400.0,
             "minimum": 60.0,
             "title": "Token Ttl Seconds",
-            "description": "The lifetime of a minted token, in seconds."
+            "description": "The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes."
           },
           "scope_claims": {
             "$ref": "#/components/schemas/ScopeClaims",
@@ -27317,7 +27324,8 @@
           "gcp",
           "aws",
           "gitlab",
-          "spiffe"
+          "spiffe",
+          "workload_authorization_grant"
         ]
       },
       "TrustPolicyRead": {
