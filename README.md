@@ -4,8 +4,8 @@ Manage [Pydantic Logfire](https://pydantic.dev/logfire) projects, alerting, dash
 
 ## Requirements
 - Terraform CLI 1.8 or newer
-- A Logfire API key (`api_key` argument or `LOGFIRE_API_KEY`)
-- A Logfire base URL only for self-hosted deployments (`base_url` argument or `LOGFIRE_BASE_URL`)
+- A Logfire API key or short-lived OIDC workload JWT (`api_key` argument or `LOGFIRE_API_KEY`)
+- A Logfire base URL for self-hosted deployments or OIDC workload JWTs (`base_url` argument or `LOGFIRE_BASE_URL`)
 
 ## Quick Start
 ```hcl
@@ -126,6 +126,7 @@ look up by name or slug, prefer the name-based import IDs:
 | `logfire_gateway_provider` | `provider-slug` | `terraform import logfire_gateway_provider.openai "openai"` |
 | `logfire_api_key` | API key UUID | `terraform import logfire_api_key.ci "9f9b2f9e-..."` |
 | `logfire_gateway_api_key` | API key UUID | `terraform import logfire_gateway_api_key.agents "9f9b2f9e-..."` |
+| `logfire_trust_policy` | Trust policy UUID | `terraform import logfire_trust_policy.ci "9f9b2f9e-..."` |
 | `logfire_slo` | `project-name/slo-name` | `terraform import logfire_slo.availability "prod-logs/availability"` |
 
 UUID-based import IDs are also supported if you already have the backend IDs,
@@ -157,6 +158,7 @@ reproduce its secret in state. Recreate a token with Terraform to adopt it.
 
 ### Access & Tokens
 - `logfire_api_key` — issue unified API keys with any scopes (multi-scope, org-wide, or management keys).
+- `logfire_trust_policy` — manage OIDC trust policies (Beta) for keyless workload authentication.
 - `logfire_write_token` — issue project write tokens for ingesting data (single-scope `project:write_otlp`).
 - `logfire_read_token` — issue project read tokens for querying data (single-scope `project:read_otlp`).
 

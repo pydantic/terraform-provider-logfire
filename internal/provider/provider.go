@@ -90,16 +90,16 @@ func (p *LogfireProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 		Attributes: map[string]schema.Attribute{
 			"base_url": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Base URL for the Logfire API. If omitted, the provider uses LOGFIRE_BASE_URL or infers the SaaS endpoint from the api_key region. Self-hosted customers should set this explicitly.",
+				MarkdownDescription: "Base URL for the Logfire API. If omitted, the provider uses LOGFIRE_BASE_URL or infers the SaaS endpoint from a `pylf_v*` API key's region. Must be set explicitly for self-hosted deployments and whenever `api_key` is a short-lived OIDC workload JWT.",
 			},
 			"api_key": schema.StringAttribute{
 				Optional:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Bearer token. If omitted, the LOGFIRE_API_KEY environment variable is used.",
+				MarkdownDescription: "Bearer token: a Logfire API key or a short-lived OIDC workload JWT (for example, minted via `logfire-auth`). If omitted, the LOGFIRE_API_KEY environment variable is used.",
 			},
 			"organization": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Name of the organization that resources act in. Self-hosted instances only. The provider exchanges the instance-admin `api_key` for a short-lived token for this organization. If omitted, the provider uses LOGFIRE_ORGANIZATION. If neither is set, resources act in the organization of the `api_key`. The `organization` argument of `logfire_project` overrides this value.",
+				MarkdownDescription: "Name of the organization that resources act in. Self-hosted instances only. The provider exchanges the instance-admin credential (`api_key` or a workload JWT holding `instance:admin`) for a short-lived token for this organization. If omitted, the provider uses LOGFIRE_ORGANIZATION. If neither is set, resources act in the organization of the `api_key`. The `organization` argument of `logfire_project` overrides this value.",
 			},
 			"custom_headers": schema.MapAttribute{
 				ElementType:         types.StringType,

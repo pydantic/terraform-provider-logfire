@@ -34,3 +34,21 @@ resource "logfire_trust_policy" "workload_gateway" {
     cache_enabled          = true
   }
 }
+
+# Self-hosted only: bootstrap keyless CI with an instance:admin trust policy in
+# the admin organization (for example `logfire-meta`). Authenticate with a
+# personal admin API key (service keys such as Helm `adminApiKeys` are rejected),
+# omit `project_id`, and keep `token_ttl_seconds` at or below 900.
+resource "logfire_trust_policy" "self_hosted_ci_admin" {
+  name              = "github-actions-instance-admin"
+  identity_provider = "github"
+
+  claims = {
+    repository          = "acme/infra"
+    repository_owner_id = "12345678"
+    ref                 = "refs/heads/main"
+  }
+
+  scopes            = ["instance:admin"]
+  token_ttl_seconds = 900
+}
