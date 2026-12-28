@@ -34,6 +34,7 @@ type openAPIDoc struct {
 type openAPIOperation struct {
 	OperationID string                      `json:"operationId"`
 	Deprecated  bool                        `json:"deprecated"`
+	Stability   string                      `json:"x-stability"`
 	Security    []map[string][]string       `json:"security"`
 	RequestBody *openAPIRequestBody         `json:"requestBody"`
 	Responses   map[string]*openAPIResponse `json:"responses"`
@@ -84,6 +85,7 @@ type openAPIRoute struct {
 	path        string
 	operationID string
 	deprecated  bool
+	preview     bool
 	security    []map[string][]string
 }
 
@@ -293,6 +295,7 @@ func indexOpenAPIRoutes(t *testing.T, doc *openAPIDoc) map[string]openAPIRoute {
 				path:        p,
 				operationID: op.OperationID,
 				deprecated:  op.Deprecated,
+				preview:     op.Stability == "preview",
 				security:    op.Security,
 			}
 		}
@@ -322,7 +325,9 @@ func TestOpenAPISnapshotMetadata(t *testing.T) {
 //   - openapi/client.gen.go and openapi/api.json have the exact same set of operations
 //   - no production code calls a deprecated operation
 //   - every non-deprecated /vN/* route in openapi/api.json is either called by
-//     internal/client or internal/provider, or explicitly ignored in openapi/coverage.json
+//     internal/client or internal/provider, or explicitly ignored in openapi/coverage.json.
+//     Routes with x-stability "preview" are skipped, because their response format can
+//     still change. The check applies to them when the label is removed.
 //   - openapi/coverage.json has no stale, already-covered, or graduated entries
 func TestOpenAPIRouteCoverage(t *testing.T) {
 	doc, _, cov := loadOpenAPI(t)
@@ -371,11 +376,11 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		covered[key] = true
 	}
 
-	// Verify every non-deprecated /vN/* operation in api.json is either covered or explicitly ignored.
+	// Verify every non-deprecated, non-preview /vN/* operation in api.json is either covered or explicitly ignored.
 	activeVersioned := map[string]bool{}
 	var uncovered []string
 	for _, route := range routesByNorm {
-		if !versionedAPIPathPattern.MatchString(route.path) || route.deprecated {
+		if !versionedAPIPathPattern.MatchString(route.path) || route.deprecated || route.preview {
 			continue
 		}
 		key := route.method + " " + route.path
@@ -399,7 +404,7 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 
 	for key := range cov.Ignored {
 		if !activeVersioned[key] {
-			t.Errorf("stale openapi/coverage.json ignored route %q: absent or deprecated in openapi/api.json", key)
+			t.Errorf("stale openapi/coverage.json ignored route %q: absent, deprecated, or in preview in openapi/api.json", key)
 		}
 		if covered[key] {
 			t.Errorf("openapi/coverage.json lists %q as ignored, but provider/client code calls it; remove it from ignored", key)
