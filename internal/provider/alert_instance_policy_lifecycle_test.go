@@ -84,6 +84,7 @@ func newAlertPolicyAPI(t *testing.T) (*httptest.Server, *alertPolicyAPI) {
 					"active":              true,
 					"snoozed_until":       nil,
 					"suppression":         nil,
+					"tags":                []any{},
 				}
 			}
 			for key, value := range body {

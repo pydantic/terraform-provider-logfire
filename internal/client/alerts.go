@@ -205,7 +205,7 @@ func alertReadFromSaveResult(a openapi.AlertSaveResult) (AlertRead, error) {
 	}, nil
 }
 
-func alertReadFromWithLastRun(a openapi.AlertWithLastRun) (AlertRead, error) {
+func alertReadFromWithTags(a openapi.AlertWithTags) (AlertRead, error) {
 	channels, err := alertChannelsFromOpenAPI(a.Channels)
 	if err != nil {
 		return AlertRead{}, err
@@ -281,13 +281,13 @@ func (c *APIClient) CreateAlert(ctx context.Context, projectID string, in AlertC
 }
 
 func (c *APIClient) GetAlert(ctx context.Context, projectID, id string) (*AlertRead, error) {
-	out, err := callOpenAPI[openapi.AlertWithLastRun](ctx, c, func(server string) (*http.Request, error) {
+	out, err := callOpenAPI[openapi.AlertWithTags](ctx, c, func(server string) (*http.Request, error) {
 		return openapi.NewGetAlertV1ProjectsProjectIdAlertsAlertIdGetRequest(server, projectID, id)
 	})
 	if err != nil {
 		return nil, err
 	}
-	read, err := alertReadFromWithLastRun(*out)
+	read, err := alertReadFromWithTags(*out)
 	if err != nil {
 		return nil, err
 	}
@@ -334,15 +334,15 @@ func (c *APIClient) DeleteAlert(ctx context.Context, projectID, id string) error
 }
 
 func (c *APIClient) ListAlerts(ctx context.Context, projectID string) ([]AlertRead, error) {
-	items, err := listOpenAPI[openapi.AlertWithLastRun](ctx, c, func(server string) (*http.Request, error) {
-		return openapi.NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server, projectID)
+	items, err := listOpenAPI[openapi.AlertWithTags](ctx, c, func(server string) (*http.Request, error) {
+		return openapi.NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server, projectID, nil)
 	})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]AlertRead, len(items))
 	for i, a := range items {
-		read, err := alertReadFromWithLastRun(a)
+		read, err := alertReadFromWithTags(a)
 		if err != nil {
 			return nil, err
 		}

@@ -33,12 +33,14 @@ type openAPIFieldCoverageSpec struct {
 
 var openAPIResourceFieldMappings = map[string]openAPIFieldCoverageSpec{
 	"logfire_alert": {
-		Schemas: []string{"AlertCreate", "AlertUpdate", "AlertWithLastRun"},
+		Schemas: []string{"AlertCreate", "AlertUpdate", "AlertWithTags"},
 		IgnoredFields: []string{
 			"channel_ids", "channels", "created_at", "created_by_name", "fired",
 			"has_errors", "has_matches", "integration_id", "last_run", "organization_id",
 			"result", "result_length", "routes", "schedule_warning", "slo_bucket_tier",
 			"slo_id", "slo_tier", "slo_tier_viable", "snoozed_until", "suppression",
+			// Deferred to a follow-up feature PR so this OpenAPI sync stays schema-only.
+			"tags",
 			"updated_at", "updated_by_name",
 		},
 	},
