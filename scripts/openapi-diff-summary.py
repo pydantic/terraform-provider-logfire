@@ -76,8 +76,10 @@ def summarize(
 
     added_ga: list[str] = []
     added_beta: list[str] = []
+    added_preview: list[str] = []
     removed: list[str] = []
     promoted_ga: list[str] = []
+    stability_changed: list[str] = []
     newly_deprecated: list[str] = []
     modified_ops: list[str] = []
 
@@ -88,6 +90,8 @@ def summarize(
         entry = f"`{method} {path}`"
         if stab == "ga":
             added_ga.append(entry)
+        elif stab == "preview":
+            added_preview.append(f"{entry} (`{stab}`)")
         else:
             added_beta.append(f"{entry} (`{stab}`)")
 
@@ -105,6 +109,8 @@ def summarize(
         new_stab = _stability(new_op)
         if old_stab != "ga" and new_stab == "ga":
             promoted_ga.append(f"`{method} {path}` (`{old_stab}` → `ga`)")
+        elif old_stab != new_stab:
+            stability_changed.append(f"`{method} {path}` (`{old_stab}` → `{new_stab}`)")
         if not old_op.get("deprecated") and new_op.get("deprecated"):
             newly_deprecated.append(f"`{method} {path}`")
         parts = _changed_op_parts(old_op, new_op)
@@ -170,7 +176,9 @@ def summarize(
 
     _add_section("Added GA endpoints", added_ga)
     _add_section("Promoted to GA", promoted_ga)
+    _add_section("Stability changes", stability_changed)
     _add_section("Added beta endpoints", added_beta)
+    _add_section("Added preview endpoints", added_preview)
     _add_section("Removed endpoints", removed)
     _add_section("Newly deprecated endpoints", newly_deprecated)
     _add_section("Modified endpoints", modified_ops)

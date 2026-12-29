@@ -323,7 +323,7 @@ func TestOpenAPISnapshotMetadata(t *testing.T) {
 // TestOpenAPIRouteCoverage auto-discovers every OpenAPI request builder and
 // client operation method called in internal/client and internal/provider and verifies:
 //   - openapi/client.gen.go and openapi/api.json have the exact same set of operations
-//   - no production code calls a deprecated operation
+//   - no production code calls a deprecated or preview operation
 //   - every non-deprecated /vN/* route in openapi/api.json is either called by
 //     internal/client or internal/provider, or explicitly ignored in openapi/coverage.json.
 //     Routes with x-stability "preview" are skipped, because their response format can
@@ -372,6 +372,9 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		key := route.method + " " + route.path
 		if route.deprecated {
 			t.Errorf("code calls deprecated operation %s (%s)", key, builder)
+		}
+		if route.preview {
+			t.Errorf("code calls preview operation %s (%s)", key, builder)
 		}
 		covered[key] = true
 	}
@@ -428,8 +431,14 @@ func TestOpenAPIRouteCoverage(t *testing.T) {
 		}
 		openAPIPath := strings.TrimPrefix(apiPath, "/api")
 		methods, exists := doc.Paths[openAPIPath]
-		if !exists || methods[strings.ToLower(method)] == nil {
+		op := (*openAPIOperation)(nil)
+		if exists {
+			op = methods[strings.ToLower(method)]
+		}
+		if op == nil {
 			t.Errorf("route_versions.json entry %q matches no operation in openapi/api.json", key)
+		} else if op.Stability == "preview" {
+			t.Errorf("route_versions.json entry %q references a preview operation; preview routes must not be stamped until they leave preview", key)
 		}
 		if !releasePattern.MatchString(rv.MinimumRelease) {
 			t.Errorf("route_versions.json entry %q minimum_release = %q, want vYYYY-MM-DD.NN", key, rv.MinimumRelease)
