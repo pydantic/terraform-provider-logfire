@@ -176,11 +176,12 @@ def build_brief(
             min_releases.add(min_rel)
 
         cov_entry = ignored.get(key)
-        cov_status = (
-            f"ignored (`{cov_entry.get('category', 'unknown')}`)"
-            if isinstance(cov_entry, dict)
-            else "active / uncovered"
-        )
+        if isinstance(cov_entry, dict):
+            cov_status = f"ignored (`{cov_entry.get('category', 'unknown')}`)"
+        elif stability == "preview":
+            cov_status = "preview (skipped / unsupported by provider)"
+        else:
+            cov_status = "active / uncovered"
 
         lines.append(f"### `{key}`")
         if summary:
@@ -245,8 +246,11 @@ def build_brief(
 
     lines.append("## Authoring Checklist")
     lines.append("")
-    if any(s != "ga" for s in stabilities):
-        lines.append(f"- Note non-GA stability (`{', '.join(sorted(stabilities))}`) clearly in resource description and `CHANGELOG.md`.")
+    if "preview" in stabilities:
+        lines.append("- **Do not implement `preview` routes yet:** routes with `x-stability: preview` are skipped by `TestOpenAPIRouteCoverage` and forbidden in production provider code until they leave preview.")
+    non_ga_supported = sorted(s for s in stabilities if s not in {"ga", "preview"})
+    if non_ga_supported:
+        lines.append(f"- Note non-GA stability (`{', '.join(non_ga_supported)}`) clearly in resource description and `CHANGELOG.md`.")
     if min_releases:
         lines.append(f"- Minimum self-hosted release from `route_versions.json`: `{', '.join(sorted(min_releases))}`.")
     lines.append("- Follow `.agents/skills/author-terraform-resource/SKILL.md` and `CONTRIBUTING.md`.")

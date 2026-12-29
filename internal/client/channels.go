@@ -180,6 +180,12 @@ func channelConfigFromReadUnion(cfg channelConfigReadUnion) (ChannelConfig, erro
 			ChannelID:          nonEmptyStringPtr(v.ChannelId),
 			IncludeAgentPrompt: v.IncludeAgentPrompt,
 		}, nil
+	case openapi.TeamsIntegration:
+		return ChannelConfig{
+			Type:      string(v.Type),
+			InstallID: nonEmptyStringPtr(v.InstallId),
+			ChannelID: nonEmptyStringPtr(v.ChannelId),
+		}, nil
 	case openapi.Notification:
 		return ChannelConfig{Type: string(v.Type), Recipients: v.Recipients}, nil
 	case openapi.WebPush:

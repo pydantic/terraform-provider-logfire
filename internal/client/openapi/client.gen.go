@@ -91,13 +91,13 @@ const (
 	AlertUpdateNotifyWhenStartsHavingMatches AlertUpdateNotifyWhen = "starts_having_matches"
 )
 
-// Defines values for AlertWithLastRunNotifyWhen.
+// Defines values for AlertWithTagsNotifyWhen.
 const (
-	AlertWithLastRunNotifyWhenHasMatches          AlertWithLastRunNotifyWhen = "has_matches"
-	AlertWithLastRunNotifyWhenHasMatchesChanged   AlertWithLastRunNotifyWhen = "has_matches_changed"
-	AlertWithLastRunNotifyWhenInstancesChanged    AlertWithLastRunNotifyWhen = "instances_changed"
-	AlertWithLastRunNotifyWhenMatchesChanged      AlertWithLastRunNotifyWhen = "matches_changed"
-	AlertWithLastRunNotifyWhenStartsHavingMatches AlertWithLastRunNotifyWhen = "starts_having_matches"
+	AlertWithTagsNotifyWhenHasMatches          AlertWithTagsNotifyWhen = "has_matches"
+	AlertWithTagsNotifyWhenHasMatchesChanged   AlertWithTagsNotifyWhen = "has_matches_changed"
+	AlertWithTagsNotifyWhenInstancesChanged    AlertWithTagsNotifyWhen = "instances_changed"
+	AlertWithTagsNotifyWhenMatchesChanged      AlertWithTagsNotifyWhen = "matches_changed"
+	AlertWithTagsNotifyWhenStartsHavingMatches AlertWithTagsNotifyWhen = "starts_having_matches"
 )
 
 // Defines values for ApiKeyCredentialsType.
@@ -344,6 +344,7 @@ const (
 	FleetActorKindApiKey        FleetActorKind = "api_key"
 	FleetActorKindEnrollmentKey FleetActorKind = "enrollment_key"
 	FleetActorKindUser          FleetActorKind = "user"
+	FleetActorKindWorkload      FleetActorKind = "workload"
 )
 
 // Defines values for FrontendApplicationTokenCreatedOutputStatus.
@@ -358,6 +359,13 @@ const (
 	FrontendApplicationTokenOutputStatusActive  FrontendApplicationTokenOutputStatus = "active"
 	FrontendApplicationTokenOutputStatusExpired FrontendApplicationTokenOutputStatus = "expired"
 	FrontendApplicationTokenOutputStatusRevoked FrontendApplicationTokenOutputStatus = "revoked"
+)
+
+// Defines values for GatewayEndUserBudgetWindow.
+const (
+	GatewayEndUserBudgetWindowDaily   GatewayEndUserBudgetWindow = "daily"
+	GatewayEndUserBudgetWindowMonthly GatewayEndUserBudgetWindow = "monthly"
+	GatewayEndUserBudgetWindowWeekly  GatewayEndUserBudgetWindow = "weekly"
 )
 
 // Defines values for GatewayGuardrailAction.
@@ -608,6 +616,7 @@ const (
 	OAuthScopeIdProjectWriteDashboard        OAuthScopeId = "project:write_dashboard"
 	OAuthScopeIdProjectWriteDatasets         OAuthScopeId = "project:write_datasets"
 	OAuthScopeIdProjectWriteDebugArtifacts   OAuthScopeId = "project:write_debug_artifacts"
+	OAuthScopeIdProjectWriteFleetPolicy      OAuthScopeId = "project:write_fleet_policy"
 	OAuthScopeIdProjectWriteOtlp             OAuthScopeId = "project:write_otlp"
 	OAuthScopeIdProjectWriteToken            OAuthScopeId = "project:write_token"
 	OAuthScopeIdProjectWriteVariables        OAuthScopeId = "project:write_variables"
@@ -927,6 +936,11 @@ const (
 	SubscriptionPlanIdInternal        SubscriptionPlanId = "internal"
 	SubscriptionPlanIdPersonal        SubscriptionPlanId = "personal"
 	SubscriptionPlanIdTeam            SubscriptionPlanId = "team"
+)
+
+// Defines values for TeamsIntegrationType.
+const (
+	TeamsIntegrationTypeTeamsIntegration TeamsIntegrationType = "teams-integration"
 )
 
 // Defines values for TimeZoneName.
@@ -1538,11 +1552,12 @@ const (
 
 // Defines values for TrustPolicyProvider.
 const (
-	TrustPolicyProviderAws    TrustPolicyProvider = "aws"
-	TrustPolicyProviderGcp    TrustPolicyProvider = "gcp"
-	TrustPolicyProviderGithub TrustPolicyProvider = "github"
-	TrustPolicyProviderGitlab TrustPolicyProvider = "gitlab"
-	TrustPolicyProviderSpiffe TrustPolicyProvider = "spiffe"
+	TrustPolicyProviderAws                        TrustPolicyProvider = "aws"
+	TrustPolicyProviderGcp                        TrustPolicyProvider = "gcp"
+	TrustPolicyProviderGithub                     TrustPolicyProvider = "github"
+	TrustPolicyProviderGitlab                     TrustPolicyProvider = "gitlab"
+	TrustPolicyProviderSpiffe                     TrustPolicyProvider = "spiffe"
+	TrustPolicyProviderWorkloadAuthorizationGrant TrustPolicyProvider = "workload_authorization_grant"
 )
 
 // Defines values for ValueDoesNotEqualKind.
@@ -1673,9 +1688,11 @@ type APIKeyClaims struct {
 type APIKeyCreate struct {
 	Claims      *ScopeClaims              `json:"claims,omitempty"`
 	Description nullable.Nullable[string] `json:"description,omitempty"`
-	ExpiresAt   nullable.Nullable[string] `json:"expires_at,omitempty"`
-	Name        string                    `json:"name"`
-	ProjectId   nullable.Nullable[string] `json:"project_id,omitempty"`
+
+	// ExpiresAt Optional expiration timestamp. Required and must be within 90 days (otherwise 422) when called with a trust-policy workload token or an instance-admin exchange token derived from a trust policy.
+	ExpiresAt nullable.Nullable[string] `json:"expires_at,omitempty"`
+	Name      string                    `json:"name"`
+	ProjectId nullable.Nullable[string] `json:"project_id,omitempty"`
 
 	// Scopes Examples: ["organization:read_api_key"]
 	Scopes []OAuthScopeId `json:"scopes"`
@@ -1784,9 +1801,12 @@ type AlertCreate struct {
 	Query string `json:"query"`
 
 	// Routes Ordered notification routes. Each result row goes to the channels of the first route that matches it. Rows that match no route go to the channels in `channel_assignments`.
-	Routes     *AlertRoutes `json:"routes,omitempty"`
-	TimeWindow string       `json:"time_window"`
-	Watermark  string       `json:"watermark"`
+	Routes *AlertRoutes `json:"routes,omitempty"`
+
+	// Tags Tags that organize alerts.
+	Tags       *[]string `json:"tags,omitempty"`
+	TimeWindow string    `json:"time_window"`
+	Watermark  string    `json:"watermark"`
 }
 
 // AlertCreateNotifyWhen defines model for AlertCreate.NotifyWhen.
@@ -1912,6 +1932,7 @@ type AlertSaveResult struct {
 	SloTierViable      nullable.Nullable[bool]                `json:"slo_tier_viable,omitempty"`
 	SnoozedUntil       nullable.Nullable[string]              `json:"snoozed_until"`
 	Suppression        nullable.Nullable[AlertSuppression]    `json:"suppression"`
+	Tags               *[]string                              `json:"tags,omitempty"`
 	TimeWindow         string                                 `json:"time_window"`
 	UpdatedAt          nullable.Nullable[string]              `json:"updated_at"`
 	UpdatedByName      nullable.Nullable[string]              `json:"updated_by_name"`
@@ -1952,6 +1973,7 @@ type AlertUpdate struct {
 
 	// Routes Ordered notification routes. Each result row goes to the channels of the first route that matches it. Rows that match no route go to the channels in `channel_assignments`.
 	Routes     *AlertRoutes `json:"routes,omitempty"`
+	Tags       *[]string    `json:"tags,omitempty"`
 	TimeWindow *string      `json:"time_window,omitempty"`
 	Watermark  *string      `json:"watermark,omitempty"`
 }
@@ -1959,8 +1981,8 @@ type AlertUpdate struct {
 // AlertUpdateNotifyWhen defines model for AlertUpdate.NotifyWhen.
 type AlertUpdateNotifyWhen string
 
-// AlertWithLastRun defines model for AlertWithLastRun.
-type AlertWithLastRun struct {
+// AlertWithTags defines model for AlertWithTags.
+type AlertWithTags struct {
 	Active bool `json:"active"`
 
 	// ChannelAssignments The channels in `channels`, in the shape that create and update accept as `channel_assignments`, sorted by `channel_id`.
@@ -1979,7 +2001,7 @@ type AlertWithLastRun struct {
 	IntegrationId      nullable.Nullable[string]              `json:"integration_id,omitempty"`
 	LastRun            nullable.Nullable[string]              `json:"last_run"`
 	Name               string                                 `json:"name"`
-	NotifyWhen         AlertWithLastRunNotifyWhen             `json:"notify_when"`
+	NotifyWhen         AlertWithTagsNotifyWhen                `json:"notify_when"`
 	OrganizationId     string                                 `json:"organization_id"`
 	ProjectId          string                                 `json:"project_id"`
 	Query              string                                 `json:"query"`
@@ -1993,14 +2015,15 @@ type AlertWithLastRun struct {
 	SloTierViable      nullable.Nullable[bool]                `json:"slo_tier_viable,omitempty"`
 	SnoozedUntil       nullable.Nullable[string]              `json:"snoozed_until"`
 	Suppression        nullable.Nullable[AlertSuppression]    `json:"suppression"`
+	Tags               []string                               `json:"tags"`
 	TimeWindow         string                                 `json:"time_window"`
 	UpdatedAt          nullable.Nullable[string]              `json:"updated_at"`
 	UpdatedByName      nullable.Nullable[string]              `json:"updated_by_name"`
 	Watermark          string                                 `json:"watermark"`
 }
 
-// AlertWithLastRunNotifyWhen defines model for AlertWithLastRun.NotifyWhen.
-type AlertWithLastRunNotifyWhen string
+// AlertWithTagsNotifyWhen defines model for AlertWithTags.NotifyWhen.
+type AlertWithTagsNotifyWhen string
 
 // ApiKeyCredentials defines model for ApiKeyCredentials.
 type ApiKeyCredentials struct {
@@ -2926,6 +2949,9 @@ type FrontendApplicationsPage struct {
 	Data       []FrontendApplicationRead `json:"data"`
 	NextCursor nullable.Nullable[string] `json:"next_cursor"`
 }
+
+// GatewayEndUserBudgetWindow defines model for GatewayEndUserBudgetWindow.
+type GatewayEndUserBudgetWindow string
 
 // GatewayEndpointCreate defines model for GatewayEndpointCreate.
 type GatewayEndpointCreate struct {
@@ -3908,7 +3934,10 @@ type ProfileRead struct {
 	InstallationCount int64                                     `json:"installation_count"`
 	InstallationName  nullable.Nullable[string]                 `json:"installation_name,omitempty"`
 
-	// IssuesWriteTokens Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile.
+	// IssuesApplicationWriteTokens Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile.
+	IssuesApplicationWriteTokens *bool `json:"issues_application_write_tokens,omitempty"`
+
+	// IssuesWriteTokens Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile.
 	IssuesWriteTokens *bool                `json:"issues_write_tokens,omitempty"`
 	Kind              ProfileReadKind      `json:"kind"`
 	MaxInstallations  int64                `json:"max_installations"`
@@ -4017,6 +4046,160 @@ type ProjectsUsageResponseV1 struct {
 
 // PublicCredential defines model for PublicCredential.
 type PublicCredential = string
+
+// PublicGatewayEndUserBudgetOverallLimit defines model for PublicGatewayEndUserBudgetOverallLimit.
+type PublicGatewayEndUserBudgetOverallLimit struct {
+	// LimitUsd The limit in US dollars, as an exact decimal string.
+	//
+	// Examples: 10, 2.5
+	LimitUsd string `json:"limit_usd"`
+
+	// Window The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC.
+	Window GatewayEndUserBudgetWindow `json:"window"`
+}
+
+// PublicGatewayEndUserBudgetProvider defines model for PublicGatewayEndUserBudgetProvider.
+type PublicGatewayEndUserBudgetProvider struct {
+	// Id The ID of the Provider.
+	Id string `json:"id"`
+
+	// Slug The slug of the Provider.
+	Slug string `json:"slug"`
+}
+
+// PublicGatewayEndUserBudgetRead defines model for PublicGatewayEndUserBudgetRead.
+type PublicGatewayEndUserBudgetRead struct {
+	// ApiKeyIds The IDs of the Gateway API keys that the budget covers. Calls with other keys do not count, and the budget does not block them. `null` means that the budget covers each API key. It can then also cover calls that do not use an API key. Disabled, expired and deleted keys are left out, so an empty list means that the budget covers no usable key. When a Gateway API key without `organization:read_gateway` reads an end user, the list has only that key.
+	ApiKeyIds nullable.Nullable[[]string] `json:"api_key_ids"`
+
+	// Id An opaque ID of the budget. It stays the same when the name changes.
+	Id string `json:"id"`
+
+	// Name The name of the budget. It is unique in the organization.
+	Name string `json:"name"`
+
+	// OverallLimits The limits on the total spend of each end user, with at most one limit for each window.
+	OverallLimits []PublicGatewayEndUserBudgetOverallLimit `json:"overall_limits"`
+
+	// ScopedLimits The limits on the spend of each end user with one Provider, one model, or both.
+	ScopedLimits []PublicGatewayEndUserBudgetScopedLimit `json:"scoped_limits"`
+}
+
+// PublicGatewayEndUserBudgetScopedLimit defines model for PublicGatewayEndUserBudgetScopedLimit.
+type PublicGatewayEndUserBudgetScopedLimit struct {
+	// LimitUsd The limit in US dollars, as an exact decimal string.
+	//
+	// Examples: 10, 2.5
+	LimitUsd string `json:"limit_usd"`
+
+	// Model The model that the limit covers. `null` means each model.
+	Model nullable.Nullable[string] `json:"model"`
+
+	// Provider The Provider that the limit covers. `null` means each Provider.
+	Provider nullable.Nullable[PublicGatewayEndUserBudgetProvider] `json:"provider"`
+
+	// Window The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC.
+	Window GatewayEndUserBudgetWindow `json:"window"`
+}
+
+// PublicGatewayEndUserBudgetUsagePage defines model for PublicGatewayEndUserBudgetUsagePage.
+type PublicGatewayEndUserBudgetUsagePage struct {
+	// Budgets The budgets of this page, ordered by name.
+	Budgets []PublicGatewayEndUserBudgetUsageRead `json:"budgets"`
+
+	// EndUserId The end-user ID of the request.
+	EndUserId string `json:"end_user_id"`
+
+	// NextCursor The `cursor` value for the next page. `null` means that this page is the last one.
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+}
+
+// PublicGatewayEndUserBudgetUsageRead defines model for PublicGatewayEndUserBudgetUsageRead.
+type PublicGatewayEndUserBudgetUsageRead struct {
+	// ApiKeyIds The IDs of the Gateway API keys that the budget covers. Calls with other keys do not count, and the budget does not block them. `null` means that the budget covers each API key. It can then also cover calls that do not use an API key. Disabled, expired and deleted keys are left out, so an empty list means that the budget covers no usable key. When a Gateway API key without `organization:read_gateway` reads an end user, the list has only that key.
+	ApiKeyIds nullable.Nullable[[]string] `json:"api_key_ids"`
+
+	// Id An opaque ID of the budget. It stays the same when the name changes.
+	Id string `json:"id"`
+
+	// Name The name of the budget. It is unique in the organization.
+	Name string `json:"name"`
+
+	// OverallLimits The limits on the total spend of the end user, with at most one limit for each window.
+	OverallLimits []PublicGatewayEndUserOverallLimitRead `json:"overall_limits"`
+
+	// ScopedLimits The limits on the spend of the end user with one Provider, one model, or both.
+	ScopedLimits []PublicGatewayEndUserScopedLimitRead `json:"scoped_limits"`
+}
+
+// PublicGatewayEndUserBudgetsPage defines model for PublicGatewayEndUserBudgetsPage.
+type PublicGatewayEndUserBudgetsPage struct {
+	// Budgets The budgets of this page, ordered by name.
+	Budgets []PublicGatewayEndUserBudgetRead `json:"budgets"`
+
+	// NextCursor The `cursor` value for the next page. `null` means that this page is the last one.
+	NextCursor nullable.Nullable[string] `json:"next_cursor"`
+}
+
+// PublicGatewayEndUserOverallLimitRead defines model for PublicGatewayEndUserOverallLimitRead.
+type PublicGatewayEndUserOverallLimitRead struct {
+	// Exhausted Whether the spend is at or above this limit. The Gateway then normally blocks the calls that the limit covers until `resets_at`.
+	Exhausted bool `json:"exhausted"`
+
+	// LimitUsd The limit of this end user in US dollars, as an exact decimal string. It can be a custom limit.
+	//
+	// Examples: 10, 2.5
+	LimitUsd string `json:"limit_usd"`
+
+	// RemainingUsd The amount left before the end user reaches this limit, in US dollars. It is never negative. Another limit can still block a call.
+	//
+	// Examples: 2.5
+	RemainingUsd string `json:"remaining_usd"`
+
+	// ResetsAt The time when the next window starts and the spend is `0` again.
+	ResetsAt string `json:"resets_at"`
+
+	// SpendUsd The spend of the end user in the current window, in US dollars. `0` before the first spend.
+	//
+	// Examples: 7.5
+	SpendUsd string `json:"spend_usd"`
+
+	// Window The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC.
+	Window GatewayEndUserBudgetWindow `json:"window"`
+}
+
+// PublicGatewayEndUserScopedLimitRead defines model for PublicGatewayEndUserScopedLimitRead.
+type PublicGatewayEndUserScopedLimitRead struct {
+	// Exhausted Whether the spend is at or above this limit. The Gateway then normally blocks the calls that the limit covers until `resets_at`.
+	Exhausted bool `json:"exhausted"`
+
+	// LimitUsd The limit of this end user in US dollars, as an exact decimal string. It can be a custom limit.
+	//
+	// Examples: 10, 2.5
+	LimitUsd string `json:"limit_usd"`
+
+	// Model The model that the limit covers. `null` means each model.
+	Model nullable.Nullable[string] `json:"model"`
+
+	// Provider The Provider that the limit covers. `null` means each Provider.
+	Provider nullable.Nullable[PublicGatewayEndUserBudgetProvider] `json:"provider"`
+
+	// RemainingUsd The amount left before the end user reaches this limit, in US dollars. It is never negative. Another limit can still block a call.
+	//
+	// Examples: 2.5
+	RemainingUsd string `json:"remaining_usd"`
+
+	// ResetsAt The time when the next window starts and the spend is `0` again.
+	ResetsAt string `json:"resets_at"`
+
+	// SpendUsd The spend of the end user in the current window, in US dollars. `0` before the first spend.
+	//
+	// Examples: 7.5
+	SpendUsd string `json:"spend_usd"`
+
+	// Window The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC.
+	Window GatewayEndUserBudgetWindow `json:"window"`
+}
 
 // PublicGatewayEndpointProviderRead defines model for PublicGatewayEndpointProviderRead.
 type PublicGatewayEndpointProviderRead struct {
@@ -4597,7 +4780,9 @@ type SignupIntentResponse struct {
 // the install whose encrypted bot token the worker decrypts at send time, and `channel_id` is the Slack
 // channel the bot must already be a member of.
 type SlackIntegration struct {
-	ChannelId string `json:"channel_id"`
+	// BroadcastRecoveries Whether an alert recovery that replies in a thread also goes to the channel. Omit it to use the Logfire default, which can change. The default is currently true. SLO alerts and per-instance alerts reply only in the thread.
+	BroadcastRecoveries *bool  `json:"broadcast_recoveries,omitempty"`
+	ChannelId           string `json:"channel_id"`
 
 	// IncludeAgentPrompt Whether Slack App notifications include an agent investigation prompt.
 	IncludeAgentPrompt *bool                `json:"include_agent_prompt,omitempty"`
@@ -4771,6 +4956,19 @@ type SloWithAlertsSource string
 // SubscriptionPlanId defines model for SubscriptionPlanId.
 type SubscriptionPlanId string
 
+// TeamsIntegration Posts to a channel of a Microsoft Teams team that installed the Logfire app.
+//
+// It stores no secret. `install_id` names the `external_installations` row of the team, and the
+// deployment holds the one credential of the app.
+type TeamsIntegration struct {
+	ChannelId string               `json:"channel_id"`
+	InstallId string               `json:"install_id"`
+	Type      TeamsIntegrationType `json:"type"`
+}
+
+// TeamsIntegrationType defines model for TeamsIntegration.Type.
+type TeamsIntegrationType string
+
 // TimeZoneName defines model for TimeZoneName.
 type TimeZoneName string
 
@@ -4821,7 +5019,7 @@ type TrustPolicyCandidate struct {
 
 // TrustPolicyCreate defines model for TrustPolicyCreate.
 type TrustPolicyCreate struct {
-	// AllowedAlgorithms Asymmetric JWS algorithms that the issuer may use.
+	// AllowedAlgorithms Asymmetric JWS algorithms that the issuer may use. Defaults to `["ES256", "ES384"]` for `spiffe` and `["RS256"]` otherwise.
 	AllowedAlgorithms *[]string `json:"allowed_algorithms,omitempty"`
 
 	// Claims Claims that the workload token must carry with exactly these values.
@@ -4847,7 +5045,7 @@ type TrustPolicyCreate struct {
 	// Examples: ["project:read"]
 	Scopes []OAuthScopeId `json:"scopes"`
 
-	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	// TokenTtlSeconds The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.
 	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
 }
 
@@ -4950,7 +5148,7 @@ type TrustPolicyPatch struct {
 	// Scopes The scopes that a minted token carries.
 	Scopes *[]OAuthScopeId `json:"scopes,omitempty"`
 
-	// TokenTtlSeconds The lifetime of a minted token, in seconds.
+	// TokenTtlSeconds The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.
 	TokenTtlSeconds *int64 `json:"token_ttl_seconds,omitempty"`
 }
 
@@ -5441,6 +5639,30 @@ type GetBillingUsageV1BillingUsageGetParams struct {
 	PeriodOffset *int64 `form:"periodOffset,omitempty" json:"periodOffset,omitempty"`
 }
 
+// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams defines parameters for ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet.
+type ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams struct {
+	// Limit The maximum number of budgets in the page.
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` value of the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// XLogfirePreview The version of the preview API that the client uses. To use more than one preview API, separate the values with commas.
+	XLogfirePreview string `json:"X-Logfire-Preview"`
+}
+
+// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams defines parameters for ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet.
+type ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams struct {
+	// Limit The maximum number of budgets in the page.
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` value of the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// XLogfirePreview The version of the preview API that the client uses. To use more than one preview API, separate the values with commas.
+	XLogfirePreview string `json:"X-Logfire-Preview"`
+}
+
 // ListGatewayEndpointsV1GatewayEndpointsGetParams defines parameters for ListGatewayEndpointsV1GatewayEndpointsGet.
 type ListGatewayEndpointsV1GatewayEndpointsGetParams struct {
 	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5497,6 +5719,15 @@ type ListInstanceUsageReportV1InstanceUsageReportGetParams struct {
 type GetPagerdutyServiceV1IntegrationsPagerdutyServicesPagerdutyServiceIdGetParams struct {
 	AccountSubdomain string           `form:"account_subdomain" json:"account_subdomain"`
 	Region           *PagerdutyRegion `form:"region,omitempty" json:"region,omitempty"`
+}
+
+// ListAlertsV1ProjectsProjectIdAlertsGetParams defines parameters for ListAlertsV1ProjectsProjectIdAlertsGet.
+type ListAlertsV1ProjectsProjectIdAlertsGetParams struct {
+	// Tags Keep alerts that have at least one of these tags. Repeat the parameter for several tags.
+	Tags *[]string `form:"tags,omitempty" json:"tags,omitempty"`
+
+	// ExcludeTags Exclude alerts that have any of these tags. Repeat the parameter for several tags.
+	ExcludeTags *[]string `form:"exclude_tags,omitempty" json:"exclude_tags,omitempty"`
 }
 
 // UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPutParams defines parameters for UpdateDashboardV1ProjectsProjectIdDashboardsDashboardIdPut.
@@ -6230,6 +6461,40 @@ func (t *AlertChannelRead_Config) MergeSlackIntegration(v SlackIntegration) erro
 	return err
 }
 
+// AsTeamsIntegration returns the union data inside the AlertChannelRead_Config as a TeamsIntegration
+func (t AlertChannelRead_Config) AsTeamsIntegration() (TeamsIntegration, error) {
+	var body TeamsIntegration
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTeamsIntegration overwrites any union data inside the AlertChannelRead_Config as the provided TeamsIntegration
+func (t *AlertChannelRead_Config) FromTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	t.union = b
+	return err
+}
+
+// MergeTeamsIntegration performs a merge with any union data inside the AlertChannelRead_Config, using the provided TeamsIntegration
+func (t *AlertChannelRead_Config) MergeTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsEmail returns the union data inside the AlertChannelRead_Config as a Email
 func (t AlertChannelRead_Config) AsEmail() (Email, error) {
 	var body Email
@@ -6324,6 +6589,8 @@ func (t AlertChannelRead_Config) ValueByDiscriminator() (any, error) {
 		return t.AsPagerdutyIntegration()
 	case "slack-integration":
 		return t.AsSlackIntegration()
+	case "teams-integration":
+		return t.AsTeamsIntegration()
 	case "web-push":
 		return t.AsWebPush()
 	case "webhook":
@@ -6951,6 +7218,40 @@ func (t *ChannelCreate_Config) MergeSlackIntegration(v SlackIntegration) error {
 	return err
 }
 
+// AsTeamsIntegration returns the union data inside the ChannelCreate_Config as a TeamsIntegration
+func (t ChannelCreate_Config) AsTeamsIntegration() (TeamsIntegration, error) {
+	var body TeamsIntegration
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTeamsIntegration overwrites any union data inside the ChannelCreate_Config as the provided TeamsIntegration
+func (t *ChannelCreate_Config) FromTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	t.union = b
+	return err
+}
+
+// MergeTeamsIntegration performs a merge with any union data inside the ChannelCreate_Config, using the provided TeamsIntegration
+func (t *ChannelCreate_Config) MergeTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsEmail returns the union data inside the ChannelCreate_Config as a Email
 func (t ChannelCreate_Config) AsEmail() (Email, error) {
 	var body Email
@@ -7045,6 +7346,8 @@ func (t ChannelCreate_Config) ValueByDiscriminator() (any, error) {
 		return t.AsPagerdutyIntegration()
 	case "slack-integration":
 		return t.AsSlackIntegration()
+	case "teams-integration":
+		return t.AsTeamsIntegration()
 	case "web-push":
 		return t.AsWebPush()
 	case "webhook":
@@ -7268,6 +7571,40 @@ func (t *ChannelRead_Config) MergeSlackIntegration(v SlackIntegration) error {
 	return err
 }
 
+// AsTeamsIntegration returns the union data inside the ChannelRead_Config as a TeamsIntegration
+func (t ChannelRead_Config) AsTeamsIntegration() (TeamsIntegration, error) {
+	var body TeamsIntegration
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTeamsIntegration overwrites any union data inside the ChannelRead_Config as the provided TeamsIntegration
+func (t *ChannelRead_Config) FromTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	t.union = b
+	return err
+}
+
+// MergeTeamsIntegration performs a merge with any union data inside the ChannelRead_Config, using the provided TeamsIntegration
+func (t *ChannelRead_Config) MergeTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsEmail returns the union data inside the ChannelRead_Config as a Email
 func (t ChannelRead_Config) AsEmail() (Email, error) {
 	var body Email
@@ -7362,6 +7699,8 @@ func (t ChannelRead_Config) ValueByDiscriminator() (any, error) {
 		return t.AsPagerdutyIntegration()
 	case "slack-integration":
 		return t.AsSlackIntegration()
+	case "teams-integration":
+		return t.AsTeamsIntegration()
 	case "web-push":
 		return t.AsWebPush()
 	case "webhook":
@@ -7585,6 +7924,40 @@ func (t *ChannelUpdate_Config) MergeSlackIntegration(v SlackIntegration) error {
 	return err
 }
 
+// AsTeamsIntegration returns the union data inside the ChannelUpdate_Config as a TeamsIntegration
+func (t ChannelUpdate_Config) AsTeamsIntegration() (TeamsIntegration, error) {
+	var body TeamsIntegration
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTeamsIntegration overwrites any union data inside the ChannelUpdate_Config as the provided TeamsIntegration
+func (t *ChannelUpdate_Config) FromTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	t.union = b
+	return err
+}
+
+// MergeTeamsIntegration performs a merge with any union data inside the ChannelUpdate_Config, using the provided TeamsIntegration
+func (t *ChannelUpdate_Config) MergeTeamsIntegration(v TeamsIntegration) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"teams-integration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsEmail returns the union data inside the ChannelUpdate_Config as a Email
 func (t ChannelUpdate_Config) AsEmail() (Email, error) {
 	var body Email
@@ -7679,6 +8052,8 @@ func (t ChannelUpdate_Config) ValueByDiscriminator() (any, error) {
 		return t.AsPagerdutyIntegration()
 	case "slack-integration":
 		return t.AsSlackIntegration()
+	case "teams-integration":
+		return t.AsTeamsIntegration()
 	case "web-push":
 		return t.AsWebPush()
 	case "webhook":
@@ -10431,6 +10806,10 @@ type ClientInterface interface {
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
 	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -10453,6 +10832,10 @@ type ClientInterface interface {
 	// project, so it can grant the scope to the project keys it creates but never use it.
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
+	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10669,6 +11052,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/channels/{channel_id}/ (the `UpdateChannelV1ChannelsChannelIdPut` operationId).
 	UpdateChannelV1ChannelsChannelIdPut(ctx context.Context, channelId string, body UpdateChannelV1ChannelsChannelIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet List Gateway End User Budgets
+	//
+	// List the end-user budgets of the organization, ordered by name.
+	//
+	// A budget gives each end user their own limits. The list has the same budgets as the End users page of the
+	// Gateway. The limits are the ones that an end user gets by default. An end user can have custom limits. A budget
+	// can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones.
+	//
+	// A personal API key or a user login works only for an administrator of the organization.
+	//
+	// Corresponds with GET /v1/gateway/end-user-budgets/ (the `ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet` operationId).
+	ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet(ctx context.Context, params *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet List Gateway Budgets Of End User
+	//
+	// List the budgets with the spend, the limits and the reset times of one end user.
+	//
+	// An application can use the Gateway API key that it sends its calls with. The response then has only the budgets
+	// that cover this key. A personal Gateway API key does not work here. A token with the `organization:read_gateway`
+	// scope gets each budget of the organization. Such a personal API key or user login works only for an administrator
+	// of the organization.
+	//
+	// The application chooses the ID, and the ID identifies an end user only in this organization. Two applications
+	// that send the same ID share the spend in each budget that covers both of them. To keep their end users apart, send
+	// different IDs, such as `app-one:alice` and `app-two:alice`. The Gateway does not add the spend of different IDs
+	// together.
+	//
+	// An end user with no spend has the full budgets. A mistyped ID gets the same response, because the Gateway learns
+	// of an end user from the first call.
+	//
+	// A budget can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones. Other limits of
+	// the organization can also block a call, so the response of the Gateway to the call is the final answer.
+	//
+	// Corresponds with GET /v1/gateway/end-users/{end_user_id}/budgets/ (the `ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet` operationId).
+	ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet(ctx context.Context, endUserId string, params *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGatewayEndpointsV1GatewayEndpointsGet List Gateway Endpoints
 	//
@@ -11461,7 +11880,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11470,7 +11891,9 @@ type ClientInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11643,6 +12066,7 @@ type ClientInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 	//
@@ -11654,6 +12078,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11667,6 +12092,7 @@ type ClientInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11680,6 +12106,7 @@ type ClientInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 	//
@@ -11691,6 +12118,7 @@ type ClientInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 	//
@@ -11702,6 +12130,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11715,6 +12144,7 @@ type ClientInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11730,6 +12160,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11745,6 +12176,7 @@ type ClientInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11801,7 +12233,7 @@ type ClientInterface interface {
 	// List all alerts for a project.
 	//
 	// Corresponds with GET /v1/projects/{project_id}/alerts/ (the `ListAlertsV1ProjectsProjectIdAlertsGet` operationId).
-	ListAlertsV1ProjectsProjectIdAlertsGet(ctx context.Context, projectId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAlertsV1ProjectsProjectIdAlertsGet(ctx context.Context, projectId string, params *ListAlertsV1ProjectsProjectIdAlertsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateAlertV1ProjectsProjectIdAlertsPostWithBody Create Alert
 	//
@@ -12543,6 +12975,11 @@ type ClientInterface interface {
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
 	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -12554,6 +12991,11 @@ type ClientInterface interface {
 	//
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
+	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12599,6 +13041,10 @@ type ClientInterface interface {
 	//
 	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
 	//
+	// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+	// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+	// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+	//
 	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
 	GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -12625,7 +13071,8 @@ type ClientInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12638,7 +13085,8 @@ type ClientInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13516,6 +13964,10 @@ func (c *Client) ListOrganizationApiKeysV1ApiKeysGet(ctx context.Context, reqEdi
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
 //
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -13548,6 +14000,10 @@ func (c *Client) CreateOrganizationApiKeyV1ApiKeysPostWithBody(ctx context.Conte
 // project, so it can grant the scope to the project keys it creates but never use it.
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
+//
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13955,6 +14411,62 @@ func (c *Client) UpdateChannelV1ChannelsChannelIdPutWithBody(ctx context.Context
 // Corresponds with PUT /v1/channels/{channel_id}/ (the `UpdateChannelV1ChannelsChannelIdPut` operationId).
 func (c *Client) UpdateChannelV1ChannelsChannelIdPut(ctx context.Context, channelId string, body UpdateChannelV1ChannelsChannelIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateChannelV1ChannelsChannelIdPutRequest(c.Server, channelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet List Gateway End User Budgets
+//
+// List the end-user budgets of the organization, ordered by name.
+//
+// A budget gives each end user their own limits. The list has the same budgets as the End users page of the
+// Gateway. The limits are the ones that an end user gets by default. An end user can have custom limits. A budget
+// can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones.
+//
+// A personal API key or a user login works only for an administrator of the organization.
+//
+// Corresponds with GET /v1/gateway/end-user-budgets/ (the `ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet` operationId).
+func (c *Client) ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet(ctx context.Context, params *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet List Gateway Budgets Of End User
+//
+// List the budgets with the spend, the limits and the reset times of one end user.
+//
+// An application can use the Gateway API key that it sends its calls with. The response then has only the budgets
+// that cover this key. A personal Gateway API key does not work here. A token with the `organization:read_gateway`
+// scope gets each budget of the organization. Such a personal API key or user login works only for an administrator
+// of the organization.
+//
+// The application chooses the ID, and the ID identifies an end user only in this organization. Two applications
+// that send the same ID share the spend in each budget that covers both of them. To keep their end users apart, send
+// different IDs, such as `app-one:alice` and `app-two:alice`. The Gateway does not add the spend of different IDs
+// together.
+//
+// An end user with no spend has the full budgets. A mistyped ID gets the same response, because the Gateway learns
+// of an end user from the first call.
+//
+// A budget can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones. Other limits of
+// the organization can also block a call, so the response of the Gateway to the call is the final answer.
+//
+// Corresponds with GET /v1/gateway/end-users/{end_user_id}/budgets/ (the `ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet` operationId).
+func (c *Client) ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet(ctx context.Context, endUserId string, params *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetRequest(c.Server, endUserId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15433,7 +15945,9 @@ func (c *Client) ListInstanceOrganizationsV1InstanceOrganizationsGet(ctx context
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15452,7 +15966,9 @@ func (c *Client) CreateInstanceOrganizationV1InstanceOrganizationsPostWithBody(c
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPost Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15825,6 +16341,7 @@ func (c *Client) UpdateCurrentOrganizationV1OrganizationPut(ctx context.Context,
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/ (the `ListOrganizationsV1OrganizationsGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15845,6 +16362,7 @@ func (c *Client) ListOrganizationsV1OrganizationsGet(ctx context.Context, reqEdi
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15867,6 +16385,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPostWithBody(ctx context.Conte
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15889,6 +16408,7 @@ func (c *Client) CreateOrganizationV1OrganizationsPost(ctx context.Context, body
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with DELETE /v1/organizations/{organization_id}/ (the `DeleteOrganizationV1OrganizationsOrganizationIdDelete` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15909,6 +16429,7 @@ func (c *Client) DeleteOrganizationV1OrganizationsOrganizationIdDelete(ctx conte
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Corresponds with GET /v1/organizations/{organization_id}/ (the `GetOrganizationV1OrganizationsOrganizationIdGet` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -15929,6 +16450,7 @@ func (c *Client) GetOrganizationV1OrganizationsOrganizationIdGet(ctx context.Con
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15951,6 +16473,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPutWithBody(ctx 
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15975,6 +16498,7 @@ func (c *Client) UpdateOrganizationV1OrganizationsOrganizationIdPut(ctx context.
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15999,6 +16523,7 @@ func (c *Client) CreateSelfHostedOrganizationInvitationV1OrganizationsOrganizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16134,8 +16659,8 @@ func (c *Client) UpdateProjectV1ProjectsProjectIdPut(ctx context.Context, projec
 // List all alerts for a project.
 //
 // Corresponds with GET /v1/projects/{project_id}/alerts/ (the `ListAlertsV1ProjectsProjectIdAlertsGet` operationId).
-func (c *Client) ListAlertsV1ProjectsProjectIdAlertsGet(ctx context.Context, projectId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAlertsV1ProjectsProjectIdAlertsGetRequest(c.Server, projectId)
+func (c *Client) ListAlertsV1ProjectsProjectIdAlertsGet(ctx context.Context, projectId string, params *ListAlertsV1ProjectsProjectIdAlertsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAlertsV1ProjectsProjectIdAlertsGetRequest(c.Server, projectId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17590,6 +18115,11 @@ func (c *Client) ListTrustPoliciesV1TrustPoliciesGet(ctx context.Context, params
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
 //
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -17611,6 +18141,11 @@ func (c *Client) CreateTrustPolicyV1TrustPoliciesPostWithBody(ctx context.Contex
 //
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
+//
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17706,6 +18241,10 @@ func (c *Client) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesExchangeIdRevo
 //
 // Return the scopes that a workload token can carry, and the subset that the caller may grant.
 //
+// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+//
 // Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
 func (c *Client) GetGrantableScopesV1TrustPoliciesGrantableScopesGet(ctx context.Context, params *GetGrantableScopesV1TrustPoliciesGrantableScopesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetGrantableScopesV1TrustPoliciesGrantableScopesGetRequest(c.Server, params)
@@ -17762,7 +18301,8 @@ func (c *Client) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGet(ctx context.Conte
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17785,7 +18325,8 @@ func (c *Client) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatchWithBody(ctx 
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20135,6 +20676,171 @@ func NewUpdateChannelV1ChannelsChannelIdPutRequestWithBody(server string, channe
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetRequest constructs an http.Request for the ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet method
+func NewListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetRequest(server string, params *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/gateway/end-user-budgets/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Logfire-Preview", params.XLogfirePreview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Logfire-Preview", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetRequest constructs an http.Request for the ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet method
+func NewListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetRequest(server string, endUserId string, params *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "end_user_id", endUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/gateway/end-users/" + pathParam0 + "/budgets/"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Logfire-Preview", params.XLogfirePreview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Logfire-Preview", headerParam0)
+
+	}
 
 	return req, nil
 }
@@ -23175,7 +23881,7 @@ func NewUpdateProjectV1ProjectsProjectIdPutRequestWithBody(server string, projec
 }
 
 // NewListAlertsV1ProjectsProjectIdAlertsGetRequest constructs an http.Request for the ListAlertsV1ProjectsProjectIdAlertsGet method
-func NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server string, projectId string) (*http.Request, error) {
+func NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server string, projectId string, params *ListAlertsV1ProjectsProjectIdAlertsGetParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -23198,6 +23904,45 @@ func NewListAlertsV1ProjectsProjectIdAlertsGetRequest(server string, projectId s
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tags != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tags", *params.Tags, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeTags != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "exclude_tags", *params.ExcludeTags, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27118,6 +27863,10 @@ type ClientWithResponsesInterface interface {
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
 	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -27140,6 +27889,10 @@ type ClientWithResponsesInterface interface {
 	// project, so it can grant the scope to the project keys it creates but never use it.
 	// The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 	// every readable project through the MCP server. Any other pairing is rejected with 422.
+	//
+	// When called with a trust-policy workload token or an instance-admin exchange token
+	// derived from a trust policy, `expires_at` is required and must be within 90 days
+	// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27378,6 +28131,46 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/channels/{channel_id}/ (the `UpdateChannelV1ChannelsChannelIdPut` operationId).
 	UpdateChannelV1ChannelsChannelIdPutWithResponse(ctx context.Context, channelId string, body UpdateChannelV1ChannelsChannelIdPutJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateChannelV1ChannelsChannelIdPutResponse, error)
+
+	// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetWithResponse List Gateway End User Budgets
+	//
+	// List the end-user budgets of the organization, ordered by name.
+	//
+	// A budget gives each end user their own limits. The list has the same budgets as the End users page of the
+	// Gateway. The limits are the ones that an end user gets by default. An end user can have custom limits. A budget
+	// can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones.
+	//
+	// A personal API key or a user login works only for an administrator of the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/gateway/end-user-budgets/ (the `ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet` operationId).
+	ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetWithResponse(ctx context.Context, params *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams, reqEditors ...RequestEditorFn) (*ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse, error)
+
+	// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetWithResponse List Gateway Budgets Of End User
+	//
+	// List the budgets with the spend, the limits and the reset times of one end user.
+	//
+	// An application can use the Gateway API key that it sends its calls with. The response then has only the budgets
+	// that cover this key. A personal Gateway API key does not work here. A token with the `organization:read_gateway`
+	// scope gets each budget of the organization. Such a personal API key or user login works only for an administrator
+	// of the organization.
+	//
+	// The application chooses the ID, and the ID identifies an end user only in this organization. Two applications
+	// that send the same ID share the spend in each budget that covers both of them. To keep their end users apart, send
+	// different IDs, such as `app-one:alice` and `app-two:alice`. The Gateway does not add the spend of different IDs
+	// together.
+	//
+	// An end user with no spend has the full budgets. A mistyped ID gets the same response, because the Gateway learns
+	// of an end user from the first call.
+	//
+	// A budget can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones. Other limits of
+	// the organization can also block a call, so the response of the Gateway to the call is the final answer.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/gateway/end-users/{end_user_id}/budgets/ (the `ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet` operationId).
+	ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetWithResponse(ctx context.Context, endUserId string, params *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams, reqEditors ...RequestEditorFn) (*ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse, error)
 
 	// ListGatewayEndpointsV1GatewayEndpointsGetWithResponse List Gateway Endpoints
 	//
@@ -28226,7 +29019,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28235,7 +29030,9 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 	//
-	// Create an organization owned by the token's user across the self-hosted instance.
+	// Create an organization across the self-hosted instance.
+	//
+	// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28426,6 +29223,7 @@ type ClientWithResponsesInterface interface {
 	// List all organizations (self-hosted admin only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28439,6 +29237,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28452,6 +29251,7 @@ type ClientWithResponsesInterface interface {
 	// Create an organization owned by the token's user (on-prem only).
 	//
 	// This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28465,6 +29265,7 @@ type ClientWithResponsesInterface interface {
 	// Delete an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28478,6 +29279,7 @@ type ClientWithResponsesInterface interface {
 	// Read an organization by id (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28491,6 +29293,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28504,6 +29307,7 @@ type ClientWithResponsesInterface interface {
 	// Update an organization (self-hosted admin only).
 	//
 	// This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28519,6 +29323,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28534,6 +29339,7 @@ type ClientWithResponsesInterface interface {
 	// `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 	//
 	// This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+	// The backend stops serving it after 2027-03-31.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28598,7 +29404,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/projects/{project_id}/alerts/ (the `ListAlertsV1ProjectsProjectIdAlertsGet` operationId).
-	ListAlertsV1ProjectsProjectIdAlertsGetWithResponse(ctx context.Context, projectId string, reqEditors ...RequestEditorFn) (*ListAlertsV1ProjectsProjectIdAlertsGetResponse, error)
+	ListAlertsV1ProjectsProjectIdAlertsGetWithResponse(ctx context.Context, projectId string, params *ListAlertsV1ProjectsProjectIdAlertsGetParams, reqEditors ...RequestEditorFn) (*ListAlertsV1ProjectsProjectIdAlertsGetResponse, error)
 
 	// CreateAlertV1ProjectsProjectIdAlertsPostWithBodyWithResponse Create Alert
 	//
@@ -29410,6 +30216,11 @@ type ClientWithResponsesInterface interface {
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
 	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -29421,6 +30232,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 	// policies that it created.
+	//
+	// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+	// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+	// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+	// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29470,6 +30286,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// Return the scopes that a workload token can carry, and the subset that the caller may grant.
 	//
+	// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+	// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+	// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
@@ -29502,7 +30322,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29515,7 +30336,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 	// of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-	// policy grants.
+	// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+	// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32015,6 +32837,130 @@ func (r UpdateChannelV1ChannelsChannelIdPutResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateChannelV1ChannelsChannelIdPutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse429Headers the declared response headers of an HTTP 429 response for ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet
+type ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicGatewayEndUserBudgetsPage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) GetJSON200() *PublicGatewayEndUserBudgetsPage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse429Headers the declared response headers of an HTTP 429 response for ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet
+type ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse429Headers struct {
+	RetryAfter *string
+}
+
+type ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicGatewayEndUserBudgetUsagePage
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *HTTPExceptionError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) GetJSON200() *PublicGatewayEndUserBudgetUsagePage {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) GetJSON429() *HTTPExceptionError {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36380,7 +37326,7 @@ type ListAlertsV1ProjectsProjectIdAlertsGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]AlertWithLastRun
+	JSON200 *[]AlertWithTags
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -36390,7 +37336,7 @@ type ListAlertsV1ProjectsProjectIdAlertsGetResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAlertsV1ProjectsProjectIdAlertsGetResponse) GetJSON200() *[]AlertWithLastRun {
+func (r ListAlertsV1ProjectsProjectIdAlertsGetResponse) GetJSON200() *[]AlertWithTags {
 	return r.JSON200
 }
 
@@ -36559,7 +37505,7 @@ type GetAlertV1ProjectsProjectIdAlertsAlertIdGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *AlertWithLastRun
+	JSON200 *AlertWithTags
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -36569,7 +37515,7 @@ type GetAlertV1ProjectsProjectIdAlertsAlertIdGetResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetAlertV1ProjectsProjectIdAlertsAlertIdGetResponse) GetJSON200() *AlertWithLastRun {
+func (r GetAlertV1ProjectsProjectIdAlertsAlertIdGetResponse) GetJSON200() *AlertWithTags {
 	return r.JSON200
 }
 
@@ -41240,6 +42186,10 @@ func (c *ClientWithResponses) ListOrganizationApiKeysV1ApiKeysGetWithResponse(ct
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
 //
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/api-keys/ (the `CreateOrganizationApiKeyV1ApiKeysPost` operationId).
@@ -41268,6 +42218,10 @@ func (c *ClientWithResponses) CreateOrganizationApiKeyV1ApiKeysPostWithBodyWithR
 // project, so it can grant the scope to the project keys it creates but never use it.
 // The one exception is `project:read_otlp` beside `project:read`, which lets the key query
 // every readable project through the MCP server. Any other pairing is rejected with 422.
+//
+// When called with a trust-policy workload token or an instance-admin exchange token
+// derived from a trust policy, `expires_at` is required and must be within 90 days
+// (otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41625,6 +42579,58 @@ func (c *ClientWithResponses) UpdateChannelV1ChannelsChannelIdPutWithResponse(ct
 		return nil, err
 	}
 	return ParseUpdateChannelV1ChannelsChannelIdPutResponse(rsp)
+}
+
+// ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetWithResponse List Gateway End User Budgets
+//
+// List the end-user budgets of the organization, ordered by name.
+//
+// A budget gives each end user their own limits. The list has the same budgets as the End users page of the
+// Gateway. The limits are the ones that an end user gets by default. An end user can have custom limits. A budget
+// can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones.
+//
+// A personal API key or a user login works only for an administrator of the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/gateway/end-user-budgets/ (the `ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet` operationId).
+func (c *ClientWithResponses) ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetWithResponse(ctx context.Context, params *ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetParams, reqEditors ...RequestEditorFn) (*ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse, error) {
+	rsp, err := c.ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse(rsp)
+}
+
+// ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetWithResponse List Gateway Budgets Of End User
+//
+// List the budgets with the spend, the limits and the reset times of one end user.
+//
+// An application can use the Gateway API key that it sends its calls with. The response then has only the budgets
+// that cover this key. A personal Gateway API key does not work here. A token with the `organization:read_gateway`
+// scope gets each budget of the organization. Such a personal API key or user login works only for an administrator
+// of the organization.
+//
+// The application chooses the ID, and the ID identifies an end user only in this organization. Two applications
+// that send the same ID share the spend in each budget that covers both of them. To keep their end users apart, send
+// different IDs, such as `app-one:alice` and `app-two:alice`. The Gateway does not add the spend of different IDs
+// together.
+//
+// An end user with no spend has the full budgets. A mistyped ID gets the same response, because the Gateway learns
+// of an end user from the first call.
+//
+// A budget can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones. Other limits of
+// the organization can also block a call, so the response of the Gateway to the call is the final answer.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/gateway/end-users/{end_user_id}/budgets/ (the `ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet` operationId).
+func (c *ClientWithResponses) ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetWithResponse(ctx context.Context, endUserId string, params *ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetParams, reqEditors ...RequestEditorFn) (*ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse, error) {
+	rsp, err := c.ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGet(ctx, endUserId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse(rsp)
 }
 
 // ListGatewayEndpointsV1GatewayEndpointsGetWithResponse List Gateway Endpoints
@@ -42881,7 +43887,9 @@ func (c *ClientWithResponses) ListInstanceOrganizationsV1InstanceOrganizationsGe
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithBodyWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42896,7 +43904,9 @@ func (c *ClientWithResponses) CreateInstanceOrganizationV1InstanceOrganizationsP
 
 // CreateInstanceOrganizationV1InstanceOrganizationsPostWithResponse Create Instance Organization
 //
-// Create an organization owned by the token's user across the self-hosted instance.
+// Create an organization across the self-hosted instance.
+//
+// The token's user becomes its admin. A trust-policy token acts as the member who created the policy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43207,6 +44217,7 @@ func (c *ClientWithResponses) UpdateCurrentOrganizationV1OrganizationPutWithResp
 // List all organizations (self-hosted admin only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43226,6 +44237,7 @@ func (c *ClientWithResponses) ListOrganizationsV1OrganizationsGetWithResponse(ct
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43245,6 +44257,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithBodyWithR
 // Create an organization owned by the token's user (on-prem only).
 //
 // This endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43263,6 +44276,7 @@ func (c *ClientWithResponses) CreateOrganizationV1OrganizationsPostWithResponse(
 // Delete an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43282,6 +44296,7 @@ func (c *ClientWithResponses) DeleteOrganizationV1OrganizationsOrganizationIdDel
 // Read an organization by id (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43301,6 +44316,7 @@ func (c *ClientWithResponses) GetOrganizationV1OrganizationsOrganizationIdGetWit
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43320,6 +44336,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // Update an organization (self-hosted admin only).
 //
 // This endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43340,6 +44357,7 @@ func (c *ClientWithResponses) UpdateOrganizationV1OrganizationsOrganizationIdPut
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43361,6 +44379,7 @@ func (c *ClientWithResponses) CreateSelfHostedOrganizationInvitationV1Organizati
 // `max_usage_count` sets how many people may join through the returned link, and defaults to 1.
 //
 // This endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.
+// The backend stops serving it after 2027-03-31.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43472,8 +44491,8 @@ func (c *ClientWithResponses) UpdateProjectV1ProjectsProjectIdPutWithResponse(ct
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/projects/{project_id}/alerts/ (the `ListAlertsV1ProjectsProjectIdAlertsGet` operationId).
-func (c *ClientWithResponses) ListAlertsV1ProjectsProjectIdAlertsGetWithResponse(ctx context.Context, projectId string, reqEditors ...RequestEditorFn) (*ListAlertsV1ProjectsProjectIdAlertsGetResponse, error) {
-	rsp, err := c.ListAlertsV1ProjectsProjectIdAlertsGet(ctx, projectId, reqEditors...)
+func (c *ClientWithResponses) ListAlertsV1ProjectsProjectIdAlertsGetWithResponse(ctx context.Context, projectId string, params *ListAlertsV1ProjectsProjectIdAlertsGetParams, reqEditors ...RequestEditorFn) (*ListAlertsV1ProjectsProjectIdAlertsGetResponse, error) {
+	rsp, err := c.ListAlertsV1ProjectsProjectIdAlertsGet(ctx, projectId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -44714,6 +45733,11 @@ func (c *ClientWithResponses) ListTrustPoliciesV1TrustPoliciesGetWithResponse(ct
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
 //
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/trust-policies/ (the `CreateTrustPolicyV1TrustPoliciesPost` operationId).
@@ -44731,6 +45755,11 @@ func (c *ClientWithResponses) CreateTrustPolicyV1TrustPoliciesPostWithBodyWithRe
 //
 // The policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the
 // policies that it created.
+//
+// Granting `instance:admin` is available only in the self-hosted admin organization and requires a personal
+// admin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their
+// human author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set
+// `token_ttl_seconds` to at most 900, overriding the 3600 default.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44810,6 +45839,10 @@ func (c *ClientWithResponses) RevokeTrustPolicyExchangeV1TrustPoliciesExchangesE
 //
 // Return the scopes that a workload token can carry, and the subset that the caller may grant.
 //
+// `instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope
+// selector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or
+// `PATCH /api/v1/trust-policies/{trust_policy_id}/`.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/trust-policies/grantable-scopes/ (the `GetGrantableScopesV1TrustPoliciesGrantableScopesGet` operationId).
@@ -44860,7 +45893,8 @@ func (c *ClientWithResponses) GetTrustPolicyV1TrustPoliciesTrustPolicyIdGetWithR
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44879,7 +45913,8 @@ func (c *ClientWithResponses) UpdateTrustPolicyV1TrustPoliciesTrustPolicyIdPatch
 //
 // A change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens
 // of the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the
-// policy grants.
+// policy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted
+// admin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -46915,6 +47950,124 @@ func ParseUpdateChannelV1ChannelsChannelIdPutResponse(rsp *http.Response) (*Upda
 	switch {
 	case rsp.StatusCode == 429:
 		var headers UpdateChannelV1ChannelsChannelIdPutResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse parses an HTTP response from a ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetWithResponse call
+func ParseListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse(rsp *http.Response) (*ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicGatewayEndUserBudgetsPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListGatewayEndUserBudgetsV1GatewayEndUserBudgetsGetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse parses an HTTP response from a ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetWithResponse call
+func ParseListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse(rsp *http.Response) (*ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicGatewayEndUserBudgetUsagePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest HTTPExceptionError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListGatewayBudgetsOfEndUserV1GatewayEndUsersEndUserIdBudgetsGetResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -51020,7 +52173,7 @@ func ParseListAlertsV1ProjectsProjectIdAlertsGetResponse(rsp *http.Response) (*L
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AlertWithLastRun
+		var dest []AlertWithTags
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51175,7 +52328,7 @@ func ParseGetAlertV1ProjectsProjectIdAlertsAlertIdGetResponse(rsp *http.Response
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AlertWithLastRun
+		var dest AlertWithTags
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

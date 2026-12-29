@@ -117,23 +117,25 @@ func TestValidatePathAllowsPercentEncodedSlashes(t *testing.T) {
 func TestChannelNotificationAndWebPushPreserveRecipients(t *testing.T) {
 	t.Parallel()
 	const (
-		u1 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70101"
-		u2 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70102"
-		u3 = "018f45c0-3cab-7b2f-a8f7-8a0b55a70103"
+		u1        = "018f45c0-3cab-7b2f-a8f7-8a0b55a70101"
+		u2        = "018f45c0-3cab-7b2f-a8f7-8a0b55a70102"
+		u3        = "018f45c0-3cab-7b2f-a8f7-8a0b55a70103"
+		installID = "018f45c0-3cab-7b2f-a8f7-8a0b55a70104"
 	)
 	c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[
 			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a1","organization_id":"` + testClientOrgID + `","label":"In-app","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"notification","recipients":["` + u1 + `","` + u2 + `"]}},
-			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a2","organization_id":"` + testClientOrgID + `","label":"Browser","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"web-push","recipients":["` + u3 + `"]}}
+			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a2","organization_id":"` + testClientOrgID + `","label":"Browser","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"web-push","recipients":["` + u3 + `"]}},
+			{"id":"018f45c0-3cab-7b2f-a8f7-8a0b55a700a3","organization_id":"` + testClientOrgID + `","label":"Teams","active":true,"created_at":"2026-01-01T00:00:00Z","updated_at":null,"created_by_name":null,"updated_by_name":null,"config":{"type":"teams-integration","install_id":"` + installID + `","channel_id":"19:abc@thread.tacv2"}}
 		]`))
 	})
 	channels, err := c.ListChannels(t.Context())
 	if err != nil {
 		t.Fatalf("ListChannels: %v", err)
 	}
-	if len(channels) != 2 {
-		t.Fatalf("len(channels) = %d, want 2", len(channels))
+	if len(channels) != 3 {
+		t.Fatalf("len(channels) = %d, want 3", len(channels))
 	}
 	if !reflect.DeepEqual(channels[0].Config.Recipients, []string{u1, u2}) {
 		t.Fatalf("notification recipients = %v, want [%s %s]", channels[0].Config.Recipients, u1, u2)
@@ -141,6 +143,122 @@ func TestChannelNotificationAndWebPushPreserveRecipients(t *testing.T) {
 	if !reflect.DeepEqual(channels[1].Config.Recipients, []string{u3}) {
 		t.Fatalf("web_push recipients = %v, want [%s]", channels[1].Config.Recipients, u3)
 	}
+	if channels[2].Config.Type != "teams-integration" || derefString(channels[2].Config.InstallID) != installID || derefString(channels[2].Config.ChannelID) != "19:abc@thread.tacv2" {
+		t.Fatalf("teams config = %+v, want type=teams-integration install_id=%s channel_id=19:abc@thread.tacv2", channels[2].Config, installID)
+	}
+}
+
+func TestListAlertsDecodesAlertWithTagsAndTeamsChannel(t *testing.T) {
+	t.Parallel()
+	const (
+		alertID   = "018f45c0-3cab-7b2f-a8f7-8a0b55a70201"
+		channelID = "018f45c0-3cab-7b2f-a8f7-8a0b55a70202"
+		installID = "018f45c0-3cab-7b2f-a8f7-8a0b55a70203"
+	)
+
+	t.Run("current v2026-12-29 AlertWithTags and teams-integration channel", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.RawQuery != "" {
+				t.Errorf("unexpected query params %q on ListAlerts", r.URL.RawQuery)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{
+				"id":"` + alertID + `",
+				"organization_id":"` + testClientOrgID + `",
+				"project_id":"` + testClientProjectID + `",
+				"created_at":"2026-01-01T00:00:00Z",
+				"updated_at":null,
+				"created_by_name":null,
+				"updated_by_name":null,
+				"name":"high-errors",
+				"description":null,
+				"query":"select 1",
+				"time_window":"PT5M",
+				"frequency":"PT1M",
+				"watermark":"PT10S",
+				"environments":[],
+				"channels":[{
+					"id":"` + channelID + `",
+					"organization_id":"` + testClientOrgID + `",
+					"label":"Teams",
+					"active":true,
+					"created_at":"2026-01-01T00:00:00Z",
+					"updated_at":null,
+					"created_by_name":null,
+					"updated_by_name":null,
+					"schedule_id":null,
+					"config":{"type":"teams-integration","install_id":"` + installID + `","channel_id":"19:abc@thread.tacv2"}
+				}],
+				"channel_assignments":[{"channel_id":"` + channelID + `","schedule_id":null}],
+				"notify_when":"has_matches",
+				"active":true,
+				"snoozed_until":null,
+				"suppression":null,
+				"last_run":null,
+				"has_matches":false,
+				"fired":false,
+				"has_errors":false,
+				"result_length":0,
+				"result":null,
+				"tags":["prod","critical"]
+			}]`))
+		})
+		alerts, err := c.ListAlerts(t.Context(), testClientProjectID)
+		if err != nil {
+			t.Fatalf("ListAlerts: %v", err)
+		}
+		if len(alerts) != 1 || alerts[0].ID != alertID || alerts[0].Name != "high-errors" {
+			t.Fatalf("alerts = %+v, want 1 alert id=%s", alerts, alertID)
+		}
+		if len(alerts[0].Channels) != 1 || alerts[0].Channels[0].Config.Type != "teams-integration" || derefString(alerts[0].Channels[0].Config.InstallID) != installID {
+			t.Fatalf("alert channels = %+v, want teams-integration install_id=%s", alerts[0].Channels, installID)
+		}
+	})
+
+	t.Run("older backend omitting tags still decodes", func(t *testing.T) {
+		t.Parallel()
+		c := newServerClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{
+				"id":"` + alertID + `",
+				"organization_id":"` + testClientOrgID + `",
+				"project_id":"` + testClientProjectID + `",
+				"created_at":"2026-01-01T00:00:00Z",
+				"updated_at":null,
+				"created_by_name":null,
+				"updated_by_name":null,
+				"name":"legacy-alert",
+				"description":null,
+				"query":"select 1",
+				"time_window":"PT5M",
+				"frequency":"PT1M",
+				"watermark":"PT10S",
+				"environments":[],
+				"channels":[],
+				"channel_assignments":[],
+				"notify_when":"has_matches",
+				"active":true,
+				"snoozed_until":null,
+				"suppression":null,
+				"last_run":null,
+				"has_matches":false,
+				"fired":false,
+				"has_errors":false,
+				"result_length":0,
+				"result":null
+			}]`))
+		}, openapitest.SkipResponse(func(_ *http.Request, resp *http.Response) bool {
+			return resp.StatusCode == http.StatusOK
+		}))
+		alerts, err := c.ListAlerts(t.Context(), testClientProjectID)
+		if err != nil {
+			t.Fatalf("ListAlerts older backend: %v", err)
+		}
+		if len(alerts) != 1 || alerts[0].Name != "legacy-alert" {
+			t.Fatalf("alerts = %+v, want legacy-alert", alerts)
+		}
+	})
 }
 
 func TestChannelConfigRejectsTypedNilPointers(t *testing.T) {

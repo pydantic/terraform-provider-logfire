@@ -165,6 +165,33 @@ class OpenAPIResourceBriefTests(unittest.TestCase):
                 path_prefix="/v1/does-not-exist/",
             )
 
+    def test_build_brief_flags_preview_routes_as_unsupported(self) -> None:
+        preview_spec = {
+            "paths": {
+                "/v1/gateway/end-user-budgets/": {
+                    "get": {
+                        "operationId": "list_end_user_budgets_get",
+                        "summary": "List end-user budgets",
+                        "x-stability": "preview",
+                        "responses": {"200": {"description": "ok"}},
+                    }
+                }
+            },
+            "components": {"schemas": {}},
+        }
+        brief = MOD.build_brief(
+            spec=preview_spec,
+            coverage={"ignored": {}},
+            route_versions={},
+            client_gen=Path("/nonexistent"),
+            path_prefix="/v1/gateway/end-user-budgets/",
+            resource_name="logfire_gateway_end_user_budget",
+        )
+        self.assertIn("preview (skipped / unsupported by provider)", brief)
+        self.assertNotIn("active / uncovered", brief)
+        self.assertIn("Do not implement `preview` routes yet", brief)
+        self.assertNotIn("Note non-GA stability", brief)
+
 
 if __name__ == "__main__":
     unittest.main()

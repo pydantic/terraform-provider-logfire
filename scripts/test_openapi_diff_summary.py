@@ -30,6 +30,10 @@ class OpenAPIDiffSummaryTest(unittest.TestCase):
                 "/v1/legacy/": {
                     "get": {"responses": {"200": {"description": "ok"}}},
                 },
+                "/v1/graduating/": {
+                    "get": {"x-stability": "preview", "responses": {"200": {"description": "ok"}}},
+                    "post": {"x-stability": "preview", "responses": {"201": {"description": "created"}}},
+                },
                 "/v1/old/": {
                     "delete": {"responses": {"204": {"description": "deleted"}}},
                 },
@@ -54,11 +58,18 @@ class OpenAPIDiffSummaryTest(unittest.TestCase):
                 "/v1/legacy/": {
                     "get": {"deprecated": True, "responses": {"200": {"description": "ok"}}},
                 },
+                "/v1/graduating/": {
+                    "get": {"x-stability": "beta", "responses": {"200": {"description": "ok"}}},
+                    "post": {"responses": {"201": {"description": "created"}}},
+                },
                 "/v1/widgets/": {
                     "post": {"responses": {"201": {"description": "created"}}},
                 },
                 "/v1/experiments/": {
                     "get": {"x-stability": "beta", "responses": {"200": {"description": "ok"}}},
+                },
+                "/v1/preview-budgets/": {
+                    "get": {"x-stability": "preview", "responses": {"200": {"description": "ok"}}},
                 },
             },
             "components": {
@@ -84,8 +95,10 @@ class OpenAPIDiffSummaryTest(unittest.TestCase):
 
         self.assertIn("### OpenAPI Changes (`v2026-12-03.01` → `v2026-12-06.01`)", out)
         self.assertIn("**Added GA endpoints (1):**\n- `POST /v1/widgets/`", out)
-        self.assertIn("**Promoted to GA (1):**\n- `POST /v1/items/` (`beta` → `ga`)", out)
+        self.assertIn("**Promoted to GA (2):**\n- `POST /v1/graduating/` (`preview` → `ga`)\n- `POST /v1/items/` (`beta` → `ga`)", out)
+        self.assertIn("**Stability changes (1):**\n- `GET /v1/graduating/` (`preview` → `beta`)", out)
         self.assertIn("**Added beta endpoints (1):**\n- `GET /v1/experiments/` (`beta`)", out)
+        self.assertIn("**Added preview endpoints (1):**\n- `GET /v1/preview-budgets/` (`preview`)", out)
         self.assertIn("**Removed endpoints (1):**\n- `DELETE /v1/old/`", out)
         self.assertIn("**Newly deprecated endpoints (1):**\n- `GET /v1/legacy/`", out)
         self.assertIn("**Modified endpoints (1):**\n- `GET /v1/items/` (parameters)", out)

@@ -132,10 +132,12 @@ with open(out_source, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2, ensure_ascii=False)
     f.write("\n")
 
-# Record the first-seen release_tag for newly added non-deprecated collection/singleton
-# /vN/* routes in route_versions.json so missing-route 404s on older self-hosted
-# deployments automatically surface an accurate upgrade floor. Only runs when a prior
-# openapi/api.json exists so bootstrapping never stamps historical routes.
+# Record the first-seen release_tag for newly added non-deprecated, non-preview
+# collection/singleton /vN/* routes in route_versions.json so missing-route 404s
+# on older self-hosted deployments automatically surface an accurate upgrade floor.
+# Preview routes require an opt-in header and are not supported by the provider, so
+# they are skipped here and stamped only when they leave preview. Only runs when a
+# prior openapi/api.json exists so bootstrapping never stamps historical routes.
 if prev_spec_paths and os.path.exists(out_route_versions):
     with open(out_route_versions, "r", encoding="utf-8") as f:
         route_versions = json.load(f)
@@ -157,13 +159,19 @@ if prev_spec_paths and os.path.exists(out_route_versions):
     for path, methods in spec.get("paths", {}).items():
         if not versioned_re.match(path) or item_param_re.search(path):
             continue
-        prev_methods_lower = {k.lower() for k in prev_spec_paths.get(path, {})}
+        prev_methods_lower = {
+            k.lower()
+            for k, prev_op in prev_spec_paths.get(path, {}).items()
+            if isinstance(prev_op, dict)
+            and not prev_op.get("deprecated")
+            and prev_op.get("x-stability") != "preview"
+        }
         for method, op in methods.items():
             m_lower = method.lower()
             m = method.upper()
             if m not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                 continue
-            if not isinstance(op, dict) or op.get("deprecated"):
+            if not isinstance(op, dict) or op.get("deprecated") or op.get("x-stability") == "preview":
                 continue
             key = f"{m} /api{path}"
             if key not in route_versions and m_lower not in prev_methods_lower:

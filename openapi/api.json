@@ -63,7 +63,7 @@
           "API Keys"
         ],
         "summary": "Create Organization Api Key",
-        "description": "Create an API key delegated from the calling credential.\n\nThe new key can never exceed the caller's own grant: its scopes, personal/service\nkind, and project scope are all constrained to the caller. Creation is audit-logged\nby the service layer.\n\nA caller with gateway spending limits cannot delegate `project:gateway_proxy` or\n`organization:write_api_key`, since an uncapped child could bypass those limits.\n\nOmitting `project_id` makes an organization-wide key. One may carry a project-bound\nscope (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) only\nalongside `organization:create_api_key`, and then only to pass on: it resolves no\nproject, so it can grant the scope to the project keys it creates but never use it.\nThe one exception is `project:read_otlp` beside `project:read`, which lets the key query\nevery readable project through the MCP server. Any other pairing is rejected with 422.",
+        "description": "Create an API key delegated from the calling credential.\n\nThe new key can never exceed the caller's own grant: its scopes, personal/service\nkind, and project scope are all constrained to the caller. Creation is audit-logged\nby the service layer.\n\nA caller with gateway spending limits cannot delegate `project:gateway_proxy` or\n`organization:write_api_key`, since an uncapped child could bypass those limits.\n\nOmitting `project_id` makes an organization-wide key. One may carry a project-bound\nscope (`project:gateway_proxy`, `project:read_otlp`, `project:write_otlp`) only\nalongside `organization:create_api_key`, and then only to pass on: it resolves no\nproject, so it can grant the scope to the project keys it creates but never use it.\nThe one exception is `project:read_otlp` beside `project:read`, which lets the key query\nevery readable project through the MCP server. Any other pairing is rejected with 422.\n\nWhen called with a trust-policy workload token or an instance-admin exchange token\nderived from a trust policy, `expires_at` is required and must be within 90 days\n(otherwise 422), and the key cannot grant `instance:*` or `organization:admin`.",
         "operationId": "create_organization_api_key_v1_api_keys__post",
         "requestBody": {
           "content": {
@@ -1357,6 +1357,239 @@
         ]
       }
     },
+    "/v1/gateway/end-user-budgets/": {
+      "get": {
+        "tags": [
+          "Gateway"
+        ],
+        "summary": "List Gateway End User Budgets",
+        "description": "List the end-user budgets of the organization, ordered by name.\n\nA budget gives each end user their own limits. The list has the same budgets as the End users page of the\nGateway. The limits are the ones that an end user gets by default. An end user can have custom limits. A budget\ncan cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones.\n\nA personal API key or a user login works only for an administrator of the organization.",
+        "operationId": "list_gateway_end_user_budgets_v1_gateway_end_user_budgets__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_gateway"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "The maximum number of budgets in the page.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "The maximum number of budgets in the page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` value of the previous page.",
+              "title": "Cursor"
+            },
+            "description": "The `next_cursor` value of the previous page."
+          },
+          {
+            "name": "X-Logfire-Preview",
+            "in": "header",
+            "required": true,
+            "description": "The version of the preview API that the client uses. To use more than one preview API, separate the values with commas.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "end-user-budgets-2026-12-28"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGatewayEndUserBudgetsPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `X-Logfire-Preview` header is missing, or the server does not support its version"
+          },
+          "403": {
+            "description": "The token does not have the required scope, the person is not an administrator of the organization, or the organization plan does not include the Gateway management API"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/v1/gateway/end-users/{end_user_id}/budgets/": {
+      "get": {
+        "tags": [
+          "Gateway"
+        ],
+        "summary": "List Gateway Budgets Of End User",
+        "description": "List the budgets with the spend, the limits and the reset times of one end user.\n\nAn application can use the Gateway API key that it sends its calls with. The response then has only the budgets\nthat cover this key. A personal Gateway API key does not work here. A token with the `organization:read_gateway`\nscope gets each budget of the organization. Such a personal API key or user login works only for an administrator\nof the organization.\n\nThe application chooses the ID, and the ID identifies an end user only in this organization. Two applications\nthat send the same ID share the spend in each budget that covers both of them. To keep their end users apart, send\ndifferent IDs, such as `app-one:alice` and `app-two:alice`. The Gateway does not add the spend of different IDs\ntogether.\n\nAn end user with no spend has the full budgets. A mistyped ID gets the same response, because the Gateway learns\nof an end user from the first call.\n\nA budget can cover the calls of only some Gateway API keys, and `api_key_ids` shows which ones. Other limits of\nthe organization can also block a call, so the response of the Gateway to the call is the final answer.",
+        "operationId": "list_gateway_budgets_of_end_user_v1_gateway_end_users__end_user_id__budgets__get",
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "organization:read_gateway"
+            ]
+          },
+          {
+            "OAuth2AuthorizationCodeBearer": [
+              "project:gateway_proxy"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "end_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:@+=-]{1,128}$",
+              "description": "The end-user ID, exactly as the application sends it in `X-Pydantic-End-User-Id`. The IDs `.` and `..` do not work here, because HTTP clients remove them from the URL.",
+              "title": "End User Id"
+            },
+            "description": "The end-user ID, exactly as the application sends it in `X-Pydantic-End-User-Id`. The IDs `.` and `..` do not work here, because HTTP clients remove them from the URL."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "The maximum number of budgets in the page.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "The maximum number of budgets in the page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` value of the previous page.",
+              "title": "Cursor"
+            },
+            "description": "The `next_cursor` value of the previous page."
+          },
+          {
+            "name": "X-Logfire-Preview",
+            "in": "header",
+            "required": true,
+            "description": "The version of the preview API that the client uses. To use more than one preview API, separate the values with commas.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "end-user-budgets-2026-12-28"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGatewayEndUserBudgetUsagePage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPExceptionError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `X-Logfire-Preview` header is missing, or the server does not support its version"
+          },
+          "403": {
+            "description": "The token does not have the required scope, the person is not an administrator of the organization, or the organization plan does not include the Gateway management API"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/v1/gateway/endpoints/": {
       "get": {
         "tags": [
@@ -1533,7 +1766,7 @@
             }
           },
           "409": {
-            "description": "An Endpoint with the same slug already exists"
+            "description": "An Endpoint with the same slug already exists, or the slug names a built-in route whose API no active Provider supports"
           },
           "422": {
             "description": "A Provider is not owned by this organization, or the routing is not valid or too large for the Gateway to check"
@@ -1787,7 +2020,7 @@
             "description": "Mutable organization-owned Endpoint not found"
           },
           "409": {
-            "description": "Endpoint configuration is not supported by this API, or the routing changed during the request"
+            "description": "Endpoint configuration is not supported by this API, the routing changed during the request, or the slug names a built-in route whose API no active Provider supports"
           },
           "422": {
             "description": "A Provider is not owned by this organization, or the routing is not valid or too large for the Gateway to check"
@@ -1934,7 +2167,7 @@
             "description": "Mutable organization-owned Endpoint not found"
           },
           "409": {
-            "description": "Endpoint configuration is not supported by this API, or the replacement removes or pauses a Provider that a routing policy uses"
+            "description": "Endpoint configuration is not supported by this API, the replacement removes or pauses a Provider that a routing policy uses, or the slug names a built-in route whose API no active Provider supports"
           },
           "422": {
             "description": "A Provider is not owned by this organization"
@@ -4707,7 +4940,7 @@
           "Instance"
         ],
         "summary": "Create Instance Organization",
-        "description": "Create an organization owned by the token's user across the self-hosted instance.",
+        "description": "Create an organization across the self-hosted instance.\n\nThe token's user becomes its admin. A trust-policy token acts as the member who created the policy.",
         "operationId": "create_instance_organization_v1_instance_organizations__post",
         "requestBody": {
           "content": {
@@ -5519,7 +5752,7 @@
           "Organizations"
         ],
         "summary": "List Organizations",
-        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "List all organizations (self-hosted admin only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "list_organizations_v1_organizations__get",
         "responses": {
           "200": {
@@ -5569,7 +5802,7 @@
           "Organizations"
         ],
         "summary": "Create Organization",
-        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.",
+        "description": "Create an organization owned by the token's user (on-prem only).\n\nThis endpoint is deprecated and has moved to `/api/v1/instance/organizations/`.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_organization_v1_organizations__post",
         "requestBody": {
           "content": {
@@ -5637,7 +5870,7 @@
           "Organizations"
         ],
         "summary": "Get Organization",
-        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Read an organization by id (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "get_organization_v1_organizations__organization_id___get",
         "deprecated": true,
         "security": [
@@ -5705,7 +5938,7 @@
           "Organizations"
         ],
         "summary": "Update Organization",
-        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Update an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "update_organization_v1_organizations__organization_id___put",
         "deprecated": true,
         "security": [
@@ -5783,7 +6016,7 @@
           "Organizations"
         ],
         "summary": "Delete Organization",
-        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.",
+        "description": "Delete an organization (self-hosted admin only).\n\nThis endpoint is deprecated. Use `/api/v1/organization/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "delete_organization_v1_organizations__organization_id___delete",
         "deprecated": true,
         "security": [
@@ -5846,7 +6079,7 @@
           "Organizations"
         ],
         "summary": "Create Self Hosted Organization Invitation",
-        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.",
+        "description": "Create an organization invitation and return its join URL (self-hosted admin only).\n\n`max_usage_count` sets how many people may join through the returned link, and defaults to 1.\n\nThis endpoint is deprecated. Use `/api/v1/invitations/` with an org-context token instead.\nThe backend stops serving it after 2027-03-31.",
         "operationId": "create_self_hosted_organization_invitation_v1_organizations__organization_id__invitations__post",
         "deprecated": true,
         "security": [
@@ -6950,6 +7183,48 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep alerts that have at least one of these tags. Repeat the parameter for several tags.",
+              "title": "Tags"
+            },
+            "description": "Keep alerts that have at least one of these tags. Repeat the parameter for several tags."
+          },
+          {
+            "name": "exclude_tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclude alerts that have any of these tags. Repeat the parameter for several tags.",
+              "title": "Exclude Tags"
+            },
+            "description": "Exclude alerts that have any of these tags. Repeat the parameter for several tags."
           }
         ],
         "responses": {
@@ -6960,7 +7235,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AlertWithLastRun"
+                    "$ref": "#/components/schemas/AlertWithTags"
                   },
                   "title": "Response List Alerts V1 Projects  Project Id  Alerts  Get"
                 }
@@ -7120,7 +7395,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlertWithLastRun"
+                  "$ref": "#/components/schemas/AlertWithTags"
                 }
               }
             }
@@ -11044,7 +11319,7 @@
           "Trust Policies"
         ],
         "summary": "Create Trust Policy",
-        "description": "Create a trust policy.\n\nThe policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the\npolicies that it created.",
+        "description": "Create a trust policy.\n\nThe policy outlives the API key that creates it. When you delete or rotate that key, deactivate or delete the\npolicies that it created.\n\nGranting `instance:admin` is available only in the self-hosted admin organization and requires a personal\nadmin API key: service (non-personal) API keys are rejected with 400 because minted tokens act as their\nhuman author. An `instance:admin` policy must be organization-wide (omit `project_id`) and set\n`token_ttl_seconds` to at most 900, overriding the 3600 default.",
         "operationId": "create_trust_policy_v1_trust_policies__post",
         "security": [
           {
@@ -11121,7 +11396,7 @@
           "Trust Policies"
         ],
         "summary": "Get Grantable Scopes",
-        "description": "Return the scopes that a workload token can carry, and the subset that the caller may grant.",
+        "description": "Return the scopes that a workload token can carry, and the subset that the caller may grant.\n\n`instance:admin` (self-hosted admin organization only) is intentionally omitted here and from the UI scope\nselector. Pass it explicitly in `scopes` on `POST /api/v1/trust-policies/` or\n`PATCH /api/v1/trust-policies/{trust_policy_id}/`.",
         "operationId": "get_grantable_scopes_v1_trust_policies_grantable_scopes__get",
         "security": [
           {
@@ -11614,7 +11889,7 @@
           "Trust Policies"
         ],
         "summary": "Update Trust Policy",
-        "description": "Change a trust policy. An omitted field keeps its value.\n\nA change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens\nof the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the\npolicy grants.",
+        "description": "Change a trust policy. An omitted field keeps its value.\n\nA change of the provider, the claims, the algorithms, or the scopes, or a deactivation, revokes the live tokens\nof the policy. A change that grants more, or an activation, needs the plan and a caller that holds what the\npolicy grants. Adding or widening an `instance:admin` grant has the same requirements as creation: self-hosted\nadmin organization only, a personal admin API key, organization-wide scope, and `token_ttl_seconds` at most 900.",
         "operationId": "update_trust_policy_v1_trust_policies__trust_policy_id___patch",
         "security": [
           {
@@ -14373,7 +14648,8 @@
                 "type": "null"
               }
             ],
-            "title": "Expires At"
+            "title": "Expires At",
+            "description": "Optional expiration timestamp. Required and must be within 90 days (otherwise 422) when called with a trust-policy workload token or an instance-admin exchange token derived from a trust policy."
           }
         },
         "type": "object",
@@ -14787,6 +15063,9 @@
                 "$ref": "#/components/schemas/SlackIntegration"
               },
               {
+                "$ref": "#/components/schemas/TeamsIntegration"
+              },
+              {
                 "$ref": "#/components/schemas/Email"
               },
               {
@@ -14803,6 +15082,7 @@
                 "pagerduty": "#/components/schemas/Pagerduty",
                 "pagerduty-integration": "#/components/schemas/PagerdutyIntegration",
                 "slack-integration": "#/components/schemas/SlackIntegration",
+                "teams-integration": "#/components/schemas/TeamsIntegration",
                 "web-push": "#/components/schemas/WebPush",
                 "webhook": "#/components/schemas/Webhook"
               }
@@ -14939,6 +15219,16 @@
           },
           "routes": {
             "$ref": "#/components/schemas/AlertRoutes",
+            "default": []
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tags",
+            "description": "Tags that organize alerts.",
             "default": []
           }
         },
@@ -15450,6 +15740,13 @@
               }
             ]
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
           "query_check": {
             "anyOf": [
               {
@@ -15612,13 +15909,21 @@
           },
           "routes": {
             "$ref": "#/components/schemas/AlertRoutes"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tags"
           }
         },
         "type": "object",
         "title": "AlertUpdate",
         "description": "The fields that can be updated on an alert."
       },
-      "AlertWithLastRun": {
+      "AlertWithTags": {
         "properties": {
           "id": {
             "type": "string",
@@ -15909,6 +16214,13 @@
           },
           "result": {
             "$ref": "#/components/schemas/JSONBData"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           }
         },
         "type": "object",
@@ -15938,9 +16250,10 @@
           "fired",
           "has_errors",
           "result_length",
-          "result"
+          "result",
+          "tags"
         ],
-        "title": "AlertWithLastRun"
+        "title": "AlertWithTags"
       },
       "ApiKeyCredentials": {
         "properties": {
@@ -17041,6 +17354,9 @@
                 "$ref": "#/components/schemas/SlackIntegration"
               },
               {
+                "$ref": "#/components/schemas/TeamsIntegration"
+              },
+              {
                 "$ref": "#/components/schemas/Email"
               },
               {
@@ -17057,6 +17373,7 @@
                 "pagerduty": "#/components/schemas/Pagerduty",
                 "pagerduty-integration": "#/components/schemas/PagerdutyIntegration",
                 "slack-integration": "#/components/schemas/SlackIntegration",
+                "teams-integration": "#/components/schemas/TeamsIntegration",
                 "web-push": "#/components/schemas/WebPush",
                 "webhook": "#/components/schemas/Webhook"
               }
@@ -17150,6 +17467,9 @@
                 "$ref": "#/components/schemas/SlackIntegration"
               },
               {
+                "$ref": "#/components/schemas/TeamsIntegration"
+              },
+              {
                 "$ref": "#/components/schemas/Email"
               },
               {
@@ -17166,6 +17486,7 @@
                 "pagerduty": "#/components/schemas/Pagerduty",
                 "pagerduty-integration": "#/components/schemas/PagerdutyIntegration",
                 "slack-integration": "#/components/schemas/SlackIntegration",
+                "teams-integration": "#/components/schemas/TeamsIntegration",
                 "web-push": "#/components/schemas/WebPush",
                 "webhook": "#/components/schemas/Webhook"
               }
@@ -17222,6 +17543,9 @@
                     "$ref": "#/components/schemas/SlackIntegration"
                   },
                   {
+                    "$ref": "#/components/schemas/TeamsIntegration"
+                  },
+                  {
                     "$ref": "#/components/schemas/Email"
                   },
                   {
@@ -17237,6 +17561,7 @@
                     "pagerduty": "#/components/schemas/Pagerduty",
                     "pagerduty-integration": "#/components/schemas/PagerdutyIntegration",
                     "slack-integration": "#/components/schemas/SlackIntegration",
+                    "teams-integration": "#/components/schemas/TeamsIntegration",
                     "web-push": "#/components/schemas/WebPush",
                     "webhook": "#/components/schemas/WebhookUpdate"
                   }
@@ -19155,7 +19480,8 @@
             "enum": [
               "user",
               "enrollment_key",
-              "api_key"
+              "api_key",
+              "workload"
             ],
             "title": "Kind"
           },
@@ -19594,6 +19920,14 @@
         ],
         "title": "FrontendApplicationsPage",
         "description": "One page of applications; `next_cursor` is `None` at the end."
+      },
+      "GatewayEndUserBudgetWindow": {
+        "type": "string",
+        "enum": [
+          "daily",
+          "weekly",
+          "monthly"
+        ]
       },
       "GatewayEndpointCreate": {
         "properties": {
@@ -22073,6 +22407,7 @@
           "project:read_api_key",
           "project:write_api_key",
           "project:read_fleet",
+          "project:write_fleet_policy",
           "project:enroll_fleet",
           "project:manage_fleet",
           "project:write_debug_artifacts"
@@ -23231,7 +23566,12 @@
           "issues_write_tokens": {
             "type": "boolean",
             "title": "Issues Write Tokens",
-            "description": "Whether the profile's installations get a project write token. If it is true, a member needs the write token permission to issue a key for this profile."
+            "description": "Whether the profile's Collector keys issue a project write token. If it is true, a member needs the write token permission to issue or replace a key for this profile."
+          },
+          "issues_application_write_tokens": {
+            "type": "boolean",
+            "title": "Issues Application Write Tokens",
+            "description": "Whether enrolling an SDK application with this profile's bootstrap key issues an application write token. If it is true, a member needs the write token permission to issue a bootstrap key for this profile."
           },
           "created_at": {
             "type": "string",
@@ -23595,6 +23935,407 @@
       },
       "PublicCredential": {
         "type": "string"
+      },
+      "PublicGatewayEndUserBudgetOverallLimit": {
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/GatewayEndUserBudgetWindow",
+            "description": "The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC."
+          },
+          "limit_usd": {
+            "type": "string",
+            "title": "Limit Usd",
+            "description": "The limit in US dollars, as an exact decimal string.",
+            "examples": [
+              "10",
+              "2.5"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "limit_usd"
+        ],
+        "title": "PublicGatewayEndUserBudgetOverallLimit"
+      },
+      "PublicGatewayEndUserBudgetProvider": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The ID of the Provider."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "The slug of the Provider."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug"
+        ],
+        "title": "PublicGatewayEndUserBudgetProvider"
+      },
+      "PublicGatewayEndUserBudgetRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "An opaque ID of the budget. It stays the same when the name changes."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name of the budget. It is unique in the organization."
+          },
+          "api_key_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key Ids",
+            "description": "The IDs of the Gateway API keys that the budget covers. Calls with other keys do not count, and the budget does not block them. `null` means that the budget covers each API key. It can then also cover calls that do not use an API key. Disabled, expired and deleted keys are left out, so an empty list means that the budget covers no usable key. When a Gateway API key without `organization:read_gateway` reads an end user, the list has only that key."
+          },
+          "overall_limits": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserBudgetOverallLimit"
+            },
+            "type": "array",
+            "title": "Overall Limits",
+            "description": "The limits on the total spend of each end user, with at most one limit for each window."
+          },
+          "scoped_limits": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserBudgetScopedLimit"
+            },
+            "type": "array",
+            "title": "Scoped Limits",
+            "description": "The limits on the spend of each end user with one Provider, one model, or both."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "api_key_ids",
+          "overall_limits",
+          "scoped_limits"
+        ],
+        "title": "PublicGatewayEndUserBudgetRead"
+      },
+      "PublicGatewayEndUserBudgetScopedLimit": {
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/GatewayEndUserBudgetWindow",
+            "description": "The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGatewayEndUserBudgetProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Provider that the limit covers. `null` means each Provider."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "The model that the limit covers. `null` means each model."
+          },
+          "limit_usd": {
+            "type": "string",
+            "title": "Limit Usd",
+            "description": "The limit in US dollars, as an exact decimal string.",
+            "examples": [
+              "10",
+              "2.5"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "provider",
+          "model",
+          "limit_usd"
+        ],
+        "title": "PublicGatewayEndUserBudgetScopedLimit"
+      },
+      "PublicGatewayEndUserBudgetUsagePage": {
+        "properties": {
+          "end_user_id": {
+            "type": "string",
+            "title": "End User Id",
+            "description": "The end-user ID of the request."
+          },
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserBudgetUsageRead"
+            },
+            "type": "array",
+            "title": "Budgets",
+            "description": "The budgets of this page, ordered by name."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "The `cursor` value for the next page. `null` means that this page is the last one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "end_user_id",
+          "budgets",
+          "next_cursor"
+        ],
+        "title": "PublicGatewayEndUserBudgetUsagePage"
+      },
+      "PublicGatewayEndUserBudgetUsageRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "An opaque ID of the budget. It stays the same when the name changes."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name of the budget. It is unique in the organization."
+          },
+          "api_key_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key Ids",
+            "description": "The IDs of the Gateway API keys that the budget covers. Calls with other keys do not count, and the budget does not block them. `null` means that the budget covers each API key. It can then also cover calls that do not use an API key. Disabled, expired and deleted keys are left out, so an empty list means that the budget covers no usable key. When a Gateway API key without `organization:read_gateway` reads an end user, the list has only that key."
+          },
+          "overall_limits": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserOverallLimitRead"
+            },
+            "type": "array",
+            "title": "Overall Limits",
+            "description": "The limits on the total spend of the end user, with at most one limit for each window."
+          },
+          "scoped_limits": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserScopedLimitRead"
+            },
+            "type": "array",
+            "title": "Scoped Limits",
+            "description": "The limits on the spend of the end user with one Provider, one model, or both."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "api_key_ids",
+          "overall_limits",
+          "scoped_limits"
+        ],
+        "title": "PublicGatewayEndUserBudgetUsageRead"
+      },
+      "PublicGatewayEndUserBudgetsPage": {
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGatewayEndUserBudgetRead"
+            },
+            "type": "array",
+            "title": "Budgets",
+            "description": "The budgets of this page, ordered by name."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "The `cursor` value for the next page. `null` means that this page is the last one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "budgets",
+          "next_cursor"
+        ],
+        "title": "PublicGatewayEndUserBudgetsPage"
+      },
+      "PublicGatewayEndUserOverallLimitRead": {
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/GatewayEndUserBudgetWindow",
+            "description": "The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC."
+          },
+          "limit_usd": {
+            "type": "string",
+            "title": "Limit Usd",
+            "description": "The limit of this end user in US dollars, as an exact decimal string. It can be a custom limit.",
+            "examples": [
+              "10",
+              "2.5"
+            ]
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd",
+            "description": "The spend of the end user in the current window, in US dollars. `0` before the first spend.",
+            "examples": [
+              "7.5"
+            ]
+          },
+          "remaining_usd": {
+            "type": "string",
+            "title": "Remaining Usd",
+            "description": "The amount left before the end user reaches this limit, in US dollars. It is never negative. Another limit can still block a call.",
+            "examples": [
+              "2.5"
+            ]
+          },
+          "exhausted": {
+            "type": "boolean",
+            "title": "Exhausted",
+            "description": "Whether the spend is at or above this limit. The Gateway then normally blocks the calls that the limit covers until `resets_at`."
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At",
+            "description": "The time when the next window starts and the spend is `0` again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "limit_usd",
+          "spend_usd",
+          "remaining_usd",
+          "exhausted",
+          "resets_at"
+        ],
+        "title": "PublicGatewayEndUserOverallLimitRead"
+      },
+      "PublicGatewayEndUserScopedLimitRead": {
+        "properties": {
+          "window": {
+            "$ref": "#/components/schemas/GatewayEndUserBudgetWindow",
+            "description": "The period that the limit covers. A day starts at 00:00 UTC, a week on Monday at 00:00 UTC, and a month on the 1st at 00:00 UTC."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicGatewayEndUserBudgetProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Provider that the limit covers. `null` means each Provider."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "The model that the limit covers. `null` means each model."
+          },
+          "limit_usd": {
+            "type": "string",
+            "title": "Limit Usd",
+            "description": "The limit of this end user in US dollars, as an exact decimal string. It can be a custom limit.",
+            "examples": [
+              "10",
+              "2.5"
+            ]
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd",
+            "description": "The spend of the end user in the current window, in US dollars. `0` before the first spend.",
+            "examples": [
+              "7.5"
+            ]
+          },
+          "remaining_usd": {
+            "type": "string",
+            "title": "Remaining Usd",
+            "description": "The amount left before the end user reaches this limit, in US dollars. It is never negative. Another limit can still block a call.",
+            "examples": [
+              "2.5"
+            ]
+          },
+          "exhausted": {
+            "type": "boolean",
+            "title": "Exhausted",
+            "description": "Whether the spend is at or above this limit. The Gateway then normally blocks the calls that the limit covers until `resets_at`."
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At",
+            "description": "The time when the next window starts and the spend is `0` again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "provider",
+          "model",
+          "limit_usd",
+          "spend_usd",
+          "remaining_usd",
+          "exhausted",
+          "resets_at"
+        ],
+        "title": "PublicGatewayEndUserScopedLimitRead"
       },
       "PublicGatewayEndpointProviderRead": {
         "properties": {
@@ -26163,6 +26904,11 @@
             "title": "Include Agent Prompt",
             "description": "Whether Slack App notifications include an agent investigation prompt.",
             "default": true
+          },
+          "broadcast_recoveries": {
+            "type": "boolean",
+            "title": "Broadcast Recoveries",
+            "description": "Whether an alert recovery that replies in a thread also goes to the channel. Omit it to use the Logfire default, which can change. The default is currently true. SLO alerts and per-instance alerts reply only in the thread."
           }
         },
         "type": "object",
@@ -26721,6 +27467,32 @@
           "internal"
         ]
       },
+      "TeamsIntegration": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "teams-integration",
+            "title": "Type"
+          },
+          "install_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Install Id"
+          },
+          "channel_id": {
+            "type": "string",
+            "title": "Channel Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "install_id",
+          "channel_id"
+        ],
+        "title": "TeamsIntegration",
+        "description": "Posts to a channel of a Microsoft Teams team that installed the Logfire app.\n\nIt stores no secret. `install_id` names the `external_installations` row of the team, and the\ndeployment holds the one credential of the app."
+      },
       "TokenExchangeResponse": {
         "properties": {
           "access_token": {
@@ -26896,17 +27668,14 @@
             "maxItems": 9,
             "minItems": 1,
             "title": "Allowed Algorithms",
-            "description": "Asymmetric JWS algorithms that the issuer may use.",
-            "default": [
-              "RS256"
-            ]
+            "description": "Asymmetric JWS algorithms that the issuer may use. Defaults to `[\"ES256\", \"ES384\"]` for `spiffe` and `[\"RS256\"]` otherwise."
           },
           "scopes": {
             "items": {
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries at most.",
@@ -26921,7 +27690,7 @@
             "maximum": 86400.0,
             "minimum": 60.0,
             "title": "Token Ttl Seconds",
-            "description": "The lifetime of a minted token, in seconds.",
+            "description": "The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes.",
             "default": 3600
           },
           "scope_claims": {
@@ -26974,7 +27743,7 @@
                   "$ref": "#/components/schemas/OAuthScopeId"
                 },
                 "type": "array",
-                "maxItems": 16
+                "maxItems": 29
               },
               {
                 "type": "null"
@@ -27284,7 +28053,7 @@
               "$ref": "#/components/schemas/OAuthScopeId"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 29,
             "minItems": 1,
             "title": "Scopes",
             "description": "The scopes that a minted token carries."
@@ -27294,7 +28063,7 @@
             "maximum": 86400.0,
             "minimum": 60.0,
             "title": "Token Ttl Seconds",
-            "description": "The lifetime of a minted token, in seconds."
+            "description": "The lifetime of a minted token, in seconds. At most 900 for admin or instance scopes."
           },
           "scope_claims": {
             "$ref": "#/components/schemas/ScopeClaims",
@@ -27317,7 +28086,8 @@
           "gcp",
           "aws",
           "gitlab",
-          "spiffe"
+          "spiffe",
+          "workload_authorization_grant"
         ]
       },
       "TrustPolicyRead": {
@@ -29411,6 +30181,7 @@
               "project:read_api_key": "Read API keys within a project",
               "project:write_api_key": "Create, edit, or revoke API keys within a project",
               "project:read_fleet": "Read Fleet Collector policies and installations within a project",
+              "project:write_fleet_policy": "Create Fleet policies and save their drafts within a project, without publishing them",
               "project:enroll_fleet": "Enroll hosts into Fleet and issue their credentials, including project write tokens",
               "project:manage_fleet": "Revoke Fleet installations and create reusable enrollment keys that let any host join Fleet",
               "project:write_debug_artifacts": "Upload, list, and delete debug artifacts (source maps, bundles, and native symbols) within a project",
