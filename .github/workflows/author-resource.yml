@@ -189,6 +189,10 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           settings: ".claude/settings.json"
+          # Safe because the job restricts issue_comment triggers to repo maintainers
+          # and pr_context refuses cross-repository fork PRs; allows make/go/python3
+          # on bot-authored same-repo PRs (e.g. chore/openapi-sync).
+          restrict_untrusted_prs: "false"
           prompt: |
             Implement or update the Terraform resource `${{ steps.target.outputs.resource_name }}` for OpenAPI path prefix `${{ steps.target.outputs.path_prefix }}`.
             If `${{ steps.target.outputs.resource_name }}` already exists in `internal/provider/`, update its schema, CRUD wiring, lifecycle tests, docs, and `openapi/provider-schema-lock.json` to cover any missing or updated OpenAPI fields reported by `TestOpenAPIResourceFieldCoverage`.
@@ -210,7 +214,30 @@ jobs:
             - Update `CHANGELOG.md` under `## Unreleased`.
             - Run `make update-schema-lock && make generate && make fmt && make lint && make test` and ensure everything passes with zero errors.
             - Do NOT push or create a PR yourself; leave all verified changes ready in the working tree.
-          claude_args: ${{ inputs.model != '' && format('--model {0} --max-turns 40', inputs.model) || '--max-turns 40' }}
+          claude_args: ${{ inputs.model != '' && format('--model {0} --max-turns 40 --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*)"', inputs.model) || '--max-turns 40 --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(gh:*)"' }}
+
+      - name: Restore triggering branch config paths after Claude Code
+        if: ${{ inputs.dry_run != true && github.event_name == 'issue_comment' }}
+        run: |
+          # claude-code-action restores sensitive config paths from the base branch
+          # into the working tree (and snapshots PR versions in .claude-pr/) on PR
+          # events. Restore HEAD's versions so the subsequent `git add -A` does not
+          # revert triggering-branch edits (e.g. AGENTS.md or .claude/settings.json).
+          shopt -s dotglob nullglob
+          paths=(.claude .mcp.json .claude.json .gitmodules .ripgreprc CLAUDE.md CLAUDE.local.md AGENTS.md .husky)
+          if [ -d .claude-pr ]; then
+            for entry in .claude-pr/*; do
+              paths+=("${entry#.claude-pr/}")
+            done
+          fi
+          rm -rf .claude-pr
+          for path in "${paths[@]}"; do
+            rm -rf -- "$path"
+            if git cat-file -e "HEAD:${path}" 2>/dev/null; then
+              git checkout HEAD -- "$path"
+            fi
+            git reset -q HEAD -- "$path" 2>/dev/null || true
+          done
 
       - name: Run deterministic verification gate
         env:
