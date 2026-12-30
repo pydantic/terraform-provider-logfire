@@ -14255,7 +14255,7 @@
           "OAuth"
         ],
         "summary": "Oauth Token",
-        "description": "OAuth 2.0 token endpoint.\n\nSupports `authorization_code`, `refresh_token`,\n`urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and\n`urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.\n\n**SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.\nClients must provide code_verifier parameter when exchanging authorization codes.\n\nRFC 8707: The `resource` parameter identifies the target resource server for which\nthe token is being requested.\n\nPer RFC 6749 Section 2.3.1, clients can authenticate via:\n- HTTP Basic authentication (Authorization header)\n- Request body parameters (client_id and client_secret)\n\nClients MUST NOT use both authentication methods simultaneously.\n\nPer RFC 6749 Section 4.1.3, client_id is REQUIRED only if the client is not\nauthenticating with the authorization server (e.g., via Authorization header).\n\nThis deployment permits token exchange without separate client authentication\nbecause native/DCR callers are public clients and the signed `subject_token` is\nthe credential. Exchanges are restricted to same-origin, downscoped resource\ntokens. RFC 8693 leaves client authentication to deployment policy.",
+        "description": "OAuth 2.0 token endpoint.\n\nSupports `authorization_code`, `refresh_token`,\n`urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and\n`urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the\n`oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`\n(RFC 7523) with a workload authorization grant as the assertion.\n\n**SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.\nClients must provide code_verifier parameter when exchanging authorization codes.\n\nRFC 8707: The `resource` parameter identifies the target resource server for which\nthe token is being requested.\n\nPer RFC 6749 Section 2.3.1, clients can authenticate via:\n- HTTP Basic authentication (Authorization header)\n- Request body parameters (client_id and client_secret)\n\nClients MUST NOT use both authentication methods simultaneously.\n\nPer RFC 6749 Section 4.1.3, client_id is REQUIRED only if the client is not\nauthenticating with the authorization server (e.g., via Authorization header).\n\nThis deployment permits token exchange without separate client authentication\nbecause native/DCR callers are public clients and the signed `subject_token` is\nthe credential. Exchanges are restricted to same-origin, downscoped resource\ntokens. RFC 8693 leaves client authentication to deployment policy.",
         "operationId": "oauth_token_oauth_token_post",
         "parameters": [
           {
@@ -18285,12 +18285,43 @@
         ],
         "title": "DashboardCreateSpec"
       },
+      "DashboardDatasourceDisplay": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DashboardDatasourceDisplay"
+      },
       "DashboardDatasourceSpec": {
         "properties": {
           "display": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DashboardDisplay"
+                "$ref": "#/components/schemas/DashboardDatasourceDisplay"
               },
               {
                 "type": "null"
@@ -18358,6 +18389,18 @@
               }
             ],
             "title": "Description"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*[smh]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
           }
         },
         "type": "object",
@@ -22400,6 +22443,7 @@
           "project:write_variables",
           "project:read_external_variables",
           "project:gateway_proxy",
+          "project:mcp_proxy",
           "project:execute_agent_sandboxes",
           "project:execute_monty",
           "project:read_otlp",
@@ -29377,6 +29421,10 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
           }
         },
         "type": "object",
@@ -29393,7 +29441,8 @@
           "auto",
           "slack-blockkit",
           "slack-legacy",
-          "raw-data"
+          "raw-data",
+          "incident-io"
         ]
       },
       "WebhookUpdate": {
@@ -29409,6 +29458,10 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
           }
         },
         "type": "object",
@@ -29418,7 +29471,7 @@
           "url"
         ],
         "title": "WebhookUpdate",
-        "description": "Webhook config variant for updates that allows empty URL (signals \"keep existing credential\")."
+        "description": "Webhook config variant for updates that allows an empty URL or token (signals \"keep existing credential\")."
       },
       "WriteTokenRead": {
         "properties": {
@@ -30174,6 +30227,7 @@
               "project:write_variables": "Create, modify, or delete managed variables and prompts within a project",
               "project:read_external_variables": "Read external managed variables within a project via OFREP",
               "project:gateway_proxy": "Proxy AI model requests through the project AI Gateway",
+              "project:mcp_proxy": "Call the MCP servers of the project through the MCP Gateway",
               "project:execute_agent_sandboxes": "Run code in this project's agent sandboxes",
               "project:execute_monty": "Run code in this project's agent sandboxes",
               "project:read_otlp": "Query trace data submitted to the project via OTLP",
