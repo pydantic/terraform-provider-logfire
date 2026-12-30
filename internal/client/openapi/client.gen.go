@@ -598,6 +598,7 @@ const (
 	OAuthScopeIdProjectExecuteMonty          OAuthScopeId = "project:execute_monty"
 	OAuthScopeIdProjectGatewayProxy          OAuthScopeId = "project:gateway_proxy"
 	OAuthScopeIdProjectManageFleet           OAuthScopeId = "project:manage_fleet"
+	OAuthScopeIdProjectMcpProxy              OAuthScopeId = "project:mcp_proxy"
 	OAuthScopeIdProjectRead                  OAuthScopeId = "project:read"
 	OAuthScopeIdProjectReadAlert             OAuthScopeId = "project:read_alert"
 	OAuthScopeIdProjectReadApiKey            OAuthScopeId = "project:read_api_key"
@@ -1620,6 +1621,7 @@ const (
 // Defines values for WebhookFormat.
 const (
 	WebhookFormatAuto          WebhookFormat = "auto"
+	WebhookFormatIncidentIo    WebhookFormat = "incident-io"
 	WebhookFormatRawData       WebhookFormat = "raw-data"
 	WebhookFormatSlackBlockkit WebhookFormat = "slack-blockkit"
 	WebhookFormatSlackLegacy   WebhookFormat = "slack-legacy"
@@ -2505,11 +2507,17 @@ type DashboardCreateSpec struct {
 	Variables       *[]DashboardVariable                         `json:"variables,omitempty"`
 }
 
+// DashboardDatasourceDisplay defines model for DashboardDatasourceDisplay.
+type DashboardDatasourceDisplay struct {
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+	Name        nullable.Nullable[string] `json:"name"`
+}
+
 // DashboardDatasourceSpec defines model for DashboardDatasourceSpec.
 type DashboardDatasourceSpec struct {
-	Default *bool                               `json:"default,omitempty"`
-	Display nullable.Nullable[DashboardDisplay] `json:"display"`
-	Plugin  DashboardPlugin                     `json:"plugin"`
+	Default *bool                                         `json:"default,omitempty"`
+	Display nullable.Nullable[DashboardDatasourceDisplay] `json:"display"`
+	Plugin  DashboardPlugin                               `json:"plugin"`
 }
 
 // DashboardDefinitionRead defines model for DashboardDefinitionRead.
@@ -2526,6 +2534,7 @@ type DashboardDefinitionReadKind string
 type DashboardDisplay struct {
 	Description nullable.Nullable[string] `json:"description,omitempty"`
 	Name        nullable.Nullable[string] `json:"name"`
+	Resolution  nullable.Nullable[string] `json:"resolution,omitempty"`
 }
 
 // DashboardGridDisplay defines model for DashboardGridDisplay.
@@ -5479,6 +5488,7 @@ type WebPushType string
 // Webhook defines model for Webhook.
 type Webhook struct {
 	Format WebhookFormat `json:"format"`
+	Token  *string       `json:"token,omitempty"`
 	Type   WebhookType   `json:"type"`
 	Url    string        `json:"url"`
 }
@@ -5489,9 +5499,10 @@ type WebhookType string
 // WebhookFormat defines model for WebhookFormat.
 type WebhookFormat string
 
-// WebhookUpdate Webhook config variant for updates that allows empty URL (signals "keep existing credential").
+// WebhookUpdate Webhook config variant for updates that allows an empty URL or token (signals "keep existing credential").
 type WebhookUpdate struct {
 	Format WebhookFormat     `json:"format"`
+	Token  *string           `json:"token,omitempty"`
 	Type   WebhookUpdateType `json:"type"`
 	Url    string            `json:"url"`
 }
@@ -10581,7 +10592,9 @@ type ClientInterface interface {
 	//
 	// Supports `authorization_code`, `refresh_token`,
 	// `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+	// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+	// (RFC 7523) with a workload authorization grant as the assertion.
 	//
 	// **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 	// Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -10614,7 +10627,9 @@ type ClientInterface interface {
 	//
 	// Supports `authorization_code`, `refresh_token`,
 	// `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+	// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+	// (RFC 7523) with a workload authorization grant as the assertion.
 	//
 	// **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 	// Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -13469,7 +13484,9 @@ func (c *Client) OauthDeregisterOauthRegisterClientIdDelete(ctx context.Context,
 //
 // Supports `authorization_code`, `refresh_token`,
 // `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+// (RFC 7523) with a workload authorization grant as the assertion.
 //
 // **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 // Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -13512,7 +13529,9 @@ func (c *Client) OauthTokenOauthTokenPostWithBody(ctx context.Context, params *O
 //
 // Supports `authorization_code`, `refresh_token`,
 // `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+// (RFC 7523) with a workload authorization grant as the assertion.
 //
 // **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 // Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -27600,7 +27619,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Supports `authorization_code`, `refresh_token`,
 	// `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+	// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+	// (RFC 7523) with a workload authorization grant as the assertion.
 	//
 	// **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 	// Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -27633,7 +27654,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Supports `authorization_code`, `refresh_token`,
 	// `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+	// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+	// (RFC 7523) with a workload authorization grant as the assertion.
 	//
 	// **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 	// Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -41761,7 +41784,9 @@ func (c *ClientWithResponses) OauthDeregisterOauthRegisterClientIdDeleteWithResp
 //
 // Supports `authorization_code`, `refresh_token`,
 // `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+// (RFC 7523) with a workload authorization grant as the assertion.
 //
 // **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 // Clients must provide code_verifier parameter when exchanging authorization codes.
@@ -41800,7 +41825,9 @@ func (c *ClientWithResponses) OauthTokenOauthTokenPostWithBodyWithResponse(ctx c
 //
 // Supports `authorization_code`, `refresh_token`,
 // `urn:ietf:params:oauth:grant-type:device_code` (RFC 8628), and
-// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types.
+// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) grant types. While the
+// `oidc_wag_grant_enabled` setting is on, it also accepts `urn:ietf:params:oauth:grant-type:jwt-bearer`
+// (RFC 7523) with a workload authorization grant as the assertion.
 //
 // **SECURITY POLICY:** PKCE (RFC 7636) with S256 is REQUIRED for authorization_code grant.
 // Clients must provide code_verifier parameter when exchanging authorization codes.
