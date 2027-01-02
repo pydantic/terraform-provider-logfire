@@ -1,4 +1,4 @@
-// Copyright Pydantic, Inc. 2025, 2026
+// Copyright Pydantic, Inc. 2025, 2027
 // SPDX-License-Identifier: MPL-2.0
 
 package provider
@@ -54,7 +54,7 @@ func (r *FrontendApplicationResource) Schema(ctx context.Context, req resource.S
 		resp.RequiresReplace = !bytes.Equal(serverName, planned)
 	}, renameDescription, renameDescription)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Experimental: the backing management API is currently enabled only in Logfire staging environments. Manages an immutable Logfire frontend application identity and exposes one active restricted browser token. Use `logfire_frontend_application_token` for two-phase rotation. Creation is not retried automatically because the operation is not idempotent; after an uncertain failure, list the applications and import the matching identity instead of applying again.",
+		MarkdownDescription: "Beta. Manages an immutable Logfire frontend application identity and exposes one active restricted browser token. Use `logfire_frontend_application_token` for two-phase rotation. Creation is not retried automatically because the operation is not idempotent; after an uncertain failure, list the applications and import the matching identity instead of applying again. Self-hosted instances need Logfire v2026-12-01.01 or newer.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,

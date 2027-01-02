@@ -1,5 +1,8 @@
 ## Unreleased
 
+FEATURES:
+- `logfire_frontend_application` and `logfire_frontend_application_token` are now in Beta instead of experimental. The backing management API is available on Logfire cloud and on self-hosted instances. Needs Logfire v2026-12-01.01 or newer.
+
 ## 0.4.2
 
 BUG FIXES:
